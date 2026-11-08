@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Voice input (GigaAM)",
+    "description": "Russian dictation in the composer microphone, recognized on this machine by the GigaAM v2 model."
+  }
+}

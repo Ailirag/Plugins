@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "语音输入（GigaAM）",
+    "description": "在输入框的麦克风中使用 GigaAM v2 模型在本机识别俄语语音。"
+  }
+}

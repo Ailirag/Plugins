@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Spoken answers">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#2b2340"/>
+  <path d="M26 37l-8 6V21l8 6h9l9-9v28l-9-9h-9z" fill="none" stroke="#c9a8ff" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M46 24a12 12 0 0 1 0 16" fill="none" stroke="#ffd166" stroke-width="3" stroke-linecap="round"/>
+  <path d="M52 19a20 20 0 0 1 0 26" fill="none" stroke="#ffd166" stroke-width="2.6" stroke-linecap="round" opacity=".7"/>
+</svg>

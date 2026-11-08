@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Suggested next message",
+    "description": "Proposes the reply or command you are likely to send next, right in the composer; Tab inserts it."
+  }
+}

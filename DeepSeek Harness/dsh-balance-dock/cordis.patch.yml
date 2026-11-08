@@ -1,0 +1,3 @@
+- insert:
+    - id: balance-dock
+      name: '@local/dsh-balance-dock'

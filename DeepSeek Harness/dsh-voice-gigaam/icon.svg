@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Russian voice input with GigaAM">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#1b2a4a"/>
+  <rect x="25" y="12" width="14" height="24" rx="7" fill="#9fd8ff"/>
+  <path d="M18 30a14 14 0 0 0 28 0" fill="none" stroke="#9fd8ff" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M32 44v6" fill="none" stroke="#9fd8ff" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M25 50h14" fill="none" stroke="#9fd8ff" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M16 46c2.6-3 4.5-2.4 6.2 0s3.6 3 5.4 0 3.8-3 5.6 0 3.8 3 5.6 0 3.6-3 5.2 0" fill="none" stroke="#ffb454" stroke-width="2.2" stroke-linecap="round"/>
+</svg>

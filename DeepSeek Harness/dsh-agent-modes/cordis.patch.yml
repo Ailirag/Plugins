@@ -1,0 +1,3 @@
+- insert:
+    - id: agent-modes
+      name: '@local/dsh-agent-modes'

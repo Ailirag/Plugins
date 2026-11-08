@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session prompt modes",
+    "description": "Name a system-prompt instruction and switch it inside a running session; the change is logged like the prompt itself."
+  }
+}

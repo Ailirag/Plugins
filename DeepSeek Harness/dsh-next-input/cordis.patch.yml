@@ -1,0 +1,3 @@
+- insert:
+    - id: next-input
+      name: '@local/dsh-next-input'

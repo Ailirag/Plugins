@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Agent packages",
+    "description": "Named agents: a prompt plus a personal tool set, registered as session presets and chosen when a session starts."
+  }
+}

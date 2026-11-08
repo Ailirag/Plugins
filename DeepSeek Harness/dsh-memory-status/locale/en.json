@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Personal memory status",
+    "description": "A slim bottom bar with the personal-memory sync health, device, queue and GT exclusion of the current folder."
+  }
+}

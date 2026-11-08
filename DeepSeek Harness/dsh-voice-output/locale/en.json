@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Spoken answers",
+    "description": "Reads a short spoken summary of each answer aloud; the full answer stays in the chat as text."
+  }
+}

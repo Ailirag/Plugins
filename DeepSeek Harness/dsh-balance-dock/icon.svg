@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Balance and session spend">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0f2f4f"/>
+  <ellipse cx="32" cy="24" rx="17" ry="7.5" fill="none" stroke="#8fd0ff" stroke-width="3.4"/>
+  <path d="M15 24v9.5c0 4.1 7.6 7.5 17 7.5s17-3.4 17-7.5V24" fill="none" stroke="#8fd0ff" stroke-width="3.4" stroke-linejoin="round"/>
+  <path d="M15 33.5v9.5c0 4.1 7.6 7.5 17 7.5s17-3.4 17-7.5v-9.5" fill="none" stroke="#4ea8f0" stroke-width="3.4" stroke-linejoin="round"/>
+  <circle cx="45" cy="45" r="10" fill="#ffd166"/>
+  <path d="M45 39.5v11M41.4 43.2h5.6a2.4 2.4 0 0 1 0 4.8h-4a2.4 2.4 0 0 0 0 4.8h5.6" fill="none" stroke="#0f2f4f" stroke-width="2.2" stroke-linecap="round"/>
+</svg>
