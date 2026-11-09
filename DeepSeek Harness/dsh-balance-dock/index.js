@@ -116,7 +116,11 @@ async function readUpstream() {
     const body = await response.json();
     const data = body?.data;
     if (body?.success !== true || data === null || typeof data !== 'object') {
-      return { ok: false, reason: 'upstream shape' };
+      // Surface the upstream complaint ("当前用户不存在coding plan" and friends):
+      // it is the only way the dock can explain a missing subscription.
+      const detail = typeof body?.msg === 'string' && body.msg !== '' ? body.msg
+        : body?.code !== undefined ? String(body.code) : 'shape';
+      return { ok: false, reason: `upstream: ${detail}` };
     }
     return {
       ok: true,

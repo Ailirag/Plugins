@@ -453,9 +453,43 @@ window.__ModuleLoader__.load({
               : { text: t('balanceUnavailable'), ready: false };
 
       // On a provider the wallet does not bill, the line becomes the coding
-      // plan's credit usage; without a readable plan there is nothing to show.
+      // plan's credit usage. Without a readable plan it degrades to the token
+      // count with the reason in the hover card — the dock never goes fully
+      // blank on a third-party route, and never guesses foreign prices.
       if (!deepseek) {
-        if (plan.status !== 'ready' || plan.fiveHour === undefined) return null;
+        if (plan.status !== 'ready' || plan.fiveHour === undefined) {
+          const fallbackLines = [t('tipForeign')];
+          if (typeof plan.reason === 'string' && plan.reason !== '') {
+            fallbackLines.push(t('tipPlanUnavailable', { reason: plan.reason }));
+          }
+          if (total > 0) {
+            fallbackLines.push(
+              t('tipTokens', {
+                input: formatTokens(usage.uncachedInputTokens),
+                cached: formatTokens(usage.cacheReadTokens),
+                output: formatTokens(usage.outputTokens),
+              }),
+            );
+          }
+          return h(
+            'span',
+            { className: 'dshbd_anchor', 'data-composer-stat': ENTRY_ID },
+            h(
+              'span',
+              {
+                className: 'dshbd_pill',
+                onMouseEnter: (event) => {
+                  openDockCard(event.currentTarget, (card) => {
+                    card.appendChild(cardEl('div', 'dshbd_cardText', fallbackLines.join('\n')));
+                  });
+                },
+                onMouseLeave: closeDockCard,
+              },
+              h('span', { className: 'dshbd_label' }, t('sessionLabel')),
+              h('span', { className: 'dshbd_value' }, formatTokens(total)),
+            ),
+          );
+        }
         const reset = plan.fiveHour.resetAt === undefined
           ? undefined
           : new Date(plan.fiveHour.resetAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -606,6 +640,7 @@ window.__ModuleLoader__.load({
         rateIdle: 'off-peak rate',
         planLabel: 'Plan',
         tipPlanTitle: 'GLM Coding Plan · {plan}',
+        tipPlanUnavailable: 'Coding plan usage unavailable: {reason}',
         planCard5h: '5h',
         planCardWeek: 'Week',
         tipPlanReset: 'Resets at {time}',
@@ -630,6 +665,7 @@ window.__ModuleLoader__.load({
         rateIdle: 'льготный тариф',
         planLabel: 'Подписка',
         tipPlanTitle: 'GLM Coding Plan · {plan}',
+        tipPlanUnavailable: 'Использование подписки недоступно: {reason}',
         planCard5h: '5 ч',
         planCardWeek: 'неделя',
         tipPlanReset: 'Обновится в {time}',
@@ -654,6 +690,7 @@ window.__ModuleLoader__.load({
         rateIdle: '空闲价',
         planLabel: '订阅',
         tipPlanTitle: 'GLM Coding Plan · {plan}',
+        tipPlanUnavailable: '无法读取订阅用量：{reason}',
         planCard5h: '5小时',
         planCardWeek: '本周',
         tipPlanReset: '{time} 重置',
@@ -750,7 +787,9 @@ window.__ModuleLoader__.load({
             const response = await fetch(PLAN_ROUTE, { headers: { accept: 'application/json' } });
             if (!response.ok) return { status: 'unavailable' };
             const body = await response.json();
-            if (body?.ok !== true || body?.fiveHour === undefined) return { status: 'unavailable' };
+            if (body?.ok !== true || body?.fiveHour === undefined) {
+              return { status: 'unavailable', reason: typeof body?.reason === 'string' ? body.reason : undefined };
+            }
             return { status: 'ready', plan: body.plan, fiveHour: body.fiveHour, weekly: body.weekly };
           } catch {
             return { status: 'unavailable' };
