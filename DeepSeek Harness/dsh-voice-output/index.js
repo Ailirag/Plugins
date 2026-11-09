@@ -11,7 +11,7 @@
  * Nothing is written to the Session log, and audio never leaves the machine.
  */
 import { execFile, spawn } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -484,7 +484,10 @@ export function apply(ctx, raw) {
         });
       }
     } catch (error) {
-      if (seq === speakSeq) ctx.logger.warn('voice-output: windows speaker failed', error);
+      if (seq === speakSeq) {
+        ctx.logger.warn('voice-output: windows speaker failed', error);
+        appendFile(join(homedir(), '.dsh', 'voice', 'speaker-errors.log'), `${new Date().toISOString()} ${engine}: ${error instanceof Error ? error.message : String(error)}\n`, 'utf8').catch(() => {});
+      }
     } finally {
       rm(scratch, { recursive: true, force: true }).catch(() => {});
     }
@@ -596,7 +599,8 @@ export function apply(ctx, raw) {
     const { assistant, selection } = readContext(agent);
     if (assistant === '') return '';
     if (mode === 'full') return speakable(assistant);
-    if (selection === undefined) return '';
+    // Without a provider/model selection a summary call is impossible; read the head.
+    if (selection === undefined) return head(speakable(assistant), 700);
     const key = sessionId;
     const pending = inFlight.get(key);
     if (pending !== undefined) return await pending;
@@ -609,12 +613,16 @@ export function apply(ctx, raw) {
       } finally {
         clearTimeout(timer);
       }
-    })().catch((error) => {
-      ctx.logger.warn('voice-output: summary failed', error);
-      return '';
-    }).finally(() => {
-      inFlight.delete(key);
-    });
+    })()
+      // A failed or empty summary must never silence the answer: read its head instead.
+      .then((summary) => (summary !== '' ? summary : head(speakable(assistant), 700)))
+      .catch((error) => {
+        ctx.logger.warn('voice-output: summary failed', error);
+        return head(speakable(assistant), 700);
+      })
+      .finally(() => {
+        inFlight.delete(key);
+      });
     inFlight.set(key, job);
     return await job;
   };

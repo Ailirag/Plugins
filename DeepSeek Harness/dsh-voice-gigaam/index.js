@@ -835,7 +835,8 @@ async function punctuate(ctx, config, text, signal) {
   const onAbort = () => controller.abort(signal?.reason ?? new Error('recording cancelled'));
   signal?.addEventListener?.('abort', onAbort, { once: true });
   try {
-    const reasoningEffort = await cheapEffort(ctx, selection, controller.signal);
+    // Hardcoded fastest path: reasoning fully off.
+    const reasoningEffort = 'off';
     let polished = '';
     for await (const chunk of ctx.llm.stream({
       provider: selection.provider,
