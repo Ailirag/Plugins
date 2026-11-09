@@ -599,8 +599,13 @@ export function apply(ctx, raw) {
     const { assistant, selection } = readContext(agent);
     if (assistant === '') return '';
     if (mode === 'full') return speakable(assistant);
-    // Without a provider/model selection a summary call is impossible; read the head.
-    if (selection === undefined) return head(speakable(assistant), 700);
+    // Sessions without an explicit model selection still summarize through the
+    // host default; only when even that is missing do we read the head instead.
+    const fallbackSelection = ctx.get('agentDefaultModel')?.currentSelection();
+    const modelSelection = selection ?? (fallbackSelection?.provider && fallbackSelection?.model
+      ? { provider: fallbackSelection.provider, model: fallbackSelection.model }
+      : undefined);
+    if (modelSelection === undefined) return head(speakable(assistant), 700);
     const key = sessionId;
     const pending = inFlight.get(key);
     if (pending !== undefined) return await pending;
@@ -609,7 +614,7 @@ export function apply(ctx, raw) {
       const timer = setTimeout(() => controller.abort(new Error('summary timed out')), timeoutMs);
       timer.unref?.();
       try {
-        return await summarize(ctx, selection, assistant, controller.signal);
+        return await summarize(ctx, modelSelection, assistant, controller.signal);
       } finally {
         clearTimeout(timer);
       }
