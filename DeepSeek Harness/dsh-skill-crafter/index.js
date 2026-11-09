@@ -45,6 +45,7 @@ const SYSTEM = [
   'name — the dialog then offers an in-place update instead of a duplicate. A new name is only for a genuinely new',
   'approach; splitting one concern into two skills beats one bloated skill, but never re-skin an existing one.',
   'No transcript quotes, no names, no dates, no "in this session". Under 3000 characters each.',
+  'Escape every backslash inside JSON strings, Windows paths included ("C:\\\\Users", never "C:\\Users").',
   'Propose nothing (an empty proposals array) when the session holds nothing repeatable or correctable.',
   'Use the same language as the session for description, whenToUse and content.',
 ].join(' ');
@@ -233,6 +234,51 @@ async function complete(ctx, selection, prompt, signal, maxProposals) {
 }
 
 /**
+ * Repair the common JSON defects a cheap model produces inside string values:
+ * raw backslashes of Windows paths (`C:\Users` — `\U` is an invalid escape)
+ * and raw control characters (newline, tab). Walks the text tracking string
+ * boundaries, so only string interiors are touched.
+ * @param {string} text - broken JSON.
+ * @returns {string} repaired JSON (best effort).
+ */
+function repairJson(text) {
+  let out = '';
+  let inString = false;
+  for (let index = 0; index < text.length; index += 1) {
+    const char = text[index];
+    if (!inString) {
+      out += char;
+      if (char === '"') inString = true;
+      continue;
+    }
+    if (char === '\\') {
+      const next = text[index + 1];
+      // A valid JSON escape goes through as-is; anything else (paths like
+      // `C:\Users`, regex tails) is doubled into an escaped backslash.
+      if (next !== undefined && /["\\/bfnrtu]/.test(next)) {
+        out += char + next;
+        index += 1;
+      } else {
+        out += '\\\\';
+      }
+      continue;
+    }
+    if (char === '"') {
+      out += char;
+      inString = false;
+      continue;
+    }
+    const code = char.charCodeAt(0);
+    if (code < 0x20) {
+      out += code === 0x0a ? '\\n' : code === 0x09 ? '\\t' : code === 0x0d ? '\\r' : `\\u${code.toString(16).padStart(4, '0')}`;
+      continue;
+    }
+    out += char;
+  }
+  return out;
+}
+
+/**
  * Parse and validate the proposals payload.
  * @param {string} text - raw completion.
  * @param {number} limit - maximum accepted proposals.
@@ -242,11 +288,18 @@ function parseProposals(text, limit = 3) {
   const start = text.indexOf('{');
   const end = text.lastIndexOf('}');
   if (start === -1 || end <= start) throw new Error('the model did not return JSON');
+  const payload = text.slice(start, end + 1);
   let parsed;
   try {
-    parsed = JSON.parse(text.slice(start, end + 1));
-  } catch (error) {
-    throw new Error(`the model returned invalid JSON: ${error instanceof Error ? error.message : String(error)}`);
+    parsed = JSON.parse(payload);
+  } catch (first) {
+    // Cheap models slip unescaped Windows paths into string values; repair and
+    // retry once before giving up with the original complaint.
+    try {
+      parsed = JSON.parse(repairJson(payload));
+    } catch {
+      throw new Error(`the model returned invalid JSON: ${first instanceof Error ? first.message : String(first)}`);
+    }
   }
   const list = Array.isArray(parsed?.proposals) ? parsed.proposals : [];
   const proposals = [];
@@ -622,4 +675,4 @@ export function apply(ctx, raw) {
 }
 
 /** Exported for tests. */
-export { NAME_PATTERN, existingSkills, memoryBase, memoryNotes, parseProposals, readStory, unwrapFence, writeSkill };
+export { NAME_PATTERN, existingSkills, memoryBase, memoryNotes, parseProposals, readStory, repairJson, unwrapFence, writeSkill };
