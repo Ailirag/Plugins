@@ -60,7 +60,15 @@ const DEFAULTS = {
   maxPending: 2,
   idleTimeoutMs: 300000,
   modelOrigins: ['https://huggingface.co', 'https://hf-mirror.com'],
+  punctuation: true,
+  punctuationTimeoutMs: 8000,
 };
+
+/** One instruction for the transcript-polishing pass: punctuation only. */
+const POLISH_SYSTEM =
+  'Ты корректор голосовой диктовки. Верни тот же самый текст, добавив только ' +
+  'знаки препинания и заглавные буквы. Не изменяй, не дополняй и не сокращай ' +
+  'слова. Не отвечай и не поясняй — выведи только исправленный текст.';
 
 /** Language hints: GigaAM is Russian-only, and an automatic hint means Russian. */
 const LANGUAGES = ['ru', 'auto'];
@@ -105,6 +113,8 @@ function resolveConfig(raw) {
     providerId: typeof config.providerId === 'string' ? config.providerId : DEFAULTS.providerId,
     origins: [...new Set(origins.map((origin) => new URL(origin).origin))],
     threads: positiveInteger(config.threads, DEFAULTS.threads, 'threads'),
+    punctuation: config.punctuation !== false,
+    punctuationTimeoutMs: positiveInteger(config.punctuationTimeoutMs, DEFAULTS.punctuationTimeoutMs, 'punctuationTimeoutMs'),
     segmentSeconds: positiveNumber(config.segmentSeconds, DEFAULTS.segmentSeconds, 'segmentSeconds'),
     maxPending: positiveInteger(config.maxPending, DEFAULTS.maxPending, 'maxPending'),
     idleTimeoutMs: nonNegativeInteger(config.idleTimeoutMs, DEFAULTS.idleTimeoutMs, 'idleTimeoutMs'),
@@ -783,8 +793,73 @@ async function hashFile(path) {
   return hash.digest('hex');
 }
 
-/** Required services: the speech registry this provider registers into. */
-export const inject = ['speechToText'];
+/** Required services: the speech registry, plus LLM for transcript polishing. */
+export const inject = ['speechToText', 'llm'];
+
+/**
+ * Pick the cheapest advertised reasoning effort so polishing stays fast.
+ * @param ctx - Host context.
+ * @param selection - provider and model.
+ * @param signal - cancellation.
+ * @returns an effort id, or undefined when the model advertises none.
+ */
+async function cheapEffort(ctx, selection, signal) {
+  try {
+    const info = await ctx.llm.resolveModelInfo(selection.provider, selection.model, signal);
+    const efforts = info?.reasoning?.efforts ?? [];
+    const cheap = efforts.find((entry) => ['none', 'off', 'minimal'].includes(entry.id))
+      ?? efforts.find((entry) => entry.id === 'low');
+    return cheap?.id;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Run one punctuation-only polishing pass over a transcript.
+ * @param ctx - Host context.
+ * @param config - resolved configuration.
+ * @param text - raw transcript from the recognizer.
+ * @param signal - the recording's cancellation signal.
+ * @returns the polished text, or '' on any failure (caller keeps the raw text).
+ */
+async function punctuate(ctx, config, text, signal) {
+  const fallback = ctx.get('agentDefaultModel')?.currentSelection?.();
+  const selection = fallback?.provider && fallback?.model
+    ? { provider: fallback.provider, model: fallback.model }
+    : undefined;
+  if (selection === undefined) return '';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(new Error('polishing timed out')), config.punctuationTimeoutMs);
+  timer.unref?.();
+  const onAbort = () => controller.abort(signal?.reason ?? new Error('recording cancelled'));
+  signal?.addEventListener?.('abort', onAbort, { once: true });
+  try {
+    const reasoningEffort = await cheapEffort(ctx, selection, controller.signal);
+    let polished = '';
+    for await (const chunk of ctx.llm.stream({
+      provider: selection.provider,
+      model: selection.model,
+      system: POLISH_SYSTEM,
+      messages: [{ role: 'user', content: [{ type: 'text', text }] }],
+      maxTokens: Math.min(4096, text.length * 2 + 64),
+      temperature: 0,
+      signal: controller.signal,
+      ...(reasoningEffort === undefined ? {} : { reasoningEffort }),
+    })) {
+      if (chunk.type === 'text-delta') polished += chunk.text;
+      if (chunk.type === 'finish' && chunk.reason?.kind === 'error') return '';
+    }
+    return polished
+      .replace(/^[\s«»"'`“”]+/, '')
+      .replace(/[\s«»"'`“”]+$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener?.('abort', onAbort);
+  }
+}
 
 /**
  * Register the local GigaAM recognizer.
@@ -811,7 +886,23 @@ export function apply(ctx, raw) {
         setupEstimate: estimate,
       },
       preparation: worker,
-      transcribe: async (input, signal) => await worker.transcribe(input, signal),
+      transcribe: async (input, signal) => {
+        const decoded = await worker.transcribe(input, signal);
+        const text = typeof decoded?.text === 'string' ? decoded.text : '';
+        if (!config.punctuation || text.trim().length < 2) {
+          return typeof decoded === 'string' ? decoded : { ...decoded, text };
+        }
+        const raw = text.trim();
+        try {
+          const polished = await punctuate(ctx, config, raw, signal);
+          // A truncated or empty completion falls back to the raw transcript.
+          const finalText = polished.length >= Math.max(2, Math.floor(raw.length * 0.4)) ? polished : text;
+          return { ...decoded, text: finalText };
+        } catch (error) {
+          ctx.logger?.warn?.('GigaAM transcript polishing failed', error);
+          return { ...decoded, text };
+        }
+      },
     });
     worker.inspect().catch((error) => ctx.logger.warn('GigaAM inspection failed', error));
     return async () => {

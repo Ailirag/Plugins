@@ -298,7 +298,7 @@ window.__ModuleLoader__.load({
         let live = true;
         call(VOICES_ROUTE).then(({ ok, value }) => {
           if (!live) return;
-          if (ok && value?.engine === 'say') {
+          if (ok && typeof value?.engine === 'string' && value.engine !== '') {
             const voices = Array.isArray(value.voices) ? value.voices : [];
             setCatalog({ engine: 'host', voices });
             return;
