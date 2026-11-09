@@ -1,5 +1,14 @@
 # Plugins
 
+![License](https://img.shields.io/badge/license-MIT-blue) ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey) ![Runtime](https://img.shields.io/badge/for-DeepSeek%20Harness-7c3aed) ![No npm deps](https://img.shields.io/badge/npm%20dependencies-none-success)
+
+**Local plugins for DeepSeek Harness** — UI niceties and agent helpers for the desktop
+profile: a spend/balance dock, next-message suggestions, prompt modes and agent packages,
+session-to-skill distillation with best practices from a personal memory base, memory
+sync status, and fully offline Russian voice input/output (GigaAM STT, piper/edge-tts/`say` TTS).
+macOS and Windows; no npm dependencies; secrets never leave the machine.
+Подробное описание — ниже, на русском.
+
 Локальные плагины для [DeepSeek Harness](https://github.com/deepseek-ai) (профиль desktop).
 Каждый плагин — обычная папка с манифестом (`package.json` + `cordis.patch.yml`) и кодом
 Host и/или Client половины. Устанавливаются через `plugin_manager install_bundle`
