@@ -87,6 +87,7 @@ window.__ModuleLoader__.load({
       '.dshsc_name{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--dsw-alias-label-secondary)}',
       '.dshsc_desc{font-size:13px;line-height:19px}',
       '.dshsc_when{color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));font-size:12px;line-height:18px}',
+      '.dshsc_target{display:inline-block;align-self:flex-start;padding:0 8px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:18px}',
       '.dshsc_preview{margin:0;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-base);padding:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:16px;max-height:120px;overflow-y:auto;white-space:pre-wrap;color:var(--dsw-alias-label-secondary)}',
       '.dshsc_actions{display:flex;align-items:center;gap:8px;justify-content:flex-end}',
       '.dshsc_action{height:28px;padding:0 12px;border:none;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;cursor:pointer}',
@@ -139,6 +140,7 @@ window.__ModuleLoader__.load({
     function ProposalsDialog({ sessionId, t, onClose }) {
       const [phase, setPhase] = React.useState('loading');
       const [proposals, setProposals] = React.useState([]);
+      const [notesCount, setNotesCount] = React.useState(0);
       const [error, setError] = React.useState(null);
       const [saved, setSaved] = React.useState({});
       const [busy, setBusy] = React.useState({});
@@ -160,6 +162,7 @@ window.__ModuleLoader__.load({
           }
           const list = Array.isArray(value.proposals) ? value.proposals : [];
           setProposals(list);
+          setNotesCount(typeof value.memoryNotes === 'number' && value.memoryNotes > 0 ? value.memoryNotes : 0);
           setPhase('ready');
         }, () => {
           if (!live) return;
@@ -189,13 +192,16 @@ window.__ModuleLoader__.load({
       const accept = (proposal) => {
         if (busy[proposal.name] === true || saved[proposal.name] !== undefined) return;
         setBusy((current) => ({ ...current, [proposal.name]: true }));
-        writeSkill(proposal).then(({ ok, value }) => {
+        // A proposal whose skill already exists updates that skill in place.
+        writeSkill({ ...proposal, overwrite: proposal.exists === true }).then(({ ok, value }) => {
           setBusy((current) => ({ ...current, [proposal.name]: false }));
           if (!ok || value === null || typeof value.name !== 'string') {
             setError(t('failed'));
             return;
           }
-          setSaved((current) => ({ ...current, [proposal.name]: value.name }));
+          setSaved((current) => ({ ...current, [proposal.name]: value.updated === true
+            ? t('updatedAs', { name: value.name })
+            : t('savedAs', { name: value.name }) }));
         }, () => {
           setBusy((current) => ({ ...current, [proposal.name]: false }));
           setError(t('failed'));
@@ -230,6 +236,8 @@ window.__ModuleLoader__.load({
             phase === 'error' && h('div', { className: 'dshsc_error', role: 'alert' }, error),
             phase === 'ready' && h('p', { className: 'dshsc_hint' },
               proposals.length === 0 ? t('none') : t('pick')),
+            phase === 'ready' && notesCount > 0 && h('p', { className: 'dshsc_hint' },
+              t('notesHint', { count: notesCount })),
             phase === 'ready' && proposals.length > 0 && h(
               'div',
               { className: 'dshsc_list' },
@@ -237,18 +245,19 @@ window.__ModuleLoader__.load({
                 'div',
                 { key: proposal.name, className: 'dshsc_card' },
                 h('span', { className: 'dshsc_name' }, proposal.name),
+                proposal.target !== undefined && h('div', { className: 'dshsc_target' }, `${t('targetLabel')}: ${proposal.target}`),
                 h('div', { className: 'dshsc_desc' }, proposal.description),
                 proposal.whenToUse !== undefined && h('div', { className: 'dshsc_when' }, `${t('whenLabel')}: ${proposal.whenToUse}`),
                 h('pre', { className: 'dshsc_preview' }, proposal.content),
                 h('div', { className: 'dshsc_actions' },
                   saved[proposal.name] !== undefined
-                    ? h('span', { className: 'dshsc_saved' }, t('savedAs', { name: saved[proposal.name] }))
+                    ? h('span', { className: 'dshsc_saved' }, saved[proposal.name])
                     : h('button', {
                       type: 'button',
                       className: 'dshsc_action dshsc_primary',
                       disabled: busy[proposal.name] === true,
                       onClick: () => accept(proposal),
-                    }, t('save'))),
+                    }, proposal.exists === true ? t('update') : t('save'))),
               )),
             ),
             h('div', { className: 'dshsc_actions' },
@@ -295,13 +304,17 @@ window.__ModuleLoader__.load({
         title: 'Distill this session into reusable skills',
         titleRunning: 'Wait for the current turn to finish',
         dialogTitle: 'Skills from this session',
-        dialogHint: 'The session is analyzed on your current model; nothing is written until you pick a skill.',
+        dialogHint: 'The session is analyzed on your current model, with best practices from your memory base when reachable; nothing is written until you pick a skill.',
         waiting: 'Analyzing the session…',
         pick: 'Save the skills you want — each lands in ~/.dsh/skills and appears in every session\'s catalog.',
+        notesHint: 'Drawn on {count} best-practice note(s) from your memory base.',
         none: 'No repeatable approach found in this session, so there is nothing to save.',
         whenLabel: 'When to use',
+        targetLabel: 'Corrects',
         save: 'Save skill',
+        update: 'Update skill',
         savedAs: 'Saved as {name}',
+        updatedAs: 'Updated {name}',
         close: 'Close',
         failed: 'Could not analyze the session.',
         failedWith: 'Could not analyze the session: {message}',
@@ -311,13 +324,17 @@ window.__ModuleLoader__.load({
         title: 'Превратить сессию в переиспользуемые скиллы',
         titleRunning: 'Дождитесь завершения текущего хода',
         dialogTitle: 'Скиллы из этой сессии',
-        dialogHint: 'Сессия анализируется на текущей модели; на диск ничего не пишется, пока вы не выберете скилл.',
+        dialogHint: 'Сессия анализируется на текущей модели с учётом бэст-практик из базы памяти (если она доступна); на диск ничего не пишется, пока вы не выберете скилл.',
         waiting: 'Анализирую сессию…',
         pick: 'Сохраните нужные — каждый попадёт в ~/.dsh/skills и появится в каталоге всех сессий.',
+        notesHint: 'Учтено заметок из базы памяти: {count}.',
         none: 'В этой сессии не нашлось повторяемого подхода — сохранять нечего.',
         whenLabel: 'Когда применять',
+        targetLabel: 'Корректирует',
         save: 'Сохранить скилл',
+        update: 'Обновить скилл',
         savedAs: 'Сохранено как {name}',
+        updatedAs: 'Обновлено {name}',
         close: 'Закрыть',
         failed: 'Не удалось проанализировать сессию.',
         failedWith: 'Не удалось проанализировать сессию: {message}',
@@ -327,13 +344,17 @@ window.__ModuleLoader__.load({
         title: '把本会话提炼成可复用技能',
         titleRunning: '请等待当前回合结束',
         dialogTitle: '本会话的技能',
-        dialogHint: '会话将在当前模型上分析；在你选择技能之前不会写入磁盘。',
+        dialogHint: '会话将在当前模型上分析，并在可用时结合记忆库中的最佳实践；在你选择技能之前不会写入磁盘。',
         waiting: '正在分析会话…',
         pick: '保存需要的技能——每个都会写入 ~/.dsh/skills，并出现在所有会话的目录中。',
+        notesHint: '已结合记忆库中的 {count} 条最佳实践。',
         none: '本会话中没有找到可复用的做法，无需保存。',
         whenLabel: '适用时机',
+        targetLabel: '修正对象',
         save: '保存技能',
+        update: '更新技能',
         savedAs: '已保存为 {name}',
+        updatedAs: '已更新 {name}',
         close: '关闭',
         failed: '无法分析会话。',
         failedWith: '无法分析会话：{message}',
