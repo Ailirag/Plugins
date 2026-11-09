@@ -89,6 +89,12 @@ window.__ModuleLoader__.load({
       '.dshsc_when{color:var(--dsw-alias-label-tertiary,var(--dsw-alias-label-secondary));font-size:12px;line-height:18px}',
       '.dshsc_target{display:inline-block;align-self:flex-start;padding:0 8px;border-radius:999px;background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);font-size:11px;line-height:18px}',
       '.dshsc_preview{margin:0;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-base);padding:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:16px;max-height:120px;overflow-y:auto;white-space:pre-wrap;color:var(--dsw-alias-label-secondary)}',
+      '.dshsc_l_add{display:block;background:rgba(76,175,80,.16)}',
+      '.dshsc_l_del{display:block;background:rgba(244,67,54,.13)}',
+      '.dshsc_l_same{display:block}',
+      '.dshsc_edit{width:100%;box-sizing:border-box;min-height:140px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-bg-base);padding:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px;line-height:16px;white-space:pre-wrap;color:var(--dsw-alias-label-primary);resize:vertical}',
+      '.dshsc_miniaction{height:22px;padding:0 8px;border:.5px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm,6px);background:0 0;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11px;cursor:pointer}',
+      '@media (hover:hover){.dshsc_miniaction:hover{color:var(--dsw-alias-label-primary)}}',
       '.dshsc_actions{display:flex;align-items:center;gap:8px;justify-content:flex-end}',
       '.dshsc_action{height:28px;padding:0 12px;border:none;border-radius:var(--dsw-radius-sm,6px);background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;cursor:pointer}',
       '.dshsc_action:disabled{opacity:.5;cursor:default}',
@@ -133,6 +139,24 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Diff view: host-computed same/add/delete segments, one styled line each.
+     * @param {{diff: Array<{t: string, x: string}>}} props - diff segments.
+     * @returns {React.ReactElement} the diff block.
+     */
+    function DiffView({ diff }) {
+      return h('pre', { className: 'dshsc_preview' },
+        diff.flatMap((segment, si) => segment.x.split('\n').map((line, li) => h(
+          'span',
+          {
+            key: `${si}-${li}`,
+            className: segment.t === 'a' ? 'dshsc_l_add' : segment.t === 'd' ? 'dshsc_l_del' : 'dshsc_l_same',
+          },
+          `${segment.t === 'a' ? '+ ' : segment.t === 'd' ? '− ' : '  '}${line}\n`,
+        ))),
+      );
+    }
+
+    /**
      * The proposals dialog: waiting state, the list, and per-skill acceptance.
      * @param {{sessionId: string, t: Function, onClose: Function}} props - dialog inputs.
      * @returns {React.ReactElement} the portaled dialog.
@@ -141,6 +165,8 @@ window.__ModuleLoader__.load({
       const [phase, setPhase] = React.useState('loading');
       const [proposals, setProposals] = React.useState([]);
       const [notesCount, setNotesCount] = React.useState(0);
+      const [edits, setEdits] = React.useState({});
+      const [editing, setEditing] = React.useState({});
       const [error, setError] = React.useState(null);
       const [saved, setSaved] = React.useState({});
       const [busy, setBusy] = React.useState({});
@@ -192,8 +218,11 @@ window.__ModuleLoader__.load({
       const accept = (proposal) => {
         if (busy[proposal.name] === true || saved[proposal.name] !== undefined) return;
         setBusy((current) => ({ ...current, [proposal.name]: true }));
-        // A proposal whose skill already exists updates that skill in place.
-        writeSkill({ ...proposal, overwrite: proposal.exists === true }).then(({ ok, value }) => {
+        // A proposal whose skill already exists updates that skill in place;
+        // user edits in the textarea override the model's content.
+        const payload = { ...proposal, overwrite: proposal.exists === true };
+        if (edits[proposal.name] !== undefined) payload.content = edits[proposal.name];
+        writeSkill(payload).then(({ ok, value }) => {
           setBusy((current) => ({ ...current, [proposal.name]: false }));
           if (!ok || value === null || typeof value.name !== 'string') {
             setError(t('failed'));
@@ -206,6 +235,25 @@ window.__ModuleLoader__.load({
           setBusy((current) => ({ ...current, [proposal.name]: false }));
           setError(t('failed'));
         });
+      };
+
+      // Body of one card: textarea in edit mode, colored diff for an untouched
+      // update, and a plain preview otherwise (including user-edited text).
+      const bodyFor = (proposal) => {
+        const current = edits[proposal.name] ?? proposal.content;
+        if (editing[proposal.name] === true) {
+          return h('textarea', {
+            className: 'dshsc_edit',
+            value: current,
+            spellCheck: false,
+            onChange: (event) => setEdits((state) => ({ ...state, [proposal.name]: event.target.value })),
+          });
+        }
+        if (edits[proposal.name] !== undefined) return h('pre', { className: 'dshsc_preview' }, current);
+        if (proposal.exists === true && Array.isArray(proposal.diff) && proposal.diff.length > 0) {
+          return h(DiffView, { diff: proposal.diff });
+        }
+        return h('pre', { className: 'dshsc_preview' }, current);
       };
 
       return ReactDOM.createPortal(
@@ -248,16 +296,26 @@ window.__ModuleLoader__.load({
                 proposal.target !== undefined && h('div', { className: 'dshsc_target' }, `${t('targetLabel')}: ${proposal.target}`),
                 h('div', { className: 'dshsc_desc' }, proposal.description),
                 proposal.whenToUse !== undefined && h('div', { className: 'dshsc_when' }, `${t('whenLabel')}: ${proposal.whenToUse}`),
-                h('pre', { className: 'dshsc_preview' }, proposal.content),
+                bodyFor(proposal),
                 h('div', { className: 'dshsc_actions' },
                   saved[proposal.name] !== undefined
                     ? h('span', { className: 'dshsc_saved' }, saved[proposal.name])
-                    : h('button', {
-                      type: 'button',
-                      className: 'dshsc_action dshsc_primary',
-                      disabled: busy[proposal.name] === true,
-                      onClick: () => accept(proposal),
-                    }, proposal.exists === true ? t('update') : t('save'))),
+                    : [
+                      h('button', {
+                        type: 'button',
+                        className: 'dshsc_miniaction',
+                        onClick: () => setEditing((state) => ({
+                          ...state,
+                          [proposal.name]: !(editing[proposal.name] === true),
+                        })),
+                      }, editing[proposal.name] === true ? t('view') : t('edit')),
+                      h('button', {
+                        type: 'button',
+                        className: 'dshsc_action dshsc_primary',
+                        disabled: busy[proposal.name] === true,
+                        onClick: () => accept(proposal),
+                      }, proposal.exists === true ? t('update') : t('save')),
+                    ]),
               )),
             ),
             h('div', { className: 'dshsc_actions' },
@@ -311,6 +369,8 @@ window.__ModuleLoader__.load({
         none: 'No repeatable approach found in this session, so there is nothing to save.',
         whenLabel: 'When to use',
         targetLabel: 'Corrects',
+        edit: 'Edit',
+        view: 'View',
         save: 'Save skill',
         update: 'Update skill',
         savedAs: 'Saved as {name}',
@@ -331,6 +391,8 @@ window.__ModuleLoader__.load({
         none: 'В этой сессии не нашлось повторяемого подхода — сохранять нечего.',
         whenLabel: 'Когда применять',
         targetLabel: 'Корректирует',
+        edit: 'Изменить',
+        view: 'Просмотр',
         save: 'Сохранить скилл',
         update: 'Обновить скилл',
         savedAs: 'Сохранено как {name}',
@@ -351,6 +413,8 @@ window.__ModuleLoader__.load({
         none: '本会话中没有找到可复用的做法，无需保存。',
         whenLabel: '适用时机',
         targetLabel: '修正对象',
+        edit: '编辑',
+        view: '查看',
         save: '保存技能',
         update: '更新技能',
         savedAs: '已保存为 {name}',

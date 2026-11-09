@@ -183,7 +183,9 @@ function readStory(agent) {
     lines.push(`TOOLS USED: ${usage}`);
   }
   // The first request names the topic: the best single query for the memory base.
-  return { story: lines.join('\n\n'), selection, query: tail(firstUser, 300) };
+  // The top tool names form the second query — best practices live around them.
+  const tools = [...toolCounts.entries()].sort((left, right) => right[1] - left[1]).slice(0, 3).map((entry) => entry[0]);
+  return { story: lines.join('\n\n'), selection, query: tail(firstUser, 300), tools };
 }
 
 /**
@@ -374,6 +376,94 @@ async function existingSkills(root, limit) {
 }
 
 /**
+ * Line diff (classic LCS) between the current SKILL.md and the proposed body.
+ * @param {string} oldText - file on disk.
+ * @param {string} newText - proposal body.
+ * @returns {Array<{t: 's' | 'a' | 'd', x: string}> | undefined} merged segments
+ *   (same/add/delete), undefined when the files are too large to diff.
+ */
+function diffLines(oldText, newText) {
+  const a = oldText.split('\n');
+  const b = newText.split('\n');
+  if (a.length + b.length > 600) return undefined;
+  const m = a.length;
+  const n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+  for (let i = m - 1; i >= 0; i -= 1) {
+    for (let j = n - 1; j >= 0; j -= 1) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const segments = [];
+  const push = (t, x) => {
+    const last = segments[segments.length - 1];
+    if (last !== undefined && last.t === t) last.x += `\n${x}`;
+    else segments.push({ t, x });
+  };
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) {
+      push('s', a[i]);
+      i += 1;
+      j += 1;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      push('d', a[i]);
+      i += 1;
+    } else {
+      push('a', b[j]);
+      j += 1;
+    }
+  }
+  while (i < m) {
+    push('d', a[i]);
+    i += 1;
+  }
+  while (j < n) {
+    push('a', b[j]);
+    j += 1;
+  }
+  return segments;
+}
+
+/**
+ * Search the memory worker; returns raw items so callers can merge queries.
+ * @param {string} base - memory worker base URL.
+ * @param {string} query - free-text query.
+ * @param {number} limit - maximum items.
+ * @param {AbortSignal} signal - cancellation.
+ * @param {object} params - optional API filters (project, platformSource).
+ * @returns {Promise<Array<object>>} search items.
+ */
+async function memorySearch(base, query, limit, signal, params = {}) {
+  if (query.trim() === '') return [];
+  const search = new URLSearchParams({ query, limit: String(limit) });
+  for (const [key, value] of Object.entries(params)) {
+    if (typeof value === 'string' && value !== '') search.set(key, value);
+  }
+  const response = await fetch(`${base}/api/search?${search}`, { signal });
+  if (!response.ok) throw new Error(`memory responded ${response.status}`);
+  const payload = await response.json();
+  const items = Array.isArray(payload?.items) ? payload.items
+    : Array.isArray(payload?.results) ? payload.results : [];
+  return items.filter((item) => item !== null && typeof item === 'object'
+    && (typeof item.title === 'string' || typeof item.narrative === 'string' || typeof item.text === 'string'));
+}
+
+/**
+ * Render one memory item as a bounded prompt line.
+ * @param {object} item - search item.
+ * @returns {string} line, empty when nothing to show.
+ */
+function memoryLine(item) {
+  const title = typeof item?.title === 'string' ? item.title : '';
+  const body = typeof item?.narrative === 'string' && item.narrative !== '' ? item.narrative
+    : typeof item?.text === 'string' ? item.text : '';
+  const text = [title, body].filter((part) => part !== '').join(': ').trim();
+  return text === '' ? '' : `- ${tail(text, 900)}`;
+}
+
+/**
  * Base URL of the personal-memory worker, discovered the same way the
  * claude-mem plugin does: an explicit override or the local port formula.
  * @returns {string} base URL without a trailing slash.
@@ -384,36 +474,6 @@ function memoryBase() {
   const uid = typeof process.getuid === 'function' ? process.getuid() : 77;
   return `http://127.0.0.1:${37700 + (uid % 100)}`;
 }
-
-/**
- * Fetch a bounded set of best-practice notes from the personal memory base.
- * @param {string} base - memory worker base URL.
- * @param {string} query - free-text query.
- * @param {number} limit - maximum notes.
- * @param {AbortSignal} signal - cancellation.
- * @returns {Promise<string>} notes block, empty when nothing found.
- */
-async function memoryNotes(base, query, limit, signal) {
-  if (query.trim() === '') return '';
-  const url = `${base}/api/search?query=${encodeURIComponent(query)}&limit=${limit}`;
-  const response = await fetch(url, { signal });
-  if (!response.ok) throw new Error(`memory responded ${response.status}`);
-  const payload = await response.json();
-  const items = Array.isArray(payload?.items) ? payload.items
-    : Array.isArray(payload?.results) ? payload.results : [];
-  const lines = [];
-  for (const item of items) {
-    const title = typeof item?.title === 'string' ? item.title : '';
-    const body = typeof item?.narrative === 'string' && item.narrative !== '' ? item.narrative
-      : typeof item?.text === 'string' ? item.text : '';
-    const text = [title, body].filter((part) => part !== '').join(': ').trim();
-    if (text !== '') lines.push(`- ${tail(text, 900)}`);
-    if (lines.length >= limit) break;
-  }
-  return lines.join('\n');
-}
-
-
 
 /**
  * Assemble one SKILL.md file from a proposal.
@@ -503,6 +563,8 @@ export function apply(ctx, raw) {
   const maxCatalog = Number.isInteger(config.maxCatalog) && config.maxCatalog >= 1 && config.maxCatalog <= 100
     ? config.maxCatalog
     : 40;
+  const memoryProject = typeof config.memoryProject === 'string' ? config.memoryProject : '';
+  const memoryPlatformSource = typeof config.memoryPlatformSource === 'string' ? config.memoryPlatformSource : '';
   const inFlight = new Map();
 
   ctx.effect(() => ctx.webServer.register({
@@ -535,7 +597,7 @@ export function apply(ctx, raw) {
       const job = (async () => {
         const agent = ctx.agents.get(sessionId);
         if (agent === undefined) return { message: 'the session is not active on the host' };
-        const { story, selection, query } = readStory(agent);
+        const { story, selection, query, tools } = readStory(agent);
         if (selection === undefined) return { message: 'this session has no model request yet' };
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(new Error('distill timed out')), timeoutMs);
@@ -543,12 +605,32 @@ export function apply(ctx, raw) {
         try {
           // Best practices from the memory base and the existing skills catalog
           // are optional context: an unreachable worker or empty root silently
-          // degrades to session-only analysis.
+          // degrades to session-only analysis. Two memory queries run in
+          // parallel — the session topic and the top tool names — and merge.
           let notes = '';
           let catalog = '';
+          const memParams = {};
+          if (memoryProject !== '') memParams.project = memoryProject;
+          if (memoryPlatformSource !== '') memParams.platformSource = memoryPlatformSource;
           if (memoryEnabled) {
             try {
-              notes = await memoryNotes(memoryUrl, query, memoryLimit, controller.signal);
+              const [byTopic, byTools] = await Promise.allSettled([
+                memorySearch(memoryUrl, query, memoryLimit, controller.signal, memParams),
+                memorySearch(memoryUrl, tools.join(' '), memoryLimit, controller.signal, memParams),
+              ]);
+              const seen = new Set();
+              const items = [];
+              for (const settled of [byTopic, byTools]) {
+                if (settled.status !== 'fulfilled') continue;
+                for (const item of settled.value) {
+                  const key = item.id ?? item.title;
+                  if (seen.has(key)) continue;
+                  seen.add(key);
+                  items.push(item);
+                }
+              }
+              notes = items.map(memoryLine).filter((line) => line !== '')
+                .slice(0, memoryLimit * 2).join('\n');
             } catch {
               notes = '';
             }
@@ -584,9 +666,14 @@ export function apply(ctx, raw) {
             const enriched = [];
             for (const proposal of proposals) {
               let exists = false;
+              let diff;
               try {
-                await readdir(join(root, proposal.name));
+                const directory = join(root, proposal.name);
+                await readdir(directory);
                 exists = true;
+                // The dialog shows what an in-place update would change.
+                const oldFile = await readFile(join(directory, 'SKILL.md'), 'utf8');
+                diff = diffLines(oldFile, buildFile(proposal));
               } catch {
                 exists = false;
               }
@@ -596,6 +683,7 @@ export function apply(ctx, raw) {
                 ...(proposal.whenToUse === undefined ? {} : { whenToUse: proposal.whenToUse }),
                 ...(proposal.target === undefined ? {} : { target: proposal.target }),
                 exists,
+                ...(exists && diff !== undefined ? { diff } : {}),
                 content: proposal.content,
                 contentBytes: Buffer.byteLength(proposal.content, 'utf8'),
               });
@@ -675,4 +763,16 @@ export function apply(ctx, raw) {
 }
 
 /** Exported for tests. */
-export { NAME_PATTERN, existingSkills, memoryBase, memoryNotes, parseProposals, readStory, repairJson, unwrapFence, writeSkill };
+export {
+  NAME_PATTERN,
+  diffLines,
+  existingSkills,
+  memoryBase,
+  memoryLine,
+  memorySearch,
+  parseProposals,
+  readStory,
+  repairJson,
+  unwrapFence,
+  writeSkill,
+};
