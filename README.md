@@ -6,8 +6,9 @@
 profile: a spend/balance dock, next-message suggestions, prompt modes and agent packages,
 session-to-skill distillation with best practices from a personal memory base, memory
 sync status, and fully offline Russian voice input/output (GigaAM STT, piper/edge-tts/`say` TTS).
-macOS and Windows; no npm dependencies; secrets never leave the machine.
-Подробное описание — ниже, на русском.
+macOS и Windows; no npm dependencies; secrets never leave the machine.
+Подробное описание — ниже, на русском. Подход к личной памяти (кто пишет, где
+хранится, кто читает) — в [MEMORY.md](MEMORY.md).
 
 Локальные плагины для [DeepSeek Harness](https://github.com/deepseek-ai) (профиль desktop).
 Каждый плагин — обычная папка с манифестом (`package.json` + `cordis.patch.yml`) и кодом
