@@ -1,16 +1,17 @@
 /**
- * GigaAM v2 (Russian) recognizer for the Harness voice input.
+ * GigaAM v3 RNNT (Russian, with punctuation) recognizer for the Harness voice input.
  *
  * This package is a speech-to-text *provider*: it registers itself on
  * `ctx.speechToText` under `gigaam-local`, prepares the model files, and
  * transcribes canonical 16 kHz mono PCM16 WAV recordings with the local
- * GigaAM v2 CTC model through `sherpa-onnx-node` (the same native runtime the
+ * GigaAM v3 RNNT model through `sherpa-onnx-node` (the same native runtime the
  * shipped SenseVoice provider uses).
  *
  * The model is downloaded on explicit preparation, verified by size and
  * SHA-256, and cached under `dataRoot`; nothing is downloaded while recording.
  */
 import { createHash } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
 import { mkdir, rename, rm, stat } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, isAbsolute, join } from 'node:path';
@@ -23,20 +24,30 @@ const SAMPLE_RATE = 16000;
 /** Preparation steps the voice panel renders, in order. */
 const STEP_KINDS = ['check', 'model', 'verify', 'load'];
 
-/** The pinned GigaAM v2 CTC export for sherpa-onnx. */
+/** The pinned GigaAM v3 RNNT + punctuation export for sherpa-onnx. */
 const MODEL = {
-  repository: 'csukuangfj/sherpa-onnx-nemo-ctc-giga-am-v2-russian-2025-04-19',
-  revision: 'f5555086f28ef11d600e30d76b61d75fd9685196',
+  repository: 'csukuangfj/sherpa-onnx-nemo-transducer-punct-giga-am-v3-russian-2025-12-16',
+  revision: 'a6039be7cee829a9044a69ac0ebaf1c191217c97',
   assets: [
     {
-      name: 'model.int8.onnx',
-      bytes: 236457977,
-      sha256: 'd0ce4aef25f58d495781ee8f05320d9e51b821f47804e07aa6549b53a72f67e8',
+      name: 'encoder.int8.onnx',
+      bytes: 224570820,
+      sha256: '369f35a71bf288d3b8e0391fabd8dba5f2314088d440bca474056b7b4b6e66bf',
+    },
+    {
+      name: 'decoder.onnx',
+      bytes: 4600132,
+      sha256: '38fc7475443ea2a26f63211ca350f73ac50fff824ab7a3876ee2bd610c53bbc4',
+    },
+    {
+      name: 'joiner.onnx',
+      bytes: 2712896,
+      sha256: '602ff7017a93311aad34df1437c8d7f49911353c13d6eae7a6ee7b041339465c',
     },
     {
       name: 'tokens.txt',
-      bytes: 196,
-      sha256: '17cc514451bcceac9c280068c71502f8448f99e9fb1456b8d0761651fd0392f2',
+      bytes: 13354,
+      sha256: '39abae20e692998290c574e606f11a9edef2902a1995463fcff63d1490cf22b7',
     },
   ],
 };
@@ -755,8 +766,7 @@ function copyStep(step) {
  * @returns the stream.
  */
 function createFile(path) {
-  // Imported lazily so the module graph stays a plain ESM import list.
-  return globalThis.__gigaamCreateWriteStream(path);
+  return createWriteStream(path);
 }
 
 /**
@@ -794,7 +804,7 @@ export function apply(ctx, raw) {
     const unregister = ctx.speechToText.register({
       info: {
         id: config.providerId,
-        name: 'GigaAM v2 (Russian, local)',
+        name: 'GigaAM v3 RNNT (Russian, local)',
         location: 'host-local',
         languages: LANGUAGES,
         downloadSources: worker.downloadSources,

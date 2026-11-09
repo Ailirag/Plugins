@@ -299,7 +299,7 @@ export function apply(ctx, raw) {
       type: 'object',
       additionalProperties: false,
       properties: {
-        action: { type: 'string', enum: ['save', 'list', 'delete'], required: true, description: 'Operation to perform.' },
+        action: { type: 'string', enum: ['save', 'list', 'delete'], description: 'Operation to perform.' },
         name: { type: 'string', description: 'Mode name for save or delete.' },
         prompt: { type: 'string', description: 'Instruction text added to the system prompt (save only).' },
         description: { type: 'string', description: 'Optional one-line explanation (save only).' },
@@ -311,8 +311,8 @@ export function apply(ctx, raw) {
         type: 'object',
         additionalProperties: false,
         properties: {
-          ok: { type: 'boolean', required: true },
-          message: { type: 'string', required: true },
+          ok: { type: 'boolean' },
+          message: { type: 'string' },
           modes: { type: 'array', items: { type: 'string' } },
         },
         required: ['ok', 'message'],

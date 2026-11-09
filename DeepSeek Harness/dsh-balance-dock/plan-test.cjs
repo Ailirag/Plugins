@@ -25,20 +25,25 @@ function check(label, actual, expected) {
   console.log(`${ok ? 'ok ' : 'FAIL'} ${label}${ok ? '' : `  got=${JSON.stringify(actual)} want=${JSON.stringify(expected)}`}`);
 }
 
-const live = JSON.parse(fs.readFileSync('/tmp/zai-quota.json', 'utf8'));
-const parsed = pure.pickWindows(live.data.limits);
-check('five-hour window picked (smaller quota)', parsed.fiveHour, {
-  percentage: 6,
-  used: 1802,
-  limit: 28000,
-  resetAt: 1794174774876,
-});
-check('weekly window picked', parsed.weekly, {
-  percentage: 14,
-  used: 20843,
-  limit: 140000,
-  resetAt: 1794165610997,
-});
+const fixturePath = process.argv[3];
+if (fixturePath && fs.existsSync(fixturePath)) {
+  const live = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+  const parsed = pure.pickWindows(live.data.limits);
+  check('five-hour window picked (smaller quota)', parsed.fiveHour, {
+    percentage: 6,
+    used: 1802,
+    limit: 28000,
+    resetAt: 1794174774876,
+  });
+  check('weekly window picked', parsed.weekly, {
+    percentage: 14,
+    used: 20843,
+    limit: 140000,
+    resetAt: 1794165610997,
+  });
+} else {
+  console.log('SKIP live-fixture checks (pass captured JSON as argv[3], e.g. /tmp/zai-quota.json)');
+}
 check('missing limits degrade to empty', pure.pickWindows(undefined), { fiveHour: undefined, weekly: undefined });
 check('non-numeric percentage dropped', pure.pickWindows([{ percentage: 'x' }, { percentage: 3, usage: 10, currentValue: 1 }]).fiveHour, { percentage: 3, used: 1, limit: 10, resetAt: undefined });
 

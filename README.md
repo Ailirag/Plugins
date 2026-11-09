@@ -14,7 +14,7 @@
 | `dsh-agent-packages` | Пресеты-«пакеты агентов»: именованный агент = промпт + маска тулов; редактор в Settings |
 | `dsh-skill-crafter` | Дистилляция текущей сессии в переиспользуемый скилл (`~/.dsh/skills/<name>/SKILL.md`) |
 | `dsh-memory-status` | Строка статуса памяти (personal memory) |
-| `dsh-voice-gigaam` | Локальный STT: GigaAM v3 с пунктуацией через sherpa-onnx |
+| `dsh-voice-gigaam` | Локальный STT: GigaAM v3 RNNT с пунктуацией через sherpa-onnx |
 | `dsh-voice-output` | Локальный TTS: edge-tts, macOS `say` и Vosk-модель (полностью офлайн) |
 
 ## Установка
