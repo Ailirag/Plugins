@@ -98,18 +98,30 @@ macOS — системный `say`. Если у сессии нет выбора
 зависит от ошибок суммаризации. Ошибки движков пишутся в
 `~/.dsh/voice/speaker-errors.log`.
 
+### dsh-agy-bridge
+
+Экспериментальный мост к подписке Google Antigravity: `agy acp --stdio` → OpenAI-совместимый
+API на `127.0.0.1:8399/v1`, в профиле — провайдер `antigravity` (Gemini, Claude, GPT-OSS из
+подписки). Одна постоянная ACP-сессия на разговор: отправляются только новые сообщения, а
+контекст сверх предела одного сообщения ACP (~150 КБ) загружается частями. Вызовы
+инструментов эмулируются JSON-протоколом; `agy` работает с `--sandbox` в изолированной папке.
+Не бандл: отдельный процесс Node + фрагмент профиля, подробности и ограничения — в
+[README плагина](DeepSeek%20Harness/dsh-agy-bridge/README.md).
+
 ## Установка
 
 В DeepSeek Harness: `plugin_manager` → `install_bundle` → путь к папке плагина,
 например `DeepSeek Harness/dsh-balance-dock`. После установки плагин включается в
 профиле и живёт во всех сессиях; правки кода подхватываются переустановкой бандла
-или передёргиванием строки плагина (`set_plugin` off/on).
+или передёргиванием строки плагина (`set_plugin` off/on). Исключение — `dsh-agy-bridge`:
+он запускается отдельным процессом, а провайдер добавляется в профиль вручную.
 
 ## Тесты
 
 Чистые функции balance-dock: `node dsh-balance-dock/smoke-test.cjs` и
-`node dsh-balance-dock/plan-test.cjs` (внутри папки плагина). Синтаксис всех
-JS-файлов проверяется `node --check`.
+`node dsh-balance-dock/plan-test.cjs` (внутри папки плагина). Мост Antigravity:
+`node --test agy_openai_bridge.regression.test.js` в папке `dsh-agy-bridge` (поддельный ACP,
+без сети и ключей). Синтаксис всех JS-файлов проверяется `node --check`.
 
 ## Лицензия
 

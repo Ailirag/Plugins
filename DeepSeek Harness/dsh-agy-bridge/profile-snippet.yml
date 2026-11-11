@@ -1,0 +1,49 @@
+# Provider entry for the DeepSeek Harness desktop profile (~/.dsh/profiles/desktop/cordis.patch.yml).
+# Paste under the existing `llm-pi-ai` entry -> config -> providers (next to other providers).
+# The bridge must be running (start-bridge.ps1 on Windows, `node agy_openai_bridge.js` elsewhere).
+# Key: environment variable AGY_BRIDGE_KEY, same value for the bridge and DSH (restart DSH after changing it).
+#
+# contextWindow values are guidance, not measured model limits through ACP: the bridge keeps one ACP session
+# per chat and sends only new messages; context above the per-message ACP limit (~150 KB) is loaded in parts.
+# Verified up to ~250 KB of context in one session (gemini-3.8-flash).
+
+- id: llm-pi-ai
+  name: "@deepseek-ai/dsh-llm-pi-ai"
+  config:
+    providers:
+      antigravity:
+        api: openai-completions
+        baseURL: http://127.0.0.1:8399/v1
+        headers:
+          Authorization: !!js '`Bearer ${process.env.AGY_BRIDGE_KEY}`'
+        models:
+          - id: gemini-4-carbon
+            name: Gemini 4 Carbon (Antigravity)
+            contextWindow: 400000
+            maxTokens: 32000
+            input: [ text ]
+          - id: gemini-4-argon
+            name: Gemini 4 Argon (Antigravity)
+            contextWindow: 400000
+            maxTokens: 32000
+            input: [ text ]
+          - id: gemini-3.8-flash
+            name: Gemini 3.8 Flash (Antigravity)
+            contextWindow: 400000
+            maxTokens: 32000
+            input: [ text ]
+          - id: claude-opus-5-5
+            name: Claude Opus 5.5 (Antigravity)
+            contextWindow: 200000
+            maxTokens: 32000
+            input: [ text ]
+          - id: claude-sonnet-5-5
+            name: Claude Sonnet 5.5 (Antigravity)
+            contextWindow: 200000
+            maxTokens: 32000
+            input: [ text ]
+          - id: gpt-oss-120b
+            name: GPT-OSS 120B (Antigravity)
+            contextWindow: 128000
+            maxTokens: 32000
+            input: [ text ]
