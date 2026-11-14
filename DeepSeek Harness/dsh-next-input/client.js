@@ -3,10 +3,13 @@
  * inline over the empty composer field ("ghost text") and inserts it whole on
  * Tab.
  *
- * The prediction comes from the Host half over a same-origin route; this module
- * never calls a model. The ghost is this plugin's own element, positioned over
- * the field from the composer's public overlay seat — the editor DOM is never
- * written to, only covered with a pointer-transparent line.
+ * The prediction comes from the Host half over same-origin routes; this module
+ * never calls a model. The Host also confirms the saved prediction for the
+ * Session it is showing, so reopening a conversation displays the hint that
+ * belongs to its current tail — after a restart too. The ghost is this plugin's
+ * own element, positioned over the field from the composer's public overlay seat
+ * — the editor DOM is never written to, only covered with a pointer-transparent
+ * line.
  */
 window.__ModuleLoader__.load({
   id: '@local/dsh-next-input',
@@ -21,32 +24,100 @@ window.__ModuleLoader__.load({
     const STYLE_ID = '@local/dsh-next-input/NextInputGhost.css';
     const LOCALE_NS = 'nextInput';
 
-    /** Same route the Host half registers. */
+    /** Same routes the Host half registers. */
     const SUGGEST_ROUTE = 'next-input/suggest';
+    const DISMISS_ROUTE = 'next-input/dismiss';
+
+    /** How long to wait before re-asking while the Host has not loaded the Session. */
+    const RETRY_DELAY_MS = 300;
+
+    /** Bounded retries, so a Session that never loads cannot poll forever. */
+    const RETRY_LIMIT = 8;
 
     /** Marks the painted ghost so CSS can yield the field's placeholder to it. */
     const GHOST_ATTR = 'data-dshni-ghost';
+
+    // Keep hints apart per session while this browser document stays open.
+    const sessionHints = new Map();
+    const pendingHints = new Map();
+    const hintVersions = new Map();
+    // Sessions whose hint the person dismissed; a new turn revives them.
+    const dismissedSessions = new Set();
+
+    function clearSessionHint(sessionId) {
+      if (sessionId === undefined) return;
+      sessionHints.delete(sessionId);
+      hintVersions.set(sessionId, (hintVersions.get(sessionId) ?? 0) + 1);
+      pendingHints.delete(sessionId);
+    }
+
+    /**
+     * Request one prediction per Session, sharing an identical in-flight ask.
+     * A cache-only request made when a conversation was opened never blocks the
+     * real prediction a settled turn needs.
+     * @param sessionId - Session to predict for.
+     * @param reason - 'open' when the conversation was just opened, else 'turn'.
+     * @returns the suggestion plus whether the Host asks for another try.
+     */
+    function predictForSession(sessionId, reason) {
+      const existing = pendingHints.get(sessionId);
+      if (existing !== undefined) {
+        if (reason === 'open' || existing.reason === 'turn') return existing.promise;
+        // Replace a cache-only open request with the turn's real prediction.
+      }
+      const version = hintVersions.get(sessionId) ?? 0;
+      const pending = requestSuggestion(sessionId, reason).then((result) => {
+        if ((hintVersions.get(sessionId) ?? 0) !== version) return { hint: '', retry: false };
+        if (result.hint) sessionHints.set(sessionId, result.hint);
+        return result;
+      }).finally(() => {
+        if (pendingHints.get(sessionId)?.promise === pending) pendingHints.delete(sessionId);
+      });
+      pendingHints.set(sessionId, { promise: pending, reason });
+      return pending;
+    }
 
     // #region transport
 
     /**
      * Ask the Host for one Session's next-input suggestion.
      * @param sessionId - Session whose tail is read.
-     * @returns the suggestion, or an empty string on any refusal.
+     * @param reason - 'open' or 'turn'; the Host may refuse to generate on open.
+     * @returns the suggestion and whether the Host wants the ask repeated.
      */
-    async function requestSuggestion(sessionId) {
-      if (typeof fetch !== 'function') return '';
+    async function requestSuggestion(sessionId, reason) {
+      if (typeof fetch !== 'function') return { hint: '', retry: false };
       try {
         const response = await fetch(`/${SUGGEST_ROUTE}`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ sessionId }),
+          body: JSON.stringify({ sessionId, reason }),
         });
-        if (!response.ok) return '';
+        if (!response.ok) return { hint: '', retry: false };
         const value = await response.json();
-        return typeof value?.suggestion === 'string' ? value.suggestion : '';
+        return {
+          hint: typeof value?.suggestion === 'string' ? value.suggestion : '',
+          retry: value?.retry === true,
+        };
       } catch {
-        return '';
+        return { hint: '', retry: false };
+      }
+    }
+
+    /**
+     * Drop one Session's saved hint in the Host cache.
+     * @param sessionId - Session whose hint is no longer wanted.
+     */
+    function dismissSuggestion(sessionId) {
+      if (typeof fetch !== 'function' || sessionId === undefined) return;
+      try {
+        fetch(`/${DISMISS_ROUTE}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ sessionId }),
+        }).catch(() => {});
+      } catch {
+        // A refused dismissal only leaves a saved hint behind; never disturb typing.
       }
     }
     // #endregion
@@ -105,8 +176,9 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The ghost line: requests one prediction after each settled turn, paints it
-     * over the empty field, and accepts it on Tab.
+     * The ghost line: confirms the saved prediction when an idle conversation is
+     * opened, requests a fresh one after each settled turn, paints it over the
+     * empty field, and accepts it on Tab.
      * @param props - slot standard props plus this entry's injected face.
      * @returns the ghost, or null when there is nothing to offer.
      */
@@ -123,25 +195,70 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         generation.current += 1;
         previousRunning.current = undefined;
-        setHint(null);
+        setHint(sessionId === undefined ? null : (sessionHints.get(sessionId) ?? null));
+        const pending = sessionId === undefined ? undefined : pendingHints.get(sessionId)?.promise;
+        if (pending) {
+          const id = generation.current;
+          pending.then((result) => {
+            if (generation.current === id && result.hint) setHint(result.hint);
+          });
+        }
+        return () => { generation.current += 1; };
       }, [sessionId]);
 
+      // A settled turn asks first, so the open request below never spends a
+      // second model call on the same tail.
       React.useEffect(() => {
         const wasRunning = previousRunning.current;
         previousRunning.current = running;
         if (running === true) {
           generation.current += 1;
+          if (sessionId !== undefined) {
+            clearSessionHint(sessionId);
+            dismissedSessions.delete(sessionId);
+          }
           setHint(null);
           return;
         }
         if (wasRunning !== true || running !== false || sessionId === undefined) return;
         const id = generation.current + 1;
         generation.current = id;
-        requestSuggestion(sessionId).then((next) => {
+        predictForSession(sessionId, 'turn').then((result) => {
           if (generation.current !== id) return;
-          setHint(next === '' ? null : next);
+          setHint(result.hint === '' ? null : result.hint);
         }, () => {});
       }, [running, sessionId]);
+
+      // Opening an idle conversation asks the Host to confirm the saved hint: it
+      // answers from its cache while the Session tail is unchanged and
+      // regenerates it otherwise. While the Session is still loading the Host
+      // asks for a retry instead of showing a hint it cannot verify.
+      React.useEffect(() => {
+        if (sessionId === undefined || running === true) return undefined;
+        if (pendingHints.has(sessionId) || dismissedSessions.has(sessionId)) return undefined;
+        let cancelled = false;
+        let timer;
+        let attempts = 0;
+        const ask = () => {
+          if (cancelled) return;
+          const id = generation.current + 1;
+          generation.current = id;
+          predictForSession(sessionId, 'open').then((result) => {
+            if (cancelled || generation.current !== id) return;
+            if (result.retry) {
+              attempts += 1;
+              if (attempts < RETRY_LIMIT) timer = setTimeout(ask, RETRY_DELAY_MS);
+              return;
+            }
+            setHint(result.hint === '' ? null : result.hint);
+          }, () => {});
+        };
+        ask();
+        return () => {
+          cancelled = true;
+          if (timer !== undefined) clearTimeout(timer);
+        };
+      }, [sessionId, running]);
 
       const visible = hint !== null && phase === 'plain' && draft.trim() === '';
 
@@ -150,12 +267,16 @@ window.__ModuleLoader__.load({
         try {
           const span = inputActions.captureInsertion();
           const applied = inputActions.insertText(hint, span);
-          if (applied) setHint(null);
+          if (applied) {
+            clearSessionHint(sessionId);
+            dismissSuggestion(sessionId);
+            setHint(null);
+          }
           return applied === true;
         } catch {
           return false;
         }
-      }, [hint, inputActions]);
+      }, [hint, inputActions, sessionId]);
 
       React.useEffect(() => {
         if (!visible) return undefined;
@@ -168,30 +289,36 @@ window.__ModuleLoader__.load({
           if (active.isContentEditable !== true && active.tagName !== 'INPUT' && active.tagName !== 'TEXTAREA') return;
           if (!sharesComposer(root, active)) return;
           if (event.key === 'Escape') {
+            if (sessionId !== undefined) dismissedSessions.add(sessionId);
+            clearSessionHint(sessionId);
+            dismissSuggestion(sessionId);
             setHint(null);
             return;
           }
           if (event.key !== 'Tab') return;
-          event.preventDefault();
+          const applied = accept();
           event.stopPropagation();
-          accept();
+          // Only a real insertion needs the Tab keystroke suppressed.
+          if (applied) event.preventDefault();
         };
         document.addEventListener('keydown', onKeyDown, true);
         return () => document.removeEventListener('keydown', onKeyDown, true);
-      }, [visible, accept]);
+      }, [visible, accept, sessionId]);
 
       if (!visible) return null;
       return h(
         'div',
         { ref: rootRef, className: 'dshni_ghost', [GHOST_ATTR]: '' },
         h('span', { className: 'dshni_lead', 'aria-hidden': true }, '\u21e5'),
-        h('span', { className: 'dshni_text' }, hint),
+        h('span', { className: 'dshni_text', title: hint }, hint),
         h(
           'button',
           {
             type: 'button',
             className: 'dshni_key',
             onClick: accept,
+            // Keep the caret in the editor: the chip disappears right after the click.
+            onMouseDown: (event) => event.preventDefault(),
             title: t('acceptTitle', { text: hint }),
             'aria-label': t('acceptLabel', { text: hint }),
             'data-next-input': true,

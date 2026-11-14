@@ -11,6 +11,7 @@ export const DEFAULTS = {
   enabled: true,
   maxChars: 80,
   timeoutMs: 20000,
+  predictOnOpen: true,
 };
 
 /**
@@ -24,6 +25,9 @@ export function resolveConfig(raw) {
     enabled: config.enabled === undefined ? DEFAULTS.enabled : requireBoolean(config.enabled, 'enabled'),
     maxChars: boundedInteger(config.maxChars, DEFAULTS.maxChars, 16, 300, 'maxChars'),
     timeoutMs: boundedInteger(config.timeoutMs, DEFAULTS.timeoutMs, 1000, 120000, 'timeoutMs'),
+    predictOnOpen: config.predictOnOpen === undefined
+      ? DEFAULTS.predictOnOpen
+      : requireBoolean(config.predictOnOpen, 'predictOnOpen'),
   };
 }
 
