@@ -1,0 +1,4 @@
+# Keep the reproducible generated classic-script artifact byte-identical on Windows.
+lib/client-next.js text eol=lf
+# Vendor fingerprints must survive a Windows checkout without CRLF conversion.
+vendor/agent-teams/** text eol=lf

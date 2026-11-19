@@ -1,0 +1,8 @@
+- insert:
+    - id: team-studio-runtime
+      name: '@deepseek-ai/dsh-agent-team'
+      config:
+        maxTasks: 64
+    - id: team-studio
+      name: '@local/dsh-team-studio'
+      config: {}

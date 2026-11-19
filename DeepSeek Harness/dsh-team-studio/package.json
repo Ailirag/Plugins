@@ -1,0 +1,15 @@
+{
+  "name": "@local/dsh-team-studio",
+  "version": "0.2.1",
+  "private": true,
+  "type": "module",
+  "description": "Chat-first agent teams, visual workflows, task board, versioned artifacts and instruction assistant",
+  "exports": { ".": "./index-next.js", "./client": "./lib/client-next.js", "./locale/*.json": "./locale/*.json", "./icon": "./icon.svg" },
+  "files": ["lib/client-next.js", "build-client.mjs", "index-next.js", "board-extension.js", "git-worktree.js", "pipeline-recipes.js", "triage-advisor.js", "legacy-team-api.js", "studio-service.js", "definitions.js", "store.js", "engine.js", "agent-driver.js", "session-driver.js", "policy-tools.js", "admission.js", "artifacts.js", "contexts.js", "studio-view-model.js", "client-plan-review.js", "client-task-board.js", "client-team-editor.js", "client-detail-drawer.js", "client-pipeline-editor.js", "client-board-seats.js", "native-backend-entry.js", "build-native-backend.mjs", "native-actor-scope.js", "native-team-driver.js", "native-budget.js", "native-budget-owner.js", "vendor/agent-teams", "client-next.js", "core.js", "index.js", "runtime.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg", "README.md", "IMPLEMENTATION.md"],
+  "dependencies": { "zod": "^4.1.0" },
+  "devDependencies": { "rolldown": "1.1.5" },
+  "peerDependencies": { "@deepseek-ai/dsh-agent": "0.2.2-rc.3", "@deepseek-ai/dsh-llm": "0.2.2-rc.3", "@deepseek-ai/dsh-session": "0.2.2-rc.3", "@deepseek-ai/dsh-subagent": "0.2.2-rc.3", "@deepseek-ai/dsh-tools": "0.2.2-rc.3" },
+  "peerDependenciesMeta": { "@deepseek-ai/dsh-agent": { "optional": true }, "@deepseek-ai/dsh-llm": { "optional": true }, "@deepseek-ai/dsh-session": { "optional": true }, "@deepseek-ai/dsh-subagent": { "optional": true }, "@deepseek-ai/dsh-tools": { "optional": true } },
+  "scripts": { "build:client": "node build-client.mjs", "build:native": "node build-native-backend.mjs", "prepack": "node build-client.mjs", "test": "node --test test/*.test.js" },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" }, "client": { "platform": "web", "immediately": true, "inject": ["@deepseek-ai/dsh-client-ui-sidebar", "@deepseek-ai/dsh-client-ui-conversation", "@deepseek-ai/dsh-client-ui-layout", "@deepseek-ai/dsh-client-ui-workspace"] } }
+}
