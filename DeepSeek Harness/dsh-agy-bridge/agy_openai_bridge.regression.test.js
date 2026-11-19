@@ -28,7 +28,10 @@ readline.createInterface({input:process.stdin}).on('line', line => {
   const reply = result => out({jsonrpc:'2.0',id:msg.id,result});
   if (msg.method === 'initialize') return reply({});
   if (msg.method === 'session/new') return reply({sessionId:'mock-'+process.pid,models:{availableModels:[{modelId:'mock-model'}]}});
-  if (msg.method === 'session/set_config_option') return reply({});
+  if (msg.method === 'session/set_config_option') {
+    if (p.value === 'unsupported-medium') return out({jsonrpc:'2.0',id:msg.id,error:{code:-32602,message:'unknown model'}});
+    return reply({configOptions:[{id:'model',currentValue:p.value === 'misrouted-medium' ? 'misrouted-high' : p.value}]});
+  }
   if (msg.method !== 'session/prompt') return reply({});
   const text = p.prompt[0].text;
   if (text.includes('MOCK_HANG')) return;
@@ -39,7 +42,9 @@ readline.createInterface({input:process.stdin}).on('line', line => {
   if (text.includes('MOCK_BAD_TYPE')) { out({jsonrpc:'2.0',method:'session/update',params:{sessionId:p.sessionId,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'{"tool_calls":[{"name":"lookup","arguments":{"q":42}}]}'}}}}); return reply({stopReason:'end_turn'}); }
   if (text.includes('MOCK_LENGTH')) { out({jsonrpc:'2.0',method:'session/update',params:{sessionId:p.sessionId,update:{sessionUpdate:'agent_message_chunk',content:{type:'text',text:'partial'}}}}); return reply({stopReason:'max_tokens'}); }
   let chunks;
-  if (text.includes('TOOL RESULT')) chunks = ['{"message":"tool result received"}'];
+  if (text.includes('MOCK_MESSAGE_STREAM')) chunks = ['{"mes','sage":"first ', '\\uD83D','\\uDE00','\\nsecond \\"quoted\\"','"}'];
+  else if (text.includes('MOCK_MIXED_STREAM')) chunks = ['{"message":"partial text"',',"tool_calls":[{"name":"lookup","arguments":{"q":"unsafe-mixed"}}]}'];
+  else if (text.includes('TOOL RESULT')) chunks = ['{"message":"tool result received"}'];
   else if (text.includes('MOCK_TOOLS')) chunks = ['{"tool_calls":[{"id":"call_1","name":"lookup","arguments":{"q":"x"}},{"id":"call_2","name":"lookup","arguments":{"q":"y"}}]}'];
   else if (text.includes('MOCK_A')) chunks = ['reply-A'];
   else if (text.includes('MOCK_B')) chunks = ['reply-B'];
@@ -72,7 +77,7 @@ const bridgeEnv = extra => ({...process.env,AGY_EXE:process.execPath,AGY_BRIDGE_
 const prompts = () => records().filter(x=>x.event==='session/prompt');
 before(async () => {
   port = await freePort();
-  proc=spawn(process.execPath,[bridge],{cwd:dir,env:bridgeEnv({AGY_BRIDGE_PORT:String(port)}),stdio:['ignore','pipe','pipe']});
+  proc=spawn(process.execPath,[bridge],{cwd:dir,env:bridgeEnv({AGY_BRIDGE_PORT:String(port),AGY_BRIDGE_MAX_SESSIONS:'32',AGY_BRIDGE_METRICS:'1'}),stdio:['ignore','pipe','pipe']});
   proc.stdout.on('data',x=>output+=x); proc.stderr.on('data',x=>output+=x);
   await waitFor(async()=> (await health()).ok);
 });
@@ -90,6 +95,31 @@ test('SSE content type, shared completion id and final marker', async()=>{
   assert.ok(chunks.every(c=>c.id===chunks[0].id));
   assert.equal(chunks.map(c=>c.choices[0].delta.content||'').join(''),'hello world');
   assert.equal(chunks.at(-1).choices[0].finish_reason,'stop');
+});
+
+test('streamed plain reply can continue on the same ACP session', async()=>{
+  const question = user('streamed continuation unique');
+  const first = await request({model:'mock-model',stream:true,messages:[question]});
+  const content = events(first).map(c=>c.choices[0].delta.content||'').join('');
+  const pid = prompts().at(-1).pid;
+  const next = await request({model:'mock-model',messages:[question,{role:'assistant',content},user('follow-up')]});
+  assert.equal(next.status,200);
+  assert.equal(next.headers['x-agy-session'],'reused');
+  assert.equal(prompts().at(-1).pid,pid);
+});
+
+test('timing metrics include correlation and no prompt or reply content', async()=>{
+  const marker = 'private metrics test marker';
+  const r = await request({model:'mock-model',messages:[user(marker)]});
+  assert.equal(r.status,200);
+  const id = JSON.parse(r.body).id;
+  const line = await waitFor(() => output.split('\n').find(l => l.startsWith('{') && l.includes(id)));
+  const timing = JSON.parse(line);
+  assert.equal(timing.event,'agy_chat_timing');
+  assert.equal(timing.ok,true);
+  assert.equal(timing.loadTurns,0);
+  assert.ok(timing.totalMs >= timing.firstAcpTextMs && timing.firstAcpTextMs >= timing.setupMs);
+  assert.ok(!line.includes(marker) && !line.includes('hello world'));
 });
 
 test('tool call continuation reuses the ACP session and sends only the new tool result', async()=>{
@@ -110,6 +140,98 @@ test('tool call continuation reuses the ACP session and sends only the new tool 
   assert.match(prompt,/TOOL RESULT for "lookup" \(call_1\):\nfound x/);
   assert.ok(!prompt.includes('AVAILABLE TOOLS')); assert.ok(!prompt.includes('[USER]'));
   assert.match(prompt,/BRIDGE REMINDER/);
+});
+
+test('scoped continuation cursor sends only the delta, rotates and rejects replay or wrong scope', async () => {
+  const headers = {'x-agy-conversation':'dialog-a'};
+  const first = await request({model:'mock-model',messages:[user('cursor private history')],tools:[tool]},headers);
+  assert.equal(first.status,200);
+  const prev = JSON.parse(first.body).id;
+  const pid = prompts().at(-1).pid;
+  const delta = {model:'mock-model',messages:[user('cursor delta only')]};
+  const cursor = {...headers,'x-agy-previous-response-id':prev};
+  const count = prompts().length;
+  assert.equal((await request(delta,{...cursor,'x-agy-conversation':'dialog-b'})).status,409);
+  assert.equal(prompts().length,count);
+  const second = await request(delta,cursor);
+  assert.equal(second.status,200);
+  assert.equal(second.headers['x-agy-session'],'reused');
+  assert.equal(second.headers['x-agy-load-turns'],'0');
+  assert.equal(prompts().at(-1).pid,pid);
+  assert.match(prompts().at(-1).params.prompt[0].text,/cursor delta only/);
+  assert.doesNotMatch(prompts().at(-1).params.prompt[0].text,/cursor private history|AVAILABLE TOOLS/);
+  assert.match(prompts().at(-1).params.prompt[0].text,/BRIDGE REMINDER/);
+  assert.equal((await request(delta,cursor)).status,409);
+  assert.equal(prompts().length,count+1);
+});
+
+test('full transcript reuse is isolated by explicit conversation identity', async () => {
+  const question = user('scope isolation unique');
+  const first = await request({model:'mock-model',messages:[question]},{'x-agy-conversation':'scope-a'});
+  const reply = JSON.parse(first.body).choices[0].message;
+  const pid = prompts().at(-1).pid;
+  const body = {model:'mock-model',messages:[question,reply,user('continue unique')]};
+  const other = await request(body,{'x-agy-conversation':'scope-b'});
+  assert.equal(other.headers['x-agy-session'],'new');
+  assert.notEqual(prompts().at(-1).pid,pid);
+  const same = await request(body,{'x-agy-conversation':'scope-a'});
+  assert.equal(same.headers['x-agy-session'],'reused');
+  assert.equal(prompts().at(-1).pid,pid);
+});
+
+test('opt-in SSE progress is emitted as a comment, not model text', async () => {
+  const result = await request({model:'mock-model',stream:true,messages:[user('progress unique')]},{'x-agy-progress':'1'});
+  assert.equal(result.status,200);
+  assert.match(result.body,/: agy-progress {"stage":"waiting_for_model"}/);
+  const chunks = events({...result,body:result.body.replace(/^: agy-progress .*\r?\n\r?\n/gm,'')});
+  assert.equal(chunks.map(c=>c.choices[0].delta.content||'').join(''),'hello world');
+});
+
+test('explicit effort switches exact model ID on a reused session', async () => {
+  const question = user('effort-switch unique');
+  const first = await request({model:'mock-model-high', messages:[question]});
+  const reply = JSON.parse(first.body).choices[0].message;
+  const pid = prompts().at(-1).pid;
+  const second = await request({model:'mock-model', reasoning_effort:'medium', messages:[question,reply,user('follow-up')]});
+  assert.equal(second.status, 200);
+  assert.equal(second.headers['x-agy-session'], 'reused');
+  assert.deepEqual(records().filter(x => x.pid === pid && x.event === 'session/set_config_option').map(x => x.params.value), ['mock-model-high','mock-model-medium']);
+});
+
+test('rejected or misrouted effort never falls back or prompts', async () => {
+  const start = records().length;
+  for (const model of ['unsupported-medium','misrouted-medium']) {
+    const r = await request({model, messages:[user('must not prompt')]});
+    assert.equal(r.status, 500);
+  }
+  const seen = records().slice(start);
+  assert.deepEqual(seen.filter(x => x.event === 'session/set_config_option').map(x => x.params.value), ['unsupported-medium','misrouted-medium']);
+  assert.ok(!seen.some(x => x.event === 'session/prompt'));
+});
+
+test('same user prefix with an altered assistant reply does not reuse native history', async () => {
+  const question = user('edited-reply unique');
+  const first = await request({model:'mock-model',messages:[question]});
+  assert.equal(first.status,200);
+  const pid = prompts().at(-1).pid;
+  const second = await request({model:'mock-model',messages:[question,{role:'assistant',content:'different answer'},user('continue')]});
+  assert.equal(second.status,200);
+  assert.equal(second.headers['x-agy-session'],'new');
+  assert.notEqual(prompts().at(-1).pid,pid);
+});
+
+test('streams canonical message text with tools without leaking the envelope', async()=>{
+  const r=await request({model:'mock-model',stream:true,messages:[user('MOCK_MESSAGE_STREAM')],tools:[tool]});
+  const deltas=events(r).flatMap(x=>x.choices).map(c=>c.delta.content).filter(Boolean);
+  assert.ok(deltas.length>1);
+  assert.equal(deltas.join(''),'first 😀\nsecond "quoted"');
+});
+
+test('mixed text and tool envelope fails without emitting a tool call or DONE',async()=>{
+  const r=await request({model:'mock-model',stream:true,messages:[user('MOCK_MIXED_STREAM')],tools:[tool]});
+  assert.equal(r.status,200);
+  assert.match(r.body,/"error":/);
+  assert.doesNotMatch(r.body,/unsafe-mixed|"tool_calls":|\[DONE\]/);
 });
 
 test('streamed tool calls keep id and finish reason',async()=>{
@@ -133,7 +255,7 @@ test('rejects unknown tool, unsupported effort and reports truncation',async()=>
   assert.equal(badType.status,500); assert.match(JSON.parse(badType.body).error.message,/invalid type/);
   const empty=await request({model:'mock-model',messages:[user('MOCK_EMPTY')]});
   assert.equal(empty.status,500); assert.match(JSON.parse(empty.body).error.message,/no assistant message/);
-  const effort=await request({model:'mock-model',messages:[user('x')]},{'x-agy-effort':'high'});
+  const effort=await request({model:'mock-model-medium',messages:[user('x')]},{'x-agy-effort':'high'});
   assert.equal(effort.status,400);
   const length=await request({model:'mock-model',stream:true,messages:[user('MOCK_LENGTH')]});
   assert.equal(events(length).at(-1).choices[0].finish_reason,'length');
@@ -248,6 +370,22 @@ test('idle sessions are evicted instead of failing at the session limit', async(
   } finally { limited.kill(); await new Promise(r=>limited.once('exit',r)); }
 });
 
+test('overall request deadline bounds a stuck ACP turn and frees its slot',async()=>{
+  const p=await freePort();
+  const limited=spawn(process.execPath,[bridge],{cwd:dir,env:bridgeEnv({AGY_BRIDGE_PORT:String(p),AGY_BRIDGE_REQUEST_TIMEOUT_MS:'800',AGY_BRIDGE_TURN_TIMEOUT_MS:'10000'}),stdio:['ignore','pipe','pipe','ipc']});
+  const base=`http://127.0.0.1:${p}`;
+  try {
+    await waitFor(async()=>(await fetch(base+'/health')).ok);
+    const r=await fetch(base+'/v1/chat/completions',{method:'POST',body:JSON.stringify({model:'mock-model',messages:[user('MOCK_HANG')]})});
+    assert.equal(r.status,504);
+    assert.equal((await r.json()).error.type,'request_timeout');
+    assert.equal((await (await fetch(base+'/health')).json()).sessions,0);
+  } finally {
+    if(limited.connected) limited.disconnect();
+    if(limited.exitCode===null && limited.signalCode===null) await new Promise(r=>limited.once('exit',r));
+  }
+});
+
 test('agy is started with --sandbox inside the isolated workdir',async()=>{
   const r=await request({model:'mock-model',messages:[user('hello')]}); assert.equal(r.status,200);
   const start=records().filter(x=>x.event==='start').at(-1);
@@ -276,5 +414,16 @@ test('API key is enforced when configured',async()=>{
     assert.equal(await status({}),401);
     assert.equal(await status({authorization:'Bearer wrong'}),401);
     assert.equal(await status({authorization:'Bearer secret-test-key-longer'}),401);
+    const base=`http://127.0.0.1:${p}`;
+    const headers={authorization:'Bearer secret-test-key','x-agy-conversation':'progress-test'};
+    const progress=scope=>fetch(base+'/v1/agy/status',{headers:{...headers,'x-agy-conversation':scope}}).then(r=>r.json());
+    const pending=fetch(base+'/v1/chat/completions',{method:'POST',headers,body:JSON.stringify({model:'mock-model',messages:[user('MOCK_HANG')]})});
+    const active=await waitFor(async()=> (await progress('progress-test')).active);
+    assert.match(active.requestId,/^chatcmpl-/);
+    assert.ok(['connecting','waiting_for_model'].includes(active.stage));
+    assert.equal((await progress('other-scope')).active,null);
+    assert.equal((await fetch(base+'/v1/agy/status',{headers:{'x-agy-conversation':'progress-test'}})).status,401);
+    assert.equal((await pending).status,500);
+    assert.equal((await progress('progress-test')).active,null);
   } finally { keyed.kill(); await new Promise(r=>keyed.once('exit',r)); }
 });

@@ -1,0 +1,1 @@
+{ "meta": { "title": "Antigravity ACP bridge", "description": "Runs an authenticated, loopback-only bridge while the DSH Host is running. Leaves existing listeners alone and requires a configured bridge credential." } }

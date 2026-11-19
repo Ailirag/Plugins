@@ -15,7 +15,7 @@
 //   AGY_EXE           optional override of the agy path
 //   AGY_BRIDGE_TURN_TIMEOUT_MS (default 300000)
 //
-// Effort switching is not yet supported; non-medium explicit values are rejected.
+// Explicit effort selects the corresponding suffixed ACP model ID.
 
 'use strict';
 const { spawn } = require('child_process');
@@ -31,6 +31,8 @@ const AGY_EXE = process.env.AGY_EXE || (process.platform === 'win32'
   ? path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local'), 'agy', 'bin', 'agy.exe')
   : 'agy'); // macOS/Linux: resolved via PATH
 const TURN_TIMEOUT_MS = Number(process.env.AGY_BRIDGE_TURN_TIMEOUT_MS || 300000);
+const REQUEST_TIMEOUT_MS = Number(process.env.AGY_BRIDGE_REQUEST_TIMEOUT_MS || 240000);
+if (!Number.isSafeInteger(REQUEST_TIMEOUT_MS) || REQUEST_TIMEOUT_MS < 1 || REQUEST_TIMEOUT_MS > 2147483647) throw new Error('Invalid request timeout');
 const SESSION_IDLE_MS = 30 * 60 * 1000;
 // Native agy tools run inside this directory. Keep it empty and isolated from real workspaces:
 // the client's (DSH) permission presets do not apply to agy's own tools.
@@ -39,13 +41,15 @@ require('fs').mkdirSync(WORKDIR, { recursive: true });
 // `--sandbox` enables agy terminal restrictions; set AGY_BRIDGE_SANDBOX=0 only for diagnostics.
 const SANDBOX = process.env.AGY_BRIDGE_SANDBOX !== '0';
 const MODELS_CACHE_MS = 10 * 60 * 1000;
+const METRICS = process.env.AGY_BRIDGE_METRICS === '1';
+const ACTIVE_SCOPES = new Map(); // status only; never expose prompt or ACP session identity
 
 // ---------------------------------------------------------------- agy ACP client
 
 class AgySession {
-  constructor(model, effort) {
-    this.model = model;            // base model id, e.g. "claude-opus-5-5"
-    this.effort = effort || 'medium';
+  constructor(model) {
+    this.model = model;            // exact requested ACP model ID
+    this.busy = true;               // reserve pool slot before connecting
     this.child = null;
     this.acpSessionId = null;
     this.nextId = 1;
@@ -90,8 +94,10 @@ class AgySession {
       const u = (msg.params || {}).update || {};
       if (u.content && typeof u.content.text === 'string') {
         if (u.sessionUpdate === 'agent_message_chunk') {
+          if (!this.receivedText && u.content.text.length) this.onFirstText?.();
           this.receivedText = (this.receivedText || 0) + u.content.text.length;
-          if (this.onText) this.onText(u.content.text); else this.buffer += u.content.text;
+          this.buffer += u.content.text; // keep the exact answer for the continuation fingerprint
+          if (this.onText) this.onText(u.content.text);
         } else if (u.sessionUpdate === 'agent_thought_chunk' && this.onThought) {
           this.onThought(u.content.text);
         }
@@ -123,21 +129,24 @@ class AgySession {
     if (this.model) await this.setModel(this.model);
   }
 
-  async setModel(baseModel) {
-    // agy 1.5.5: configId + flat string value; effort suffix tolerated then normalized
-    const candidates = [baseModel, baseModel.replace(/-(low|medium|high)$/i, '')];
-    let lastErr;
-    for (const value of candidates) {
-      try {
-        await this._rpc('session/set_config_option', { sessionId: this.acpSessionId, configId: 'model', value });
-        this.model = value.replace(/-(low|medium|high)$/i, '');
-        return;
-      } catch (e) { lastErr = e; }
+  async setModel(model) {
+    // agy ACP accepts a flat model ID. Never strip an explicit effort or retry a different ID.
+    const result = await this._rpc('session/set_config_option', { sessionId: this.acpSessionId, configId: 'model', value: model });
+    const options = Array.isArray(result?.configOptions) ? result.configOptions : [];
+    const effective = options.find(option => option?.id === 'model')?.currentValue;
+    const thought = options.find(option => option?.id === 'thought_level')?.currentValue;
+    const suffix = model.match(/-(low|medium|high|xhigh)$/i);
+    // ACP 1.5.12 accepts a suffixed ID but reports base model and thought level separately.
+    const combined = typeof effective === 'string' && typeof thought === 'string' ? `${effective}-${thought}` : null;
+    if (suffix && (typeof effective !== 'string' || (effective !== model && combined !== model))) {
+      throw new Error('ACP did not confirm the requested model and effort');
     }
-    throw lastErr;
+    this.model = model;
+    this.effectiveModel = effective === model ? effective : combined || effective || null;
   }
 
-  promptTurn(text, { onDelta, onThought } = {}) {
+  promptTurn(text, { onDelta, onThought, onFirstText } = {}) {
+    this.onFirstText = onFirstText;
     this.buffer = '';
     this.receivedText = 0;
     this.onText = onDelta || null;
@@ -146,9 +155,8 @@ class AgySession {
       sessionId: this.acpSessionId,
       prompt: [{ type: 'text', text }],
     }).then(result => {
-      const text = this.buffer; this.buffer = ''; this.onText = null; this.onThought = null;
-      return { text, receivedText: this.receivedText, stopReason: result && result.stopReason };
-    }).catch(e => { this.onText = null; this.onThought = null; this.buffer = ''; throw e; });
+      return { text: this.buffer, receivedText: this.receivedText, stopReason: result && result.stopReason };
+    }).finally(() => { this.onText = null; this.onThought = null; this.onFirstText = null; this.buffer = ''; });
   }
 
   _finish(err) {
@@ -187,17 +195,16 @@ function evictIdleSession() {
   return true;
 }
 
-async function getSession(key, model, effort) {
+async function getSession(key, model, onReserved) {
   let s = SESSIONS.get(key);
   if (s && s.closed) { SESSIONS.delete(key); s = null; }
   if (!s) {
     if (SESSIONS.size >= MAX_SESSIONS && !evictIdleSession()) throw new Error('Bridge concurrent session limit reached');
-    s = new AgySession(model, effort);
+    s = new AgySession(model);
     SESSIONS.set(key, s);
+    onReserved?.(s);
     try { await s.connect(); }
     catch (e) { SESSIONS.delete(key); try { s.destroy(); } catch { /* */ } throw e; }
-  } else if (model && s.model !== model.replace(/-(low|medium|high)$/i, '')) {
-    await s.setModel(model);
   }
   s.lastUsed = Date.now();
   return s;
@@ -259,6 +266,60 @@ function checkArguments(value, schema, at = '$', depth = 0) {
     }
   }
   if (Array.isArray(value) && schema.items) value.forEach((item, i) => checkArguments(item, schema.items, `${at}[${i}]`, depth + 1));
+}
+
+// Only expose bytes inside a canonical {"message":"..."} string. Other shapes, including tool
+// calls and fenced JSON, remain buffered. An incomplete or mixed envelope always fails closed.
+function streamMessageEnvelope(emit) {
+  let pending = '', emitted = '', mode = 'prefix';
+  return {
+    push(delta) {
+      if (mode === 'done' || mode === 'buffer') return;
+      pending += delta;
+      if (mode === 'prefix') {
+        const match = pending.match(/^\s*\{\s*"message"\s*:\s*"/);
+        if (!match) {
+          if (pending.length > 256 || /"tool_calls"/.test(pending)) { mode = 'buffer'; pending = ''; }
+          return;
+        }
+        pending = pending.slice(match[0].length);
+        mode = 'text';
+      }
+      let i = 0, ready = '';
+      while (i < pending.length) {
+        const c = pending[i];
+        if (c === '"') { mode = 'done'; break; }
+        if (c === '\\') {
+          if (i + 1 >= pending.length) break;
+          const width = pending[i + 1] === 'u' ? 6 : 2;
+          if (i + width > pending.length) break;
+          try { ready += JSON.parse('"' + pending.slice(i, i + width) + '"'); }
+          catch { mode = 'done'; break; }
+          i += width;
+        } else {
+          if (c.charCodeAt(0) < 32) { mode = 'done'; break; }
+          ready += c;
+          i++;
+        }
+      }
+      // Preserve a UTF-16 surrogate pair even when the producer splits it across chunks.
+      if (mode === 'text' && /[\uD800-\uDBFF]$/.test(ready)) {
+        ready = ready.slice(0, -1);
+        i -= pending.slice(i - 6, i).match(/^\\u[0-9a-f]{4}$/i) ? 6 : 1;
+      }
+      pending = mode === 'done' ? '' : pending.slice(i);
+      if (ready) { emitted += ready; emit(ready); }
+    },
+    finish(raw) {
+      if (!emitted) return false;
+      let parsed;
+      try { parsed = JSON.parse(raw); } catch { throw new Error('Incomplete streamed message envelope'); }
+      if (mode !== 'done' || !parsed || Object.keys(parsed).length !== 1 || parsed.message !== emitted) {
+        throw new Error('Invalid streamed message envelope');
+      }
+      return true;
+    },
+  };
 }
 
 function parseToolResponse(rawText, tools) {
@@ -382,48 +443,80 @@ async function deliver(session, chunks, handlers) {
   const total = chunks.length;
   for (let i = 0; i < total - 1; i++) {
     const text = `[BRIDGE CONTEXT PART ${i + 1}/${total}] The conversation context is delivered in several parts because of a per-message size limit. Read and remember this part. Do not answer or act on it yet. Reply only with: OK\n\n${chunks[i]}`;
+    handlers.onLoadPart?.(i + 1, total - 1);
     const r = await session.promptTurn(text);
     if (r.stopReason !== 'end_turn') throw new Error(`ACP context load turn ended: ${r.stopReason || 'unknown'}`);
   }
   const last = total > 1
     ? `[BRIDGE CONTEXT PART ${total}/${total}: final part. Now respond to the conversation as instructed.]\n\n${chunks[total - 1]}`
     : chunks[0];
+  handlers.onFinalPrompt?.();
   return session.promptTurn(last, handlers);
 }
 
 // A request continues a held conversation when its non-system messages start with exactly the
 // messages already delivered, followed by our assistant reply and at least one new message.
-function findConversation(conv) {
+function findConversation(conv, scope) {
   for (const [key, s] of SESSIONS) {
     const c = s.conv;
-    if (!c || s.closed || s.busy) continue;
+    if (!c?.fp || s.closed || s.busy || c.scope !== scope) continue;
     if (conv.length <= c.sent + 1 || conv[c.sent].role !== 'assistant') continue;
-    if (hashOf(conv.slice(0, c.sent).map(canonMessage)) !== c.fp) continue;
+    if (hashOf(conv.slice(0, c.sent + 1).map(canonMessage)) !== c.fp) continue;
     return { key, session: s };
   }
   return null;
 }
 
 async function handleChat(req, res, body) {
-  const model = body.model || 'gemini-4-carbon';
-  const effort = String(req.headers['x-agy-effort'] || body.reasoning_effort || 'medium').toLowerCase();
-  if (effort !== 'medium' || /-(low|high)$/i.test(model)) return sendError(res, 400, 'Changing effort is not yet supported', 'invalid_request_error');
+  let model = body.model || 'gemini-4-carbon';
+  if (typeof model !== 'string') return sendError(res, 400, 'Invalid model ID', 'invalid_request_error');
+  const explicitEffort = req.headers['x-agy-effort'] ?? body.reasoning_effort;
+  if (explicitEffort != null) {
+    const effort = String(explicitEffort).toLowerCase();
+    const suffix = model.match(/-(low|medium|high|xhigh)$/i)?.[1].toLowerCase();
+    if (!['low', 'medium', 'high', 'xhigh'].includes(effort) || (suffix && suffix !== effort)) {
+      return sendError(res, 400, 'Invalid or conflicting model effort', 'invalid_request_error');
+    }
+    if (!suffix) model += `-${effort}`;
+  }
   const stream = !!body.stream;
   const messages = Array.isArray(body.messages) ? body.messages : [];
   const choice = body.tool_choice || 'auto';
   if (!['auto', 'none'].includes(choice)) return sendError(res, 400, 'Only tool_choice auto and none are supported', 'invalid_request_error');
-  const tools = choice !== 'none' && Array.isArray(body.tools) && body.tools.length ? body.tools : null;
+  const scope = req.headers['x-agy-conversation'] ?? null;
+  const previous = req.headers['x-agy-previous-response-id'];
+  if (scope !== null && !/^[a-zA-Z0-9._:-]{1,160}$/.test(scope)) return sendError(res, 400, 'Invalid conversation scope', 'invalid_request_error');
   if (!messages.length) return sendError(res, 400, 'empty messages');
 
-  const systemText = messages.filter(isSystem).map(m => normContent(m.content)).filter(Boolean).join('\n\n');
+  if (scope && ACTIVE_SCOPES.has(scope)) return sendError(res, 409, 'Conversation already has a request in progress', 'conversation_busy');
+  const system = messages.filter(isSystem);
   const conv = messages.filter(m => m && !isSystem(m));
-  const sysHash = hashOf([systemText]);
+  let match;
+  if (previous !== undefined) {
+    if (!scope || !/^chatcmpl-[a-f0-9]{32}$/.test(previous) || !conv.length || conv.some(m => m.role !== 'user' && m.role !== 'tool')) {
+      return sendError(res, 400, 'Delta requires a conversation scope, valid response ID and new user/tool messages only', 'invalid_request_error');
+    }
+    for (const [key, session] of SESSIONS) {
+      if (!session.closed && session.conv?.responseId === previous && session.conv.scope === scope) {
+        if (session.busy) return sendError(res, 409, 'Conversation already has a request in progress', 'conversation_busy');
+        match = {key, session};
+        break;
+      }
+    }
+    if (!match) return sendError(res, 409, 'Continuation expired or changed; retry with full history and no previous response ID', 'continuation_unavailable');
+  } else {
+    match = findConversation(conv, scope);
+  }
+  const prior = match?.session.conv;
+  const tools = choice === 'none' ? null : previous && !Object.hasOwn(body, 'tools') ? prior.tools :
+    Array.isArray(body.tools) && body.tools.length ? body.tools : null;
+  const systemText = system.map(m => normContent(m.content)).filter(Boolean).join('\n\n');
+  const sysHash = previous && !system.length ? prior.sysHash : hashOf([systemText]);
   // Compact JSON whitespace only: descriptions may encode safety constraints.
   const toolsJson = tools ? JSON.stringify(tools) : '';
   const toolsHash = hashOf([toolsJson]);
   const noToolsHash = hashOf(['']);
 
-  const match = findConversation(conv);
   const key = match ? match.key : crypto.randomUUID();
   let parts;
   if (match) {
@@ -431,7 +524,7 @@ async function handleChat(req, res, body) {
     parts = [];
     if (sysHash !== c.sysHash) parts.push(`UPDATED SYSTEM INSTRUCTIONS (they replace all previous system instructions):\n${systemText}`);
     if (tools && toolsHash !== c.toolsHash) parts.push(`UPDATED TOOLS (they replace the previous tool list):\n${TOOL_PROTOCOL(toolsJson)}`);
-    parts.push(...conv.slice(c.sent + 1).map(renderMessage));
+    parts.push(...(previous ? conv : conv.slice(c.sent + 1)).map(renderMessage));
     parts.push(tools ? TOOL_REMINDER : (c.toolsHash !== noToolsHash ? NO_TOOLS_NOTE : ''));
   } else {
     parts = [tools ? TOOL_PROTOCOL(toolsJson) : '', systemText ? `SYSTEM INSTRUCTION:\n${systemText}` : '', ...conv.map(renderMessage)];
@@ -447,17 +540,25 @@ async function handleChat(req, res, body) {
   res.setHeader('X-Agy-Prompt-Bytes', String(chunks.reduce((n, c) => n + Buffer.byteLength(c, 'utf8'), 0)));
   res.setHeader('X-Agy-Load-Turns', String(chunks.length - 1));
   const created = Math.floor(Date.now() / 1000);
-  const id = 'chatcmpl-' + crypto.randomBytes(8).toString('hex');
+  const id = 'chatcmpl-' + crypto.randomBytes(16).toString('hex');
+  res.setHeader('X-Agy-Request-Id', id);
+  const status = {requestId:id, stage:'connecting', part:null, total:null};
+  if (scope) ACTIVE_SCOPES.set(scope,status);
 
   let session;
   let ok = false;
+  let setupMs = null, finalPromptAt = null, firstTextMs = null;
+  const startedAt = performance.now();
   const onClose = () => { if (!res.writableFinished && session) session.destroy(); };
   res.once('close', onClose);
+  let timedOut = false;
+  const deadline = setTimeout(() => { timedOut = true; session?.destroy(); }, REQUEST_TIMEOUT_MS);
   try {
-    session = match ? match.session : await getSession(key, model, effort);
+    session = match ? match.session : await getSession(key, model, reserved => { session = reserved; });
     session.busy = true;
     session.lastUsed = Date.now();
-    if (match && model && session.model !== model.replace(/-(low|medium|high)$/i, '')) await session.setModel(model);
+    if (match && session.model !== model) await session.setModel(model);
+    setupMs = Math.round(performance.now() - startedAt);
     if (res.destroyed) throw new Error('Client disconnected');
     if (stream) {
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -472,8 +573,18 @@ async function handleChat(req, res, body) {
         res.once('drain', () => { if (!session.closed) session.child.stdout.resume(); });
       }
     };
+    const progress = (stage, fields) => {
+      Object.assign(status, {stage, part:null, total:null}, fields);
+      if (stream && req.headers['x-agy-progress'] === '1' && !res.destroyed) {
+        res.write(': agy-progress ' + JSON.stringify({stage, ...fields}) + '\n\n');
+      }
+    };
+    const envelope = stream && tools ? streamMessageEnvelope(content => chunk({content})) : null;
     const result = await deliver(session, chunks, {
-      onDelta: stream && !tools ? d => chunk({ content: d }) : null,
+      onLoadPart: (part, total) => progress('load_context', {part, total}),
+      onFinalPrompt: () => { finalPromptAt = performance.now(); progress('waiting_for_model'); },
+      onFirstText: () => { firstTextMs = Math.round(performance.now() - startedAt); progress('receiving_response'); },
+      onDelta: envelope ? d => envelope.push(d) : stream ? d => chunk({ content: d }) : null,
       onThought: stream ? d => chunk({ reasoning_content: d }) : null,
     });
     const raw = result.text;
@@ -481,6 +592,7 @@ async function handleChat(req, res, body) {
     if (!finishReason) throw new Error(`ACP turn ended: ${result.stopReason || 'unknown'}`);
     if (!result.receivedText) throw new Error('ACP returned no assistant message');
 
+    const textAlreadyStreamed = envelope?.finish(raw) ?? false;
     let message;
     let finish = finishReason;
     if (tools) {
@@ -493,7 +605,8 @@ async function handleChat(req, res, body) {
     }
 
     // The session now holds every message of this request plus the reply: remember it for continuation.
-    session.conv = { sent: conv.length, fp: hashOf(conv.map(canonMessage)), sysHash, toolsHash };
+    session.conv = { scope, responseId: id, sent: conv.length,
+      fp: previous ? null : hashOf([...conv, message].map(canonMessage)), sysHash, toolsHash, tools };
     ok = true;
     res.off('close', onClose);
 
@@ -503,16 +616,27 @@ async function handleChat(req, res, body) {
     }
     if (message.tool_calls) {
       sseChunk(res, { id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta: { role: 'assistant', tool_calls: message.tool_calls.map((c, i) => ({ index: i, id: c.id, type: 'function', function: c.function })) }, finish_reason: null }] });
-    } else if (tools) {
-      // With tools the text was buffered to hide the JSON envelope; without tools it was streamed live.
+    } else if (tools && !textAlreadyStreamed) {
+      // Fallback forms are buffered; canonical message envelopes have already streamed.
       sseChunk(res, { id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta: { role: 'assistant', content: message.content }, finish_reason: null }] });
     }
     sseChunk(res, { id, object: 'chat.completion.chunk', created, model, choices: [{ index: 0, delta: {}, finish_reason: finish }] });
     res.write('data: [DONE]\n\n'); res.end();
+  } catch (error) {
+    if (timedOut) return sendError(res, 504, 'Antigravity request exceeded the total time budget', 'request_timeout');
+    throw error;
   } finally {
+    clearTimeout(deadline);
+    if (scope && ACTIVE_SCOPES.get(scope) === status) ACTIVE_SCOPES.delete(scope);
     res.off('close', onClose);
     if (session) { session.busy = false; session.lastUsed = Date.now(); }
     if (!ok && session) { session.destroy(); SESSIONS.delete(key); }
+    if (METRICS) console.log(JSON.stringify({
+      event: 'agy_chat_timing', requestId: id, session: match ? 'reused' : 'new',
+      promptBytes: totalBytes, loadTurns: chunks.length - 1, setupMs,
+      loadMs: finalPromptAt === null ? null : Math.round(finalPromptAt - startedAt - setupMs),
+      firstAcpTextMs: firstTextMs, totalMs: Math.round(performance.now() - startedAt), ok,
+    }));
   }
 }
 
@@ -521,8 +645,11 @@ function sendJson(res, obj) { res.writeHead(200, { 'Content-Type': 'application/
 function sendError(res, code, message, type = 'bridge_error') {
   if (res.destroyed || res.writableEnded) return;
   if (res.headersSent) {
-    // Do not report a failed stream as successful; close it without [DONE].
-    res.destroy();
+    // OpenAI's client turns a top-level SSE error into an exception. Do not send [DONE].
+    const safeMessage = code === 504 ? 'Antigravity request exceeded the total time budget' :
+      'Antigravity response failed after streaming started; retry from the last complete turn';
+    sseChunk(res, {error:{message:safeMessage,type,code:String(code)}});
+    res.end();
     return;
   }
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -543,7 +670,7 @@ let modelsCache = null; // { at, list, source }
 async function listModels() {
   if (modelsCache && Date.now() - modelsCache.at < MODELS_CACHE_MS) return modelsCache;
   const key = crypto.randomUUID();
-  const probe = await getSession(key, null, 'medium').catch(() => null);
+  const probe = await getSession(key, null).catch(() => null);
   const live = probe && probe.availableModels && probe.availableModels.length ? probe.availableModels : null;
   if (probe) probe.destroy();
   const list = (live || KNOWN_MODELS.map(m => ({ modelId: m })))
@@ -561,7 +688,14 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     if (req.method === 'GET' && (url === '/health' || url === '/')) {
-      return sendJson(res, { ok: true, sessions: SESSIONS.size, exe: AGY_EXE, sandbox: SANDBOX, workdir: WORKDIR, auth: !!API_KEY, models: KNOWN_MODELS });
+      return sendJson(res, { ok: true, protocolRevision: 2, sessions: SESSIONS.size, exe: AGY_EXE, sandbox: SANDBOX, workdir: WORKDIR, auth: !!API_KEY, models: KNOWN_MODELS });
+    }
+    if (req.method === 'GET' && url === '/v1/agy/status') {
+      const scope = req.headers['x-agy-conversation'];
+      if (!API_KEY) return sendError(res, 403, 'Progress requires bridge authentication');
+      if (typeof scope !== 'string' || !/^[a-zA-Z0-9._:-]{1,160}$/.test(scope)) return sendError(res, 400, 'Invalid conversation scope');
+      res.setHeader('Cache-Control', 'no-store');
+      return sendJson(res, {active:ACTIVE_SCOPES.get(scope) || null});
     }
     if (req.method === 'GET' && url === '/v1/models') {
       const models = await listModels();
@@ -592,7 +726,15 @@ const KNOWN_MODELS = [
   'claude-opus-5-5', 'claude-sonnet-5-5', 'gpt-oss-120b',
 ];
 
+server.on('error', error => {
+  const code = error?.code === 'EADDRINUSE' ? 'EADDRINUSE' : 'LISTENER_ERROR';
+  if (process.connected) process.send({ type:'agy-bridge-listener-error', code });
+  process.exitCode = 1;
+  console.error(`[agy-openai-bridge] failed to listen (${code})`);
+  if (process.connected) process.disconnect();
+});
 server.listen(PORT, '127.0.0.1', () => {
+  if (process.connected) process.send({ type:'agy-bridge-ready', port:PORT, protocolRevision:2, authenticated:!!API_KEY });
   console.log(`[agy-openai-bridge] listening on http://127.0.0.1:${PORT}/v1 (agy: ${AGY_EXE}, sandbox: ${SANDBOX}, workdir: ${WORKDIR}, auth: ${API_KEY ? 'on' : 'OFF'})`);
 });
 
@@ -600,8 +742,9 @@ server.listen(PORT, '127.0.0.1', () => {
 function shutdown() {
   for (const s of SESSIONS.values()) { try { s.destroy(); } catch { /* */ } }
   SESSIONS.clear();
-  process.exit(0);
+  process.exit(process.exitCode || 0);
 }
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 process.on('SIGBREAK', shutdown);
+if (process.connected) process.once('disconnect', shutdown);

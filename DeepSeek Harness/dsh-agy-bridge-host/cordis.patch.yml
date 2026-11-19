@@ -1,0 +1,6 @@
+- insert:
+    - id: agy-bridge-host
+      name: '@local/dsh-agy-bridge-host'
+      config:
+        port: 8400
+        revision: 2

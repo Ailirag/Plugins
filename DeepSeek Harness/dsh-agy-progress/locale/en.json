@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Antigravity progress",
+    "description": "Show live Antigravity bridge status below the composer without adding messages to the conversation. Requires the scoped Antigravity bridge."
+  }
+}

@@ -1,0 +1,1 @@
+{ "meta": { "title": "Antigravity ACP 桥接服务", "description": "在 DSH 主机运行期间提供仅监听本地环回地址的认证桥接服务。不干扰已有监听进程，必须配置桥接密钥。" } }

@@ -1,0 +1,4 @@
+- insert:
+    - id: agy-conversation-scope
+      name: '@local/dsh-agy-conversation-scope'
+      config: {}

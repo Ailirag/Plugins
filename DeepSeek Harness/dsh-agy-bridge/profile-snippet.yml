@@ -13,9 +13,8 @@
     providers:
       antigravity:
         api: openai-completions
-        baseURL: http://127.0.0.1:8399/v1
-        headers:
-          Authorization: !!js '`Bearer ${process.env.AGY_BRIDGE_KEY}`'
+        baseURL: http://127.0.0.1:8400/v1
+        apiKeyEnv: AGY_BRIDGE_KEY
         models:
           - id: gemini-4-carbon
             name: Gemini 4 Carbon (Antigravity)

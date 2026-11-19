@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Antigravity conversation scope",
+    "description": "Sends a hashed DSH session ID to the local Antigravity bridge for conversation isolation."
+  }
+}

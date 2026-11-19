@@ -1,0 +1,4 @@
+- insert:
+    - id: agy-progress
+      name: '@local/dsh-agy-progress'
+      config: {}

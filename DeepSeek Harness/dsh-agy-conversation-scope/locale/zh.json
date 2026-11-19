@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Antigravity 会话隔离",
+    "description": "向本地 Antigravity 桥接服务发送 DSH 会话 ID 的哈希值，以隔离不同会话。"
+  }
+}
