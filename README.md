@@ -98,6 +98,15 @@ macOS — системный `say`. Если у сессии нет выбора
 зависит от ошибок суммаризации. Ошибки движков пишутся в
 `~/.dsh/voice/speaker-errors.log`.
 
+### dsh-antigravity-acp
+
+Нативный ACP-провайдер для официального Antigravity CLI (`agy acp --stdio`) с мостом
+инструментов через DSH AgentLoop MCP (заменяет устаревший OpenAI-мост `dsh-agy-bridge`):
+тёплые ACP-сессии, батчинг параллельных вызовов, дедупликация и инкрементальная
+передача `<system-reminder>` / `runtime-context`, стриминг `reasoning` и `usage`,
+progress-watchdog. Отдельный публичный репозиторий и готовый `market-index.json`:
+[Ailirag/dsh-antigravity-acp](https://github.com/Ailirag/dsh-antigravity-acp).
+
 ### dsh-agy-bridge
 
 Экспериментальный мост к подписке Google Antigravity: `agy acp --stdio` → OpenAI-совместимый
