@@ -1,0 +1,6 @@
+.sandbox/
+node_modules/
+*.wav
+*.log
+*.zip
+*.tgz

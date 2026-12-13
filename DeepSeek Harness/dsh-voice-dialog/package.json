@@ -1,0 +1,26 @@
+{
+  "name": "@local/dsh-voice-dialog",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Голосовой диалог для штатных вопросов DeepSeek Harness Desktop (Windows, ru)",
+  "type": "module",
+  "exports": { ".": "./index.js", "./client": "./client.js" },
+  "files": ["index.js", "client.js", "cordis.patch.yml", "README.md"],
+  "scripts": {
+    "build": "node build.js",
+    "test": "node build.js && node --test test/*.test.js",
+    "check:audio": "node test/audio.js"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-session",
+        "@deepseek-ai/dsh-client-ui-user-questions"
+      ]
+    }
+  }
+}

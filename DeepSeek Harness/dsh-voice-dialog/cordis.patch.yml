@@ -1,0 +1,5 @@
+- insert:
+    - id: voice-dialog
+      name: '@local/dsh-voice-dialog'
+      config:
+        home: !!js dshHomePath()
