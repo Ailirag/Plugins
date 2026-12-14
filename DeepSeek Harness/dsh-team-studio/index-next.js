@@ -4,15 +4,16 @@ import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { StudioStore, domainSpec } from './store.js';
+import { StudioStore, domainSpec, historyDomainSpec } from './store.js';
 import { StudioService } from './studio-service.js';
 import { TeamRepository } from './core.js';
 import { createBoardExtension, EXTENSION_ID } from './board-extension.js';
 import { BUILTIN_PIPELINES, presetIdForDraftId } from './pipeline-recipes.js';
 import { evaluateTeamsForTask } from './triage-advisor.js';
 import { normalizeGitConfig } from './git-worktree.js';
+import { wrapProjectionHandle, workflowHasCheckCommand } from './definitions.js';
 
-export const inject = ['storageDomain', 'agentTeams', 'agentPresets', 'agents', 'tools', 'systemPrompt', 'subagents', 'workingDirectory', 'llm', 'webServer', 'connection', 'sessionProjections', 'fs'];
+export const inject = ['storageDomain', 'agentPresets', 'agents', 'tools', 'systemPrompt', 'subagents', 'workingDirectory', 'llm', 'webServer', 'connection', 'sessionProjections', 'fs'];
 // Open the previous domain with its permissive historical record shapes only for
 // bounded migration/read-only history. New code never writes into legacy data.
 const legacySpec = { name: 'team_studio', version: 1, layout: 'per-record', tables: {
@@ -32,9 +33,10 @@ export async function apply(ctx, config = {}) {
     if (failures.length) throw new AggregateError(failures, 'Team studio shutdown/recovery required');
   });
   const domain = await ctx.storageDomain.open(domainSpec); domains.push(domain);
+  const historyDomain = await ctx.storageDomain.open(historyDomainSpec); domains.push(historyDomain);
   const legacyDomain = await ctx.storageDomain.open(legacySpec); domains.push(legacyDomain);
   const traceSchema = z.object({ lastText: z.string(), error: z.string().nullable(), route: z.object({ provider: z.string(), model: z.string(), reasoningEffort: z.string().optional() }).nullable() });
-  const trace = await ctx.sessionProjections.register({ key: 'teamStudioNextTrace', stateVersion: 1, stateSchema: traceSchema,
+  const trace = wrapProjectionHandle(ctx.sessionProjections, 'teamStudioNextTrace', await ctx.sessionProjections.register({ key: 'teamStudioNextTrace', stateVersion: 1, stateSchema: traceSchema,
     init: () => ({ lastText: '', error: null, route: null }),
     apply(state, event) {
       if (event.type === 'request/header') { const config = event.data.header.config; return { ...state, route: { provider: config.provider, model: config.model, ...(config.reasoningEffort ? { reasoningEffort: config.reasoningEffort } : {}) } }; }
@@ -42,11 +44,11 @@ export async function apply(ctx, config = {}) {
       if (event.type === 'turn/end' && ['error', 'max-tokens', 'blocked'].includes(event.data.reason.kind)) return { ...state, error: event.data.reason.kind === 'error' ? JSON.stringify(event.data.reason.error) : event.data.reason.kind };
       return state;
     },
-  });
-  cleanups.push(() => trace.dispose());
+  }));
+  cleanups.push(() => trace?.dispose?.());
   cleanups.push(await ctx.agentPresets.register({ id: 'team-studio-managed', name: 'Team studio: управляемое исполнение', description: 'Internal policy-scoped team/role sessions. Start from Team studio or the chat task control.', order: 150, plugins: [] }));
   cleanups.push(await ctx.agentPresets.register({ id: 'studio-native-managed', name: 'Team studio: нативное управляемое исполнение', description: 'Internal analysis-only native team actors; never start this preset directly.', order: 151, plugins: [] }));
-  service = await new StudioService(ctx, { store: new StudioStore(domain), trace, legacy: new TeamRepository(legacyDomain), sessionFirst: true }).initialize();
+  service = await new StudioService(ctx, { store: new StudioStore(domain, { historyDomain }), trace, legacy: new TeamRepository(legacyDomain), sessionFirst: true }).initialize();
   cleanups.push(ctx.tools.register({ name: 'team_studio', description: 'Manage reusable team/workflow drafts and work items, start published tasks, inspect runs/artifacts, pause/resume/stop, and message a coordinator. Catalog includes bounded definitions and current board state. Publication, human approvals, acceptance, process-command confirmation and assistant application are user-only in the UI. self_test starts fixed read-only diagnostics with real model calls: default peer test is bounded to 40 steps/180 seconds; kind=assistant tests proposal generation (10 steps/300 seconds). It cannot publish caller-supplied prompts or permissions.',
     parameters: { type: 'object', additionalProperties: false, required: ['action'], properties: { action: { type: 'string', enum: TOOL_ACTIONS }, input: { type: 'object', additionalProperties: true, description: 'Action payload. Draft save: {id?,expectedRevision,team|workflow}; item save: {id?,expectedRevision,item}; start_item:{id,expectedRevision,idempotencyKey?}; run controls:{id}; run_status:{id,summary?:true} (prefer summary for bounded status/evidence without replaying full context); artifact_get:{id}; messages:{id,content,target?}.' } } },
     output: { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
@@ -111,25 +113,51 @@ export async function apply(ctx, config = {}) {
     const cardId = String(input?.cardId ?? '').trim();
     const rel = String(input?.relativePath ?? '').trim();
     if (!rel) throw new Error('relativePath is required');
-    let baseCwd = String(input?.cwd ?? '').trim();
-    if (!baseCwd && cardId) {
+    const roots = [];
+    let matchedDescriptor = null;
+    if (cardId) {
       const task = ctx.get?.('taskBoard')?.snapshot?.()?.tasks?.find((t) => t.id === cardId);
       const ext = task?.integrations?.[EXTENSION_ID] ?? {};
-      baseCwd = ext.git?.repoRoot || ext.run?.git?.repoRoot || ext.cwd || '';
-      if (!baseCwd && task?.workspaceId) {
-        baseCwd = ctx.get?.('workspaceRegistry')?.list?.().find((w) => w.id === task.workspaceId)?.path ?? '';
+      matchedDescriptor = Array.isArray(ext.artifacts) ? ext.artifacts.find((a) => a?.relativePath === rel) : null;
+      if (ext.run?.git?.worktreePath) roots.push(ext.run.git.worktreePath);
+      if (ext.git?.repoRoot) roots.push(ext.git.repoRoot);
+      if (ext.run?.git?.repoRoot) roots.push(ext.run.git.repoRoot);
+      if (ext.cwd) roots.push(ext.cwd);
+      if (task?.workspaceId) {
+        const wsPath = ctx.get?.('workspaceRegistry')?.list?.().find((w) => w.id === task.workspaceId)?.path ?? '';
+        if (wsPath) roots.push(wsPath);
       }
     }
-    baseCwd = baseCwd || ctx.workingDirectory?.defaultDirectory || '';
-    if (!baseCwd) throw new Error('Working folder cannot be resolved');
-    const cardsRoot = path.resolve(baseCwd, '.dsh', 'cards');
-    const resolved = path.resolve(baseCwd, rel);
-    const relativeToRoot = path.relative(cardsRoot, resolved);
-    if (!relativeToRoot || relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
-      throw new Error('Invalid artifact path');
+    if (input?.cwd) roots.push(String(input.cwd).trim());
+    if (ctx.workingDirectory?.defaultDirectory) roots.push(ctx.workingDirectory.defaultDirectory);
+    const uniqueRoots = [...new Set(roots.filter(Boolean))];
+    if (uniqueRoots.length === 0) throw new Error('Working folder cannot be resolved');
+
+    let lastErr = null;
+    for (const baseCwd of uniqueRoots) {
+      const cardsRoot = path.resolve(baseCwd, '.dsh', 'cards');
+      const resolved = path.resolve(baseCwd, rel);
+      const relativeToRoot = path.relative(cardsRoot, resolved);
+      if (!relativeToRoot || relativeToRoot.startsWith('..') || path.isAbsolute(relativeToRoot)) {
+        throw new Error('Invalid artifact path');
+      }
+      try {
+        const content = await readFile(resolved, 'utf8');
+        return { relativePath: rel, content: content.slice(0, 120000) };
+      } catch (err) {
+        lastErr = err;
+      }
     }
-    const content = await readFile(resolved, 'utf8');
-    return { relativePath: rel, content: content.slice(0, 120000) };
+    const artId = input?.artifactId || matchedDescriptor?.id;
+    if (artId && matchedDescriptor?.persisted !== false && typeof service?.store?.getArtifact === 'function') {
+      try {
+        const rec = service.store.getArtifact(artId);
+        if (rec?.content !== undefined) {
+          return { relativePath: rel, content: String(rec.content).slice(0, 120000), fromStore: true };
+        }
+      } catch {}
+    }
+    throw lastErr ?? new Error('Artifact file not found');
   };
 
   /** User-initiated "send to board": the chat dock creates a task-board card
@@ -324,11 +352,11 @@ export async function apply(ctx, config = {}) {
         const agent = exec?.agent;
         const sessionId = String(agent?.session?.id ?? '').trim();
         const links = readSessionLinks();
-        const publishedTeams = service.store.list('teamRevisions').sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0));
+        const publishedTeams = service.store.list('teamRevisions').filter((t) => !t.archived).sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0));
 
         if (args.action === 'teams') {
           const publishedWorkflows = service.store.list('workflowRevisions')
-            .filter((w) => !presetIdForDraftId(w.draftId) && w.draftId !== 'builtin-self-test-flow')
+            .filter((w) => !w.archived && !presetIdForDraftId(w.draftId) && w.draftId !== 'builtin-self-test-flow')
             .sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0));
           return {
             ok: true,
@@ -350,7 +378,7 @@ export async function apply(ctx, config = {}) {
 
         if (args.action === 'recommend') {
           const publishedWorkflows = service.store.list('workflowRevisions')
-            .filter((w) => !presetIdForDraftId(w.draftId) && w.draftId !== 'builtin-self-test-flow')
+            .filter((w) => !w.archived && !presetIdForDraftId(w.draftId) && w.draftId !== 'builtin-self-test-flow')
             .sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0));
           const pipelines = [
             ...BUILTIN_PIPELINES,
@@ -383,6 +411,16 @@ export async function apply(ctx, config = {}) {
             ? (path.isAbsolute(requestedCwd) ? path.resolve(requestedCwd) : (sessionCwd ? path.resolve(sessionCwd, requestedCwd) : ''))
             : sessionCwd;
           if (!cwd) return { ok: false, error: 'WORKING_DIRECTORY_UNAVAILABLE: start the session in a project folder' };
+          if (requestedCwd && sessionCwd) {
+            const norm = (p) => {
+              const resolved = path.resolve(p);
+              return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+            };
+            const rel = path.relative(norm(sessionCwd), norm(cwd));
+            if (rel.startsWith('..') || path.isAbsolute(rel)) {
+              return { ok: false, error: 'CWD_OUTSIDE_SESSION_ROOT: board_intake cannot target a directory outside the active session workspace' };
+            }
+          }
 
           let teamRevisionId = '';
           let matchedTeam = null;
@@ -394,6 +432,15 @@ export async function apply(ctx, config = {}) {
             if (!matchedTeam) return { ok: false, error: `UNKNOWN_PUBLISHED_TEAM: ${requestedTeam}` };
             teamRevisionId = matchedTeam.id;
           }
+          const targetPipelineId = String(args.pipelineId ?? (matchedTeam?.team?.defaultPipelineId || 'preset:quick')).trim() || 'preset:quick';
+          const targetWfRev = !targetPipelineId.startsWith('preset:')
+            ? service.store.table('workflowRevisions').get(targetPipelineId)
+            : null;
+          const requiresUserStart = Boolean(
+            (matchedTeam && matchedTeam.team?.policy?.mode !== 'analysis') ||
+            (targetWfRev?.workflow && workflowHasCheckCommand(targetWfRev.workflow)),
+          );
+          const safeStatus = requiresUserStart ? 'backlog' : (args.status === 'backlog' ? 'backlog' : 'todo');
 
           let promptText = String(args.prompt ?? '').trim();
           if (!promptText) {
@@ -413,9 +460,10 @@ export async function apply(ctx, config = {}) {
             task: promptText || title || 'Задача из сессии',
             criteria: args.criteria ?? '',
             teamRevisionId,
-            pipelineId: args.pipelineId ?? (matchedTeam?.team?.defaultPipelineId || 'preset:quick'),
-            policy: args.auto === true ? 'auto' : 'review',
-            status: args.status === 'backlog' ? 'backlog' : 'todo',
+            pipelineId: targetPipelineId,
+            policy: requiresUserStart ? 'review' : (args.auto === true ? 'auto' : 'review'),
+            status: safeStatus,
+            autoStartOnTodo: !requiresUserStart,
             dependsOn: Array.isArray(args.dependsOn) ? args.dependsOn : [],
             ...(args.worktree !== undefined ? { worktree: Boolean(args.worktree) } : {}),
             ...(args.baseRef ? { baseRef: String(args.baseRef) } : {}),
@@ -425,7 +473,11 @@ export async function apply(ctx, config = {}) {
             links[sessionId] = created.cardId;
             writeSessionLinks(links);
           }
-          return { ok: true, ...created };
+          return {
+            ok: true,
+            ...created,
+            ...(requiresUserStart ? { userStartRequired: true } : {}),
+          };
         }
 
         const cardId = String(args.taskId ?? (sessionId ? links[sessionId] : '') ?? '').trim();
@@ -495,28 +547,87 @@ export async function apply(ctx, config = {}) {
       if (action === 'card_artifact_read') { reply(res, 200, { ok: true, value: await readCardArtifact(input ?? {}) }); return; }
       if (action === 'card_create') { reply(res, 200, { ok: true, value: await createCard(input ?? {}) }); return; }
       reply(res, 200, { ok: true, value: await service.operate(action, input ?? {}, 'user') });
-    } catch (error) { reply(res, 400, { ok: false, error: String(error.message ?? error) }); }
+    } catch (error) {
+      if (Array.isArray(error?.issues) && error.issues.length > 0) {
+        const issues = error.issues.slice(0, 12).map((issue) => ({
+          code: String(issue?.code ?? 'invalid'),
+          path: Array.isArray(issue?.path) ? issue.path.map((p) => String(p)) : [],
+          message: String(issue?.message ?? 'Invalid value'),
+          ...(issue?.minimum !== undefined ? { minimum: issue.minimum } : {}),
+          ...(issue?.maximum !== undefined ? { maximum: issue.maximum } : {}),
+          ...(issue?.origin !== undefined ? { origin: issue.origin } : {}),
+        }));
+        const humanIssueMsg = (issue) => {
+          const msg = String(issue.message ?? '');
+          if (issue.code === 'too_small' && issue.origin === 'string' && issue.minimum === 1) return 'must not be empty';
+          if (issue.code === 'too_small' && issue.origin === 'array' && issue.minimum !== undefined) return `at least ${issue.minimum} item(s)`;
+          if (issue.code === 'too_small' && issue.minimum !== undefined) return `at least ${issue.minimum}`;
+          if (issue.code === 'too_big' && issue.origin === 'string' && issue.maximum !== undefined) return `at most ${issue.maximum} characters`;
+          if (issue.code === 'too_big' && issue.maximum !== undefined) return `at most ${issue.maximum}`;
+          return msg;
+        };
+        const summary = issues
+          .map((i) => `${i.path.length ? `${i.path.join('.')}: ` : ''}${humanIssueMsg(i)}`)
+          .slice(0, 4)
+          .join('; ');
+        reply(res, 400, { ok: false, error: summary || 'Validation failed', code: 'VALIDATION_ERROR', issues });
+        return;
+      }
+      reply(res, 400, { ok: false, error: String(error.message ?? error) });
+    }
   } }));
   const streams = new Set();
-  cleanups.push(() => { for (const stream of streams) stream.end(); streams.clear(); });
+  const streamCleanups = new Set();
+  let sseSeq = 0;
+  cleanups.push(() => {
+    for (const cleanup of [...streamCleanups]) { try { cleanup(); } catch {} }
+    streamCleanups.clear();
+    for (const stream of streams) { try { stream.end(); } catch {} }
+    streams.clear();
+  });
   cleanups.push(ctx.webServer.register({ kind: 'exact', path: '/team-studio/events', async handler(req, res) {
     if (!admit(req, res)) return;
     if (req.method !== 'GET') return reply(res, 405, { error: 'GET required' });
     if (streams.size >= 32) return reply(res, 429, { error: 'Too many event subscribers' });
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
-    res.write(': Team studio events\n\n'); streams.add(res);
-    let pending = null; let blocked = false;
+    res.writeHead(200, {
+      'content-type': 'text/event-stream',
+      'cache-control': 'no-store',
+      connection: 'keep-alive',
+      'x-accel-buffering': 'no',
+    });
+    res.write('retry: 1500\n: Team studio events\n\n');
+    streams.add(res);
+    let pending = null; let blocked = false; let closed = false;
     const send = event => {
-      if (res.destroyed) return;
+      if (closed || res.destroyed || res.writableEnded) return;
       if (blocked) { pending = event; return; }
-      blocked = !res.write(`event: studio-change\ndata: ${JSON.stringify(event)}\n\n`);
+      const id = ++sseSeq;
+      blocked = !res.write(`id: ${id}\nevent: studio-change\ndata: ${JSON.stringify(event)}\n\n`);
     };
     const onDrain = () => { blocked = false; if (pending) { const value = pending; pending = null; send(value); } };
     res.on('drain', onDrain);
     const unsubscribe = service.subscribe(send);
-    res.on('close', () => { unsubscribe(); res.removeListener('drain', onDrain); streams.delete(res); });
+    const heartbeat = setInterval(() => {
+      if (closed || res.destroyed || res.writableEnded || blocked) return;
+      try { res.write(': keepalive\n\n'); } catch {}
+    }, 25000);
+    heartbeat.unref?.();
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
+      clearInterval(heartbeat);
+      unsubscribe();
+      res.removeListener('drain', onDrain);
+      res.removeListener('close', cleanup);
+      res.removeListener('error', cleanup);
+      streams.delete(res);
+      streamCleanups.delete(cleanup);
+    };
+    streamCleanups.add(cleanup);
+    res.on('close', cleanup);
+    res.on('error', cleanup);
   } }));
-  ctx.provide('teamStudio', { version: '0.2.0', status: id => service.status(id), diagnostics: () => ({ ...service.diagnostics(), eventSubscribers: streams.size }),
+  ctx.provide('teamStudio', { version: '0.2.6', status: id => service.status(id), diagnostics: () => ({ ...service.diagnostics(), eventSubscribers: streams.size }),
     /** Narrow in-process seam for the task-board bridge: a card may prepare and
      * start a published item, never publish, approve or accept one. */
     cardOperate: async (action, input = {}) => {

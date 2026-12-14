@@ -354,3 +354,80 @@ export class ProjectTools {
     this.processes.clear();
   }
 }
+
+export const ALLOWED_EXEC_TOOLS = new Set(['read', 'glob', 'grep', 'write', 'edit', 'pwsh', 'bash', 'ask_user_question']);
+export const EDIT_ONLY_TOOLS = new Set(['read', 'glob', 'grep', 'write', 'edit', 'ask_user_question']);
+export const READ_ONLY_TOOLS = new Set(['read', 'glob', 'grep', 'ask_user_question']);
+export const WRITE_CAPABLE_TOOLS = new Set(['write', 'edit', 'pwsh', 'bash']);
+export const MANAGED_LOCAL_TOOLS = ['read', 'glob', 'grep', 'write', 'edit', 'apply_patch', 'pwsh', 'bash'];
+export const DELEGATION_TOOLS_DENY = ['subagent', 'subagent_fork', 'workflow'];
+
+export function isReadOnlyBlockedMcpTool(name) {
+  const clean = String(name ?? '');
+  return /^mcp__[^_]*write[^_]*__/i.test(clean)
+    || /^mcp__.*-write__/i.test(clean)
+    || /^mcp__.*_write__/i.test(clean);
+}
+
+export function toolSetFor(role, stage, policyMode, { depth = 0, isLeadCheck = false, hasRoles = false, extraTools = [] } = {}) {
+  const rawTools = Array.isArray(role?.tools) ? role.tools : [];
+  let baseSet = ALLOWED_EXEC_TOOLS;
+  if (stage?.readOnly || policyMode === 'analysis' || depth > 0) {
+    baseSet = READ_ONLY_TOOLS;
+  } else if (policyMode === 'project-edit') {
+    baseSet = EDIT_ONLY_TOOLS;
+  }
+  const allow = [...new Set(rawTools.filter((tool) => baseSet.has(tool)))];
+  if (isLeadCheck) allow.push('card_verdict');
+  if (depth === 0 && hasRoles) allow.push('consult_teammate');
+  for (const extra of extraTools) {
+    if (typeof extra === 'string' && extra.trim()) allow.push(extra.trim());
+  }
+  return [...new Set(allow)];
+}
+
+/**
+ * Resolve agentPreset + tool restriction mode for a board/workflow stage.
+ * - Standard roles (no agentPreset or 'standard') keep legacy strict allowlist.
+ * - Custom preset roles (e.g. 'gt-1c-developer', 'gt-1c-analyst') mount that preset and
+ *   use policy-based deny so role skills (`skill`) and corporate MCPs work natively while
+ *   strictly enforcing readOnly / project-edit / trusted-exec and blocking recursive delegation.
+ */
+export function resolveStageAgentPolicy(role, stage, policyMode, { depth = 0, isLeadCheck = false, hasRoles = false, availableTools = [], extraTools = [] } = {}) {
+  const rawPreset = String(role?.agentPreset ?? '').trim();
+  const isCustomPreset = Boolean(rawPreset && rawPreset !== 'standard');
+  const allowedLocal = toolSetFor(role, stage, policyMode, { depth, isLeadCheck, hasRoles, extraTools });
+  const isReadOnlyStage = Boolean(stage?.readOnly || policyMode === 'analysis' || depth > 0);
+  if (!isCustomPreset) {
+    return {
+      presetId: 'standard',
+      isCustomPreset: false,
+      isReadOnlyStage,
+      restrictMode: 'allow',
+      allow: allowedLocal,
+      deny: [],
+    };
+  }
+  const allowedSet = new Set(allowedLocal);
+  const denySet = new Set(DELEGATION_TOOLS_DENY);
+  for (const localTool of MANAGED_LOCAL_TOOLS) {
+    if (localTool === 'apply_patch') {
+      if (!allowedSet.has('edit') && !allowedSet.has('write')) denySet.add(localTool);
+    } else if (!allowedSet.has(localTool)) {
+      denySet.add(localTool);
+    }
+  }
+  if (isReadOnlyStage) {
+    for (const toolName of availableTools) {
+      if (isReadOnlyBlockedMcpTool(toolName)) denySet.add(toolName);
+    }
+  }
+  return {
+    presetId: rawPreset,
+    isCustomPreset: true,
+    isReadOnlyStage,
+    restrictMode: 'deny',
+    allow: allowedLocal,
+    deny: [...denySet],
+  };
+}

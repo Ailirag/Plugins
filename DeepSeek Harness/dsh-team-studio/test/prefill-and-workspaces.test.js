@@ -143,8 +143,11 @@ test('/team-studio/api supports session_workspace, pick_directory, and browse_di
       const tbl = tables.get(name);
       return {
         entries: () => tbl.entries(),
+        keys: () => tbl.keys(),
+        get size() { return tbl.size; },
         get: k => tbl.get(k),
         put: async (k, v) => { tbl.set(k, structuredClone(v)); },
+        delete: async k => tbl.delete(k),
       };
     },
     close: async () => {},

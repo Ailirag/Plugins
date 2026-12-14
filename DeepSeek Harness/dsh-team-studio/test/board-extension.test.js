@@ -9,6 +9,7 @@ import { createBoardExtension, EXTENSION_ID } from '../board-extension.js';
 import { apply as applyNext } from '../index-next.js';
 import { compileStagesToWorkflow } from '../pipeline-recipes.js';
 import { initialState } from '../store.js';
+import { createUnifiedService } from './helpers/unified-board-harness.js';
 
 const CREDENTIAL_KEYS = new Set([
   'token',
@@ -61,27 +62,15 @@ function createHarness(t, { team, workflows = [], roleRunner }) {
     revision: 1,
     team,
   };
-  const teamRevisionsMap = new Map([[teamRev.id, teamRev]]);
-  const workflowRevisionsMap = new Map(workflows.map((wf) => [wf.id, wf]));
-
-  const service = {
-    store: {
-      table(name) {
-        if (name === 'teamRevisions') return teamRevisionsMap;
-        if (name === 'workflowRevisions') return workflowRevisionsMap;
-        return new Map();
-      },
-      get(name, id) {
-        if (name === 'teamRevisions') return teamRevisionsMap.get(id);
-        if (name === 'workflowRevisions') return workflowRevisionsMap.get(id);
-        return undefined;
-      },
-    },
-    subscribe(fn) {
-      serviceListeners.add(fn);
-      return () => serviceListeners.delete(fn);
-    },
+  const ctx = {
+    workingDirectory: { defaultDirectory: process.cwd() },
   };
+  const { service } = createUnifiedService(t, {
+    ctx,
+    teams: [teamRev],
+    workflows,
+    roleRunner,
+  });
 
   const emitStatus = (taskId, from, to) => {
     for (const cb of statusListeners) cb({ taskId, from, to });
@@ -156,10 +145,6 @@ function createHarness(t, { team, workflows = [], roleRunner }) {
     },
   };
 
-  const ctx = {
-    workingDirectory: { defaultDirectory: process.cwd() },
-  };
-
   const ext = createBoardExtension({ ctx, service, taskBoard, roleRunner, pollIntervalMs: 5 });
   t.after(async () => {
     await ext.stop();
@@ -168,6 +153,7 @@ function createHarness(t, { team, workflows = [], roleRunner }) {
   return {
     ext,
     host,
+    service,
     appliedActions,
     publishedPayloads,
     addCard(card, settings = {}) {
@@ -182,6 +168,13 @@ function createHarness(t, { team, workflows = [], roleRunner }) {
         host.integration.write(copy.id, settings);
       }
       return copy;
+    },
+    async deleteCard(id) {
+      tasks.delete(id);
+      integrations.delete(id);
+      for (const cb of [...deletedListeners]) {
+        await cb({ taskId: id });
+      }
     },
     getCard: (id) => tasks.get(id),
     getIntegration: (id) => integrations.get(id),
@@ -233,7 +226,7 @@ test('dependsOn blocks To Do auto-start until dependency reaches done, then auto
 
   const startedCards = [];
   const h = createHarness(t, {
-    team: writeCapableTeam,
+    team: { ...writeCapableTeam, coordinatorMode: 'gatekeeper' },
     roleRunner: async ({ task, isLeadCheck, onVerdict }) => {
       startedCards.push(`${task.id}:${isLeadCheck ? 'lead' : 'role'}`);
       if (isLeadCheck) onVerdict?.({ decision: 'accept', reason: 'Looks good' });
@@ -450,7 +443,22 @@ test('defaultRoleRunner registers global session-gated card_verdict & consult_te
   t.after(() => rm(dir, { recursive: true, force: true }));
 
   const globalTools = new Map();
+  const projRegs = [];
+  const sessionEvents = new Map();
   const traceStates = new Map();
+  const applyAll = (session) => {
+    const events = sessionEvents.get(session.id) ?? [];
+    for (const reg of projRegs) {
+      let state = reg.init();
+      for (const ev of events) state = reg.apply(state, ev);
+      traceStates.set(`${session.id}:${reg.key}`, state);
+    }
+  };
+  const pushEv = (session, type, data) => {
+    if (!sessionEvents.has(session.id)) sessionEvents.set(session.id, []);
+    sessionEvents.get(session.id).push({ type, data, time: Date.now() });
+    applyAll(session);
+  };
   const restrictCalls = [];
   const tasks = new Map();
   const integrations = new Map();
@@ -459,21 +467,6 @@ test('defaultRoleRunner registers global session-gated card_verdict & consult_te
     { name: 'Single Implement With Lead Gate' },
     [{ id: 'implement', title: 'Implement', mode: 'single', role: 'developer', prompt: 'Do work', gate: 'lead' }],
   );
-  const service = {
-    store: {
-      table(name) {
-        if (name === 'teamRevisions') return new Map([['team-r1', { id: 'team-r1', revision: 1, team: writeCapableTeam }]]);
-        if (name === 'workflowRevisions') return new Map([['wf-strict', { id: 'wf-strict', revision: 1, workflow }]]);
-        return new Map();
-      },
-      get(name, id) {
-        if (name === 'teamRevisions' && id === 'team-r1') return { id: 'team-r1', revision: 1, team: writeCapableTeam };
-        if (name === 'workflowRevisions' && id === 'wf-strict') return { id: 'wf-strict', revision: 1, workflow };
-        return undefined;
-      },
-    },
-    subscribe: () => () => {},
-  };
 
   const taskBoard = {
     async apply(_reqId, action) {
@@ -495,15 +488,17 @@ test('defaultRoleRunner registers global session-gated card_verdict & consult_te
     workingDirectory: { defaultDirectory: dir },
     agentPresets: { async mount() {} },
     sessionProjections: {
-      async register({ key }) {
+      async register({ key, init, apply }) {
+        const reg = { key, init, apply };
+        projRegs.push(reg);
         return {
-          stateOf: (session) => traceStates.get(`${session?.id}:${key}`) ?? (key === 'boardStudioTrace' ? { lastText: '', done: false, error: null } : { approval: null }),
+          stateOf: (session) => traceStates.get(`${session?.id}:${key}`) ?? init(),
           dispose() {},
         };
       },
-      stateOf(_session, key) {
+      stateOf(session, key) {
         if (key === 'tokenUsage') return { totals: { outputTokens: 10 } };
-        return undefined;
+        return traceStates.get(`${session?.id}:${key}`);
       },
     },
     tools: {
@@ -519,31 +514,34 @@ test('defaultRoleRunner registers global session-gated card_verdict & consult_te
         const agent = {
           session,
           followup() {
+            pushEv(session, 'turn/start', {});
             queueMicrotask(async () => {
               const nonCardSession = { agent: { session: { id: 'ordinary-chat-session' } } };
-              assert.equal(globalTools.get('card_verdict').opts.when(nonCardSession), false);
-              assert.equal(globalTools.get('consult_teammate').opts.when(nonCardSession), false);
+              assert.equal(globalTools.get('studio_stage_result').opts.when(nonCardSession), false);
+              assert.equal(globalTools.get('studio_consult_teammate').opts.when(nonCardSession), false);
 
-              if (sessionId.includes('-gate-')) {
-                assert.equal(globalTools.get('card_verdict').opts.when({ agent }), true);
-                await globalTools.get('card_verdict').def.execute(
-                  { decision: 'accept', reason: 'All strict checks passed' },
+              if (sessionId.includes('-lead-')) {
+                assert.equal(globalTools.get('studio_stage_result').opts.when({ agent }), true);
+                await globalTools.get('studio_stage_result').def.execute(
+                  { pass: true, summary: 'All strict checks passed' },
                   { agent },
                 );
-                traceStates.set(`${sessionId}:boardStudioTrace`, { lastText: 'Lead accepted', done: true, error: null });
+                pushEv(session, 'assistant/message', { message: { role: 'assistant', content: [{ type: 'text', text: 'Lead accepted\nVERDICT: PASS' }] } });
+                pushEv(session, 'turn/end', { reason: { kind: 'completed' } });
               } else if (sessionId.includes('-developer-')) {
-                assert.equal(globalTools.get('card_verdict').opts.when({ agent }), false);
-                assert.equal(globalTools.get('consult_teammate').opts.when({ agent }), true);
-                const consult = await globalTools.get('consult_teammate').def.execute(
+                assert.equal(globalTools.get('studio_consult_teammate').opts.when({ agent }), true);
+                const consult = await globalTools.get('studio_consult_teammate').def.execute(
                   { targetRole: 'reviewer', question: 'Check edge cases?' },
                   { agent },
                 );
                 assert.equal(consult.ok, true);
                 assert.equal(consult.role, 'reviewer');
                 assert.match(consult.answer, /Reviewed cleanly/);
-                traceStates.set(`${sessionId}:boardStudioTrace`, { lastText: 'Implemented after consult', done: true, error: null });
+                pushEv(session, 'assistant/message', { message: { role: 'assistant', content: [{ type: 'text', text: 'Implemented after consult' }] } });
+                pushEv(session, 'turn/end', { reason: { kind: 'completed' } });
               } else {
-                traceStates.set(`${sessionId}:boardStudioTrace`, { lastText: 'Reviewed cleanly', done: true, error: null });
+                pushEv(session, 'assistant/message', { message: { role: 'assistant', content: [{ type: 'text', text: 'Reviewed cleanly' }] } });
+                pushEv(session, 'turn/end', { reason: { kind: 'completed' } });
               }
             });
           },
@@ -575,6 +573,13 @@ test('defaultRoleRunner registers global session-gated card_verdict & consult_te
     },
   };
 
+  const { service } = createUnifiedService(t, {
+    ctx,
+    teams: [{ id: 'team-r1', draftId: 'team', revision: 1, team: writeCapableTeam }],
+    workflows: [{ id: 'wf-strict', draftId: 'wf-strict', revision: 1, workflow }],
+  });
+  await service.initialize();
+
   const ext = createBoardExtension({ ctx, service, taskBoard, pollIntervalMs: 5 });
   const host = {
     tasks: {
@@ -600,8 +605,8 @@ test('defaultRoleRunner registers global session-gated card_verdict & consult_te
   };
 
   await ext.start(host);
-  assert.equal(globalTools.has('card_verdict'), true);
-  assert.equal(globalTools.has('consult_teammate'), true);
+  assert.equal(globalTools.has('studio_stage_result'), true);
+  assert.equal(globalTools.has('studio_consult_teammate'), true);
 
   tasks.set('card-strict', { id: 'card-strict', title: 'Strict tools card', description: '', status: 'backlog', workspaceId: 'ws1' });
   host.integration.write('card-strict', { teamRevisionId: 'team-r1', pipelineId: 'wf-strict', policy: 'auto', cwd: dir });
@@ -610,14 +615,18 @@ test('defaultRoleRunner registers global session-gated card_verdict & consult_te
 
   const devCall = restrictCalls.find((c) => c.sessionId.includes('-developer-'));
   const consultCall = restrictCalls.find((c) => c.sessionId.includes('-reviewer-'));
-  const gateCall = restrictCalls.find((c) => c.sessionId.includes('-gate-'));
-  assert.ok(devCall && devCall.allow.includes('consult_teammate'));
+  const gateCall = restrictCalls.find((c) => c.sessionId.includes('-lead-'));
+  assert.ok(devCall && devCall.allow.includes('studio_consult_teammate'));
   assert.ok(!devCall.allow.includes('pwsh')); // filtered cleanly via restrictableNames instead of throwing
-  assert.ok(consultCall && !consultCall.allow.includes('consult_teammate'));
-  assert.ok(gateCall && gateCall.allow.includes('card_verdict'));
-  assert.equal(integrations.get('card-strict').run.consultations.length, 1);
+  assert.ok(consultCall && !consultCall.allow.includes('studio_consult_teammate'));
+  assert.ok(gateCall && gateCall.allow.includes('studio_stage_result'));
+  const strictRun = integrations.get('card-strict')?.run;
+  assert.equal(strictRun?.consultations?.length, 1);
+  assert.equal(strictRun.consultations[0].fromRole, 'developer');
+  assert.equal(strictRun.consultations[0].toRole, 'reviewer');
 
   await ext.stop();
+  await service.close();
   assert.equal(globalTools.size, 0);
 });
 
@@ -663,13 +672,13 @@ test('index-next registers native board_intake tool that creates backlog/todo ca
     effect: (fn) => { cleanups.push(fn()); },
     storageDomain: {
       open: async (spec) => {
-        if (spec?.name === 'team_studio') {
+        if (spec?.name === 'team_studio' || spec?.layout === 'per-record') {
           const tables = new Map();
           return {
             table(name) {
               if (!tables.has(name)) tables.set(name, new Map());
               const table = tables.get(name);
-              return { entries: () => table.entries(), get: (k) => table.get(k), put: async (k, v) => table.set(k, v) };
+              return { entries: () => table.entries(), keys: () => table.keys(), get: (k) => table.get(k), get size() { return table.size; }, put: async (k, v) => { table.set(k, structuredClone(v)); }, delete: async (k) => table.delete(k) };
             },
             close: async () => {},
           };
@@ -810,13 +819,6 @@ test('BUG-01 (Mode II): boardStudioApproval tracks blocking ask_user_question an
 
   let releaseRole;
   let capturedSession = null;
-  const service = {
-    store: {
-      table: (n) => (n === 'teamRevisions' ? new Map([['team-r1', { id: 'team-r1', revision: 1, team: writeCapableTeam }]]) : new Map()),
-      get: (n, id) => (n === 'teamRevisions' && id === 'team-r1' ? { id: 'team-r1', revision: 1, team: writeCapableTeam } : undefined),
-    },
-    subscribe: () => () => {},
-  };
   const ctx = {
     workingDirectory: { defaultDirectory: dir },
     agentPresets: { async mount() {} },
@@ -852,6 +854,11 @@ test('BUG-01 (Mode II): boardStudioApproval tracks blocking ask_user_question an
       },
     },
   };
+  const { service } = createUnifiedService(t, {
+    ctx,
+    teams: [{ id: 'team-r1', draftId: 'team', revision: 1, team: writeCapableTeam }],
+  });
+  await service.initialize();
   const host = {
     tasks: {
       list: () => [...tasks.values()],
@@ -955,8 +962,13 @@ test('BUG-09: Standalone hides board_intake when taskBoard is absent, avoids pre
     storageDomain: {
       open: async () => {
         let state = initialState();
+        const tables = new Map();
         return {
-          table: () => ({ entries: () => [].entries(), get: () => undefined, put: async () => {} }),
+          table: (name) => {
+            if (!tables.has(name)) tables.set(name, new Map());
+            const table = tables.get(name);
+            return { entries: () => table.entries(), keys: () => table.keys(), get: (k) => table.get(k), get size() { return table.size; }, put: async (k, v) => { table.set(k, structuredClone(v)); }, delete: async (k) => table.delete(k) };
+          },
           global: { get: () => structuredClone(state), set: async (v) => { state = structuredClone(v); } },
           close: async () => {},
         };
@@ -997,4 +1009,79 @@ test('BUG-09: Standalone hides board_intake when taskBoard is absent, avoids pre
 
   hasBoard = true;
   assert.equal(intakeReg.opts.when(), true, 'board_intake becomes visible when taskBoard is available');
+});
+
+test('onTaskDeleted cleanly cancels recovery_required project-edit card, removes WorkItem/Run, clears WIP, and unblocks queued CWD writer', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'dsh-del-write-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const projectEditTeam = {
+    ...writeCapableTeam,
+    coordinatorMode: 'none',
+    policy: { mode: 'project-edit' },
+    roles: [
+      { name: 'developer', provider: 'test', model: 'small', prompt: 'Write code', tools: ['read', 'write', 'edit'] },
+    ],
+  };
+
+  let holdStarted = false;
+  let releaseHold = null;
+  t.after(() => releaseHold?.());
+
+  const h = createHarness(t, {
+    team: projectEditTeam,
+    roleRunner: async ({ task, signal }) => {
+      if (task.id === 'card-write-del') {
+        holdStarted = true;
+        await new Promise((_, reject) => {
+          releaseHold = () => reject(new Error('Aborted by test cleanup'));
+          if (signal?.aborted) {
+            reject(new Error('Aborted'));
+            return;
+          }
+          signal?.addEventListener('abort', () => reject(new Error('Interrupted by stop')), { once: true });
+        });
+      }
+      return { text: `Completed ${task.id}`, usedTokens: 25 };
+    },
+  });
+  await h.ext.start(h.host);
+
+  h.addCard(
+    { id: 'card-write-del', title: 'Running write card to delete', status: 'backlog' },
+    { teamRevisionId: 'team-r1', pipelineId: 'preset:quick', policy: 'auto', cwd: dir },
+  );
+  await h.ext.handleAction({ action: 'start', taskId: 'card-write-del' });
+  await waitUntil(() => holdStarted && h.getIntegration('card-write-del')?.run?.active === true);
+
+  // Queue a second write-capable card in the same CWD -> must hit cwd_conflict
+  h.addCard(
+    { id: 'card-write-next', title: 'Queued CWD card', status: 'todo' },
+    { teamRevisionId: 'team-r1', pipelineId: 'preset:quick', policy: 'auto', cwd: dir },
+  );
+  h.emitStatus('card-write-next', 'backlog', 'todo');
+  await waitUntil(() => h.getIntegration('card-write-next')?.run?.wipKind === 'cwd_conflict');
+
+  const delItem = h.service.store.list('items').find((it) => it.externalTaskId === 'card-write-del');
+  assert.ok(delItem?.activeRunId, 'Expected WorkItem and activeRunId before deletion');
+  const delRunId = delItem.activeRunId;
+
+  // Delete the running write-capable card -> must escape recovery_required, delete WorkItem/Run, clear WIP, and unblock card-write-next
+  await h.deleteCard('card-write-del');
+
+  await waitUntil(() => h.getCard('card-write-next')?.status === 'done');
+
+  assert.equal(
+    h.service.store.list('items').some((it) => it.id === delItem.id || it.externalTaskId === 'card-write-del'),
+    false,
+    'Deleted card WorkItem must be removed from StudioStore',
+  );
+  assert.equal(
+    Boolean(h.service.store.table('runs').get(delRunId)),
+    false,
+    'Deleted card Run must be removed from StudioStore',
+  );
+  const lastCatalog = h.publishedPayloads.at(-1);
+  const activeProjectTotal = Object.values(lastCatalog?.wip?.activeByProject ?? {}).reduce((a, b) => a + b, 0);
+  assert.equal(activeProjectTotal, 0, 'wip.activeByProject must return to 0 after deletion and completion');
 });

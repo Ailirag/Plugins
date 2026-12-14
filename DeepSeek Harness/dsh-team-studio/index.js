@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { TeamRepository, validateTeam, clone, text, revisionKey } from './core.js';
 import { TeamRuntime } from './runtime.js';
+import { wrapProjectionHandle } from './definitions.js';
 
 export const inject = ['storageDomain', 'agentTeams', 'agentPresets', 'agents', 'tools', 'systemPrompt', 'subagents', 'workingDirectory', 'llm', 'webServer', 'connection', 'sessionProjections'];
 const roleSchema = z.object({ name: z.string().regex(/^[a-z][a-z0-9-]*$/), provider: z.string().min(1).max(120), model: z.string().min(1).max(200), reasoningEffort: z.string().min(1).max(40).optional(), prompt: z.string().min(1).max(16000), tools: z.array(z.enum(['read', 'glob', 'grep'])).max(3) }).strict();
@@ -29,7 +30,7 @@ export async function apply(ctx) {
     if (failures.length) throw new AggregateError(failures, 'Team studio cleanup failed');
   });
   const traceSchema = z.object({ lastText: z.string(), error: z.string().nullable(), toolErrors: z.array(z.string()), route: z.object({ provider: z.string(), model: z.string(), reasoningEffort: z.string().optional() }).nullable() });
-  const trace = await ctx.sessionProjections.register({ key: 'teamStudioTrace', stateVersion: 2, stateSchema: traceSchema,
+  const trace = wrapProjectionHandle(ctx.sessionProjections, 'teamStudioTrace', await ctx.sessionProjections.register({ key: 'teamStudioTrace', stateVersion: 2, stateSchema: traceSchema,
     init: () => ({ lastText: '', error: null, toolErrors: [], route: null }),
     apply(state, event) {
       if (event.type === 'request/header') { const config = event.data.header.config; return { ...state, route: { provider: config.provider, model: config.model, ...(config.reasoningEffort ? { reasoningEffort: config.reasoningEffort } : {}) } }; }
@@ -38,9 +39,9 @@ export async function apply(ctx) {
       if (event.type === 'turn/end' && ['error', 'max-tokens', 'blocked'].includes(event.data.reason.kind)) return { ...state, error: event.data.reason.kind === 'error' ? JSON.stringify(event.data.reason.error) : event.data.reason.kind };
       return state;
     },
-  });
+  }));
   runtime.trace = trace;
-  cleanup.push(() => trace.dispose());
+  cleanup.push(() => trace?.dispose?.());
   await runtime.recoverMetadata();
   cleanup.push(ctx.on('agent/created', async ({ agent }) => { await runtime.onCreated(agent); }));
   cleanup.push(await ctx.agentPresets.register({ id: 'team-studio-readonly', name: 'Команда: безопасный анализ', description: 'Managed read-only team sessions; start from Team studio.', order: 150,

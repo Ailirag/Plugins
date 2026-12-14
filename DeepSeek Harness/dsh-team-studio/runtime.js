@@ -129,11 +129,14 @@ export class TeamRuntime {
     const c = agent.ctx;
     const disposers = [];
     disposers.push(c.tools.guard(exec => denial(run, member, exec)));
-    const globalAllowed = this.ctx.tools.schemas().map(schema => schema.name).filter(name => member.tools.includes(name));
+    const listGlobalSchemas = () => (typeof this.ctx.tools?.schemas === 'function'
+      ? this.ctx.tools.schemas()
+      : (typeof this.ctx.tools?.getAll === 'function' ? this.ctx.tools.getAll() : []));
+    const globalAllowed = listGlobalSchemas().map(schema => schema.name).filter(name => member.tools.includes(name));
     // restrict only accepts known global names; the guard also covers scoped tools.
     if (globalAllowed.length) disposers.push(c.tools.restrict({ allow: globalAllowed }));
     else {
-      const globalNames = this.ctx.tools.schemas().map(schema => schema.name);
+      const globalNames = listGlobalSchemas().map(schema => schema.name);
       if (globalNames.length) disposers.push(c.tools.restrict({ deny: globalNames }));
     }
     disposers.push(c.systemPrompt.section({ name: 'team-studio-role', order: 20, text: roleInstruction(run.team, member), complete: true }));
@@ -153,7 +156,7 @@ export class TeamRuntime {
     }));
     disposers.push(c.on('agent/status', ({ status }) => {
       if (status !== 'idle' || run.state !== 'running' || !this.trace) return;
-      const failure = this.trace.stateOf(agent.session).error;
+      const failure = this.trace?.stateOf?.(agent.session)?.error;
       if (failure) queueMicrotask(() => { void this.stop(run.id, 'failed', `${member.name}: ${failure}`).catch(error => this.ctx.logger.error(error)); });
     }));
     run.disposers.push(...disposers);

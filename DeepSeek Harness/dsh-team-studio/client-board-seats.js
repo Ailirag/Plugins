@@ -44,6 +44,8 @@ export const boardSeatsText = {
     bsArtifacts: 'Артефакты этапов',
     bsReadFull: 'Прочитать отчёт',
     bsHideFull: 'Скрыть',
+    bsRetryRead: 'Повторить чтение',
+    bsArtifactNotPersisted: 'Не сохранён на диск',
     bsConsults: 'Взаимодействие ролей (consult_teammate)',
     bsBlockedBy: 'Ожидает завершения зависимостей',
     bsReworkBadge: 'Доработка',
@@ -94,6 +96,7 @@ export const boardSeatsText = {
     bsApprovalJumpBtn: 'Открыть чат и подтвердить',
     bsWipQueuedTitle: 'Карточка ждёт свободный слот WIP',
     bsWipQueuedHint: 'Запуск начнётся автоматически в порядке очереди, как только освободится слот.',
+    bsWipCwdConflictHint: 'Другая пишущая карточка сейчас работает в этой рабочей папке. Дождитесь завершения или включите изолированную ветку Git worktree.',
     bsWipForceStart: 'Запустить вне очереди',
     bsProjectWipLabel: 'WIP проекта',
     bsTeamWipLabel: 'WIP команды',
@@ -119,6 +122,39 @@ export const boardSeatsText = {
     bsGitCleanupBtn: '🧹 Убрать папку worktree',
     bsGitCleanedNotice: 'Папка worktree удалена, ветка сохранена в репозитории',
     bsGitWtRemoved: 'worktree очищен · ветка сохранена',
+    bsCheckGateBadge: '⚙ Проверка',
+    bsCheckPassBadge: '✓ Проверка OK',
+    bsCheckFailBadge: '✗ Ошибка проверки',
+    bsGitCleanupCommand: 'Команда очистки после удаления worktree (необязательно)',
+    bsGitCleanupCmdPlaceholder: 'Напр.: docker compose down --volumes или ./scripts/cleanup.sh',
+    bsGitCleanupHelp: 'Выполняется в корне основного репозитория после удаления папки worktree (требуется политика «Доверенные процессы»). Переменные: DSH_REPO_ROOT, DSH_WORKTREE_PATH, DSH_CARD_BRANCH, DSH_CARD_ID.',
+    bsGitCleanupOk: '✓ Очистка OK',
+    bsGitCleanupFail: '⚠ Ошибка очистки',
+    bsGitCleanupTimeout: 'Таймаут очистки (сек)',
+    bsOutputSummary: 'Вывод команды',
+    bsTimeoutShort: 'таймаут',
+    bsTrustedExecPolicyWarn: '⚠ Команды проверки и очистки выполняются только для команд с политикой «Доверенные процессы».',
+    bsAcceptAnywayWarn: 'Автоматическая проверка не пройдена — рекомендуется отправить на доработку или проверить лог перед приёмкой.',
+    bsLeadAcceptBadge: 'Тимлид: accept',
+    bsChatShort: 'чат',
+    bsActiveCountLabel: 'активных',
+    bsMaxShort: 'макс.',
+    bsAiDispatcher: 'ИИ-диспетчер',
+    bsAutoTriage: 'Авто-триаж',
+    bsPhaseWaitAnswer: '💬 Ждёт ответа',
+    bsPhaseWaitApproval: '⚠ Подтвердите',
+    bsPhaseWaitStageApproval: '✋ Согласуйте этап',
+    bsPhaseBlockedDeps: 'Ждёт зависимостей',
+    bsPhaseLeadPlan: 'План лида',
+    bsPhaseLeadSynthesis: 'Синтез лида',
+    bsPhaseLeadGate: 'Проверка лида',
+    bsPhaseStage: 'Этап',
+    bsPhaseStopped: 'Остановлено',
+    bsPhaseFailed: 'Ошибка',
+    bsCommitsShort: 'комм.',
+    bsFilesShort: 'файл.',
+    bsTriagePublishedReady: 'Опубликована новая команда',
+    bsCanConfirmStart: 'Можно подтверждать запуск.',
   },
   en: {
     bsSectionTitle: 'Agent team & pipeline',
@@ -162,6 +198,8 @@ export const boardSeatsText = {
     bsArtifacts: 'Stage artifacts',
     bsReadFull: 'Read report',
     bsHideFull: 'Hide',
+    bsRetryRead: 'Retry read',
+    bsArtifactNotPersisted: 'Not persisted on disk',
     bsConsults: 'Teammate consultations',
     bsBlockedBy: 'Waiting for dependencies',
     bsReworkBadge: 'Rework',
@@ -212,6 +250,7 @@ export const boardSeatsText = {
     bsApprovalJumpBtn: 'Open chat to approve',
     bsWipQueuedTitle: 'Card queued by WIP limit',
     bsWipQueuedHint: 'Execution will start automatically in FIFO order when a WIP slot opens.',
+    bsWipCwdConflictHint: 'Another write-capable card is currently active in this working directory. Wait until it finishes or enable an isolated Git worktree branch.',
     bsWipForceStart: 'Start anyway',
     bsProjectWipLabel: 'Project WIP',
     bsTeamWipLabel: 'Team WIP',
@@ -237,6 +276,39 @@ export const boardSeatsText = {
     bsGitCleanupBtn: '🧹 Clean up worktree folder',
     bsGitCleanedNotice: 'Worktree folder removed, Git branch preserved',
     bsGitWtRemoved: 'worktree cleaned · branch kept',
+    bsCheckGateBadge: '⚙ Check',
+    bsCheckPassBadge: '✓ Check OK',
+    bsCheckFailBadge: '✗ Check failed',
+    bsGitCleanupCommand: 'Cleanup command after worktree removal (optional)',
+    bsGitCleanupCmdPlaceholder: 'e.g. docker compose down --volumes or ./scripts/cleanup.sh',
+    bsGitCleanupHelp: 'Runs in the main repository root after the worktree folder is removed (requires "Trusted processes" policy). Env: DSH_REPO_ROOT, DSH_WORKTREE_PATH, DSH_CARD_BRANCH, DSH_CARD_ID.',
+    bsGitCleanupOk: '✓ Cleanup OK',
+    bsGitCleanupFail: '⚠ Cleanup failed',
+    bsGitCleanupTimeout: 'Cleanup timeout (sec)',
+    bsOutputSummary: 'Command output',
+    bsTimeoutShort: 'timeout',
+    bsTrustedExecPolicyWarn: '⚠ Check and cleanup commands only execute for teams with policy "Trusted processes".',
+    bsAcceptAnywayWarn: 'Automated check failed — send to rework or review the check log before accepting.',
+    bsLeadAcceptBadge: 'Lead: accept',
+    bsChatShort: 'chat',
+    bsActiveCountLabel: 'active',
+    bsMaxShort: 'max',
+    bsAiDispatcher: 'AI Dispatcher',
+    bsAutoTriage: 'Auto-triage',
+    bsPhaseWaitAnswer: '💬 Waiting for reply',
+    bsPhaseWaitApproval: '⚠ Approve tool',
+    bsPhaseWaitStageApproval: '✋ Approve stage',
+    bsPhaseBlockedDeps: 'Waiting on deps',
+    bsPhaseLeadPlan: 'Lead plan',
+    bsPhaseLeadSynthesis: 'Lead synthesis',
+    bsPhaseLeadGate: 'Lead gate',
+    bsPhaseStage: 'Stage',
+    bsPhaseStopped: 'Stopped',
+    bsPhaseFailed: 'Failed',
+    bsCommitsShort: 'comm.',
+    bsFilesShort: 'files',
+    bsTriagePublishedReady: 'Published new team',
+    bsCanConfirmStart: 'Ready to confirm start.',
   },
 };
 
@@ -266,6 +338,22 @@ export function copyTextToClipboard(text) {
 }
 
 const DRAFT2_BOARD_CSS = `
+:root, [data-dsh-taskboard-view] {
+  --ts-bs-accent: var(--dsw-alias-brand-primary, #2563eb);
+  --ts-bs-ok: var(--dsw-alias-state-success-primary, #059669);
+  --ts-bs-warn: var(--dsw-alias-state-warning-primary, #b45309);
+  --ts-bs-err: var(--dsw-alias-state-error-primary, #dc2626);
+  --ts-bs-muted: var(--dsw-alias-label-secondary, #6b7280);
+}
+body[data-ds-dark-theme]:not([data-ds-dark-theme="false"]),
+[data-ds-dark-theme]:not([data-ds-dark-theme="false"]),
+[data-theme="dark"] {
+  --ts-bs-accent: var(--dsw-alias-brand-primary, #60a5fa);
+  --ts-bs-ok: var(--dsw-alias-state-success-primary, #34d399);
+  --ts-bs-warn: var(--dsw-alias-state-warning-primary, #fbbf24);
+  --ts-bs-err: var(--dsw-alias-state-error-primary, #f87171);
+  --ts-bs-muted: var(--dsw-alias-label-secondary, #94a3b8);
+}
 @media (min-width: 720px) {
   [data-dsh-taskboard-view] [data-state]:has(> [role="dialog"] [data-ts-detail]) {
     justify-content: flex-end !important;
@@ -273,8 +361,8 @@ const DRAFT2_BOARD_CSS = `
     background: rgba(0, 0, 0, 0.16) !important;
   }
   [data-dsh-taskboard-view] [role="dialog"]:has([data-ts-detail]) {
-    width: min(680px, 60vw) !important;
-    min-width: 420px !important;
+    width: min(680px, 60vw, 96vw) !important;
+    min-width: min(420px, 92vw) !important;
     height: 100vh !important;
     max-height: 100vh !important;
     border-radius: 14px 0 0 14px !important;
@@ -293,6 +381,22 @@ const DRAFT2_BOARD_CSS = `
 `;
 
 const CARD_DECORATION_CSS = `
+:root, [data-dsh-taskboard-view] {
+  --ts-bs-accent: var(--dsw-alias-brand-primary, #2563eb);
+  --ts-bs-ok: var(--dsw-alias-state-success-primary, #059669);
+  --ts-bs-warn: var(--dsw-alias-state-warning-primary, #b45309);
+  --ts-bs-err: var(--dsw-alias-state-error-primary, #dc2626);
+  --ts-bs-muted: var(--dsw-alias-label-secondary, #6b7280);
+}
+body[data-ds-dark-theme]:not([data-ds-dark-theme="false"]),
+[data-ds-dark-theme]:not([data-ds-dark-theme="false"]),
+[data-theme="dark"] {
+  --ts-bs-accent: var(--dsw-alias-brand-primary, #60a5fa);
+  --ts-bs-ok: var(--dsw-alias-state-success-primary, #34d399);
+  --ts-bs-warn: var(--dsw-alias-state-warning-primary, #fbbf24);
+  --ts-bs-err: var(--dsw-alias-state-error-primary, #f87171);
+  --ts-bs-muted: var(--dsw-alias-label-secondary, #94a3b8);
+}
 [data-dsh-taskboard-view] [data-dsh-part="card"] span:has(> [data-ts-card-decoration]) {
   display: flex !important;
   flex: 1 1 100% !important;
@@ -319,7 +423,7 @@ function ensureCardDecorationStyles() {
 const BOX = {
   background: 'var(--dsw-alias-bg-base, Canvas)',
   border: '1px solid rgba(37,99,235,0.32)',
-  borderTop: '3px solid #2563eb',
+  borderTop: '3px solid var(--ts-bs-accent, #2563eb)',
   borderRadius: '12px',
   padding: '14px 16px',
   marginTop: '12px',
@@ -405,8 +509,8 @@ const INPUT = {
   font: 'inherit',
 };
 
-const TEXT_ERROR = { color: 'var(--dsw-alias-state-error-primary, #dc2626)', fontSize: '12px' };
-const TEXT_SUCCESS = { color: 'var(--dsw-alias-state-success-primary, #059669)', fontSize: '12px' };
+const TEXT_ERROR = { color: 'var(--ts-bs-err, #dc2626)', fontSize: '12px' };
+const TEXT_SUCCESS = { color: 'var(--ts-bs-ok, #059669)', fontSize: '12px' };
 
 const policyModeLabel = (mode, t) => {
   if (mode === 'analysis') return t('bsModeAnalysis');
@@ -443,7 +547,7 @@ const phaseBadgeText = (run, t) => {
     return {
       text: run.wipReason || t('bsQueuedWip'),
       bg: 'rgba(107,114,128,0.16)',
-      dot: '#6b7280',
+      dot: 'var(--ts-bs-muted, #6b7280)',
       border: '1px solid rgba(107,114,128,0.34)',
       kind: 'queue',
     };
@@ -452,16 +556,16 @@ const phaseBadgeText = (run, t) => {
     return {
       text: t('bsWaitingTriage'),
       bg: 'rgba(217,119,6,0.18)',
-      dot: '#d97706',
+      dot: 'var(--ts-bs-warn, #d97706)',
       border: '1px solid rgba(217,119,6,0.40)',
       attention: true,
     };
   }
   if (run.phase === 'waiting_answer') {
     return {
-      text: '💬 Ждёт ответа',
+      text: t('bsPhaseWaitAnswer'),
       bg: 'rgba(217,119,6,0.20)',
-      dot: '#d97706',
+      dot: 'var(--ts-bs-warn, #d97706)',
       border: '1px solid rgba(217,119,6,0.46)',
       attention: true,
       urgent: true,
@@ -470,9 +574,9 @@ const phaseBadgeText = (run, t) => {
   if (run.phase === 'waiting_approval') {
     const toolLabel = run.waitingDetail?.tool ? `: ${run.waitingDetail.tool}` : '';
     return {
-      text: `⚠ Подтвердите${toolLabel}`,
+      text: `${t('bsPhaseWaitApproval')}${toolLabel}`,
       bg: 'rgba(217,119,6,0.22)',
-      dot: '#d97706',
+      dot: 'var(--ts-bs-warn, #d97706)',
       border: '1px solid rgba(217,119,6,0.52)',
       attention: true,
       urgent: true,
@@ -480,9 +584,9 @@ const phaseBadgeText = (run, t) => {
   }
   if (run.phase === 'waiting_stage_approval') {
     return {
-      text: '✋ Согласуйте этап',
+      text: t('bsPhaseWaitStageApproval'),
       bg: 'rgba(217,119,6,0.20)',
-      dot: '#d97706',
+      dot: 'var(--ts-bs-warn, #d97706)',
       border: '1px solid rgba(217,119,6,0.46)',
       attention: true,
       urgent: true,
@@ -492,40 +596,48 @@ const phaseBadgeText = (run, t) => {
     return {
       text: t('bsReviewBadge'),
       bg: 'rgba(37,99,235,0.16)',
-      dot: 'var(--dsw-alias-brand-primary, #2563eb)',
+      dot: 'var(--ts-bs-accent, #2563eb)',
       border: '1px solid rgba(37,99,235,0.38)',
       attention: true,
     };
   }
   if (run.phase === 'blocked_by_dependencies') {
     return {
-      text: 'Ждёт зависимостей',
+      text: t('bsPhaseBlockedDeps'),
       bg: 'var(--dsw-alias-bg-layer-2, rgba(128,128,128,0.16))',
-      dot: 'var(--dsw-alias-label-secondary, #6b7280)',
+      dot: 'var(--ts-bs-muted, #6b7280)',
       border: '1px solid transparent',
     };
   }
   if (run.phase === 'lead_plan') {
     return {
-      text: 'План лида',
+      text: t('bsPhaseLeadPlan'),
       bg: 'rgba(37,99,235,0.16)',
-      dot: 'var(--dsw-alias-brand-primary, #2563eb)',
+      dot: 'var(--ts-bs-accent, #2563eb)',
       border: '1px solid transparent',
     };
   }
   if (run.phase === 'lead_synthesis') {
     return {
-      text: 'Синтез лида',
+      text: t('bsPhaseLeadSynthesis'),
       bg: 'rgba(37,99,235,0.16)',
-      dot: 'var(--dsw-alias-brand-primary, #2563eb)',
+      dot: 'var(--ts-bs-accent, #2563eb)',
+      border: '1px solid transparent',
+    };
+  }
+  if (run.phase === 'check_gate') {
+    return {
+      text: t('bsCheckGateBadge'),
+      bg: 'rgba(37,99,235,0.16)',
+      dot: 'var(--ts-bs-accent, #2563eb)',
       border: '1px solid transparent',
     };
   }
   if (run.phase === 'lead_gate') {
     return {
-      text: 'Проверка лида',
+      text: t('bsPhaseLeadGate'),
       bg: 'rgba(37,99,235,0.16)',
-      dot: 'var(--dsw-alias-brand-primary, #2563eb)',
+      dot: 'var(--ts-bs-accent, #2563eb)',
       border: '1px solid transparent',
     };
   }
@@ -533,32 +645,32 @@ const phaseBadgeText = (run, t) => {
     const idx = Number(run.stageIndex ?? 0) + 1;
     const total = Number(run.stageCount ?? 1);
     return {
-      text: `Этап ${idx}/${total}${run.activeRole ? ` · ${run.activeRole}` : ''}`,
+      text: `${t('bsPhaseStage')} ${idx}/${total}${run.activeRole ? ` · ${run.activeRole}` : ''}`,
       bg: 'rgba(16,185,129,0.16)',
-      dot: 'var(--dsw-alias-state-success-primary, #10b981)',
+      dot: 'var(--ts-bs-ok, #10b981)',
       border: '1px solid transparent',
     };
   }
   if (run.phase === 'stopped') {
     return {
-      text: 'Остановлено',
+      text: t('bsPhaseStopped'),
       bg: 'rgba(220,38,38,0.14)',
-      dot: 'var(--dsw-alias-state-error-primary, #dc2626)',
+      dot: 'var(--ts-bs-err, #dc2626)',
       border: '1px solid rgba(220,38,38,0.32)',
     };
   }
-  if (run.phase === 'failed') {
+  if (run.phase === 'failed' || run.phase === 'error') {
     return {
-      text: 'Ошибка',
+      text: t('bsPhaseFailed'),
       bg: 'rgba(220,38,38,0.14)',
-      dot: 'var(--dsw-alias-state-error-primary, #dc2626)',
+      dot: 'var(--ts-bs-err, #dc2626)',
       border: '1px solid rgba(220,38,38,0.36)',
     };
   }
   return null;
 };
 
-export function createBoardSeats({ React, h, t, call, getBoardService, openSession, openStudio }) {
+export function createBoardSeats({ React, h, t, call, getBoardService, openSession, openStudio, preserveActivePanelDuring }) {
   const TerminalIcon = ({ size = 12 } = {}) =>
     h(
       'svg',
@@ -602,7 +714,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
           'data-ts-card-pending-team': ext.pendingTeamDraftId,
           style: { display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px', width: '100%', maxWidth: '100%', minWidth: 0, boxSizing: 'border-box' },
         },
-        h('span', { style: PILL('rgba(245,158,11,0.16)', '#b45309', '1px solid rgba(245,158,11,0.40)') }, `⏳ ${t('bsAwaitingTeamPublish')}`),
+        h('span', { style: PILL('rgba(245,158,11,0.16)', 'var(--ts-bs-warn, #b45309)', '1px solid rgba(245,158,11,0.40)') }, `⏳ ${t('bsAwaitingTeamPublish')}`),
       );
     }
     const catalog = snap?.extensions?.['team-studio'] ?? {};
@@ -666,7 +778,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
             'div',
             { style: { display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap', flex: '1 1 auto', minWidth: 0, maxWidth: '100%' } },
             ...unmetDeps.slice(0, 2).map((dep) =>
-              h('span', { key: dep.id, style: PILL('rgba(245,158,11,0.16)', '#f59e0b', '1px solid rgba(245,158,11,0.38)') }, `⏳ ${String(dep.title || dep.id).slice(0, 22)}`),
+              h('span', { key: dep.id, style: PILL('rgba(245,158,11,0.16)', 'var(--ts-bs-warn, #b45309)', '1px solid rgba(245,158,11,0.38)') }, `⏳ ${String(dep.title || dep.id).slice(0, 22)}`),
             ),
             badge &&
               h(
@@ -693,12 +805,18 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                 {
                   'data-ts-card-branch': cardBranch,
                   title: run.git?.repoRoot ? `${run.git.repoRoot} · ${cardBranch}` : cardBranch,
-                  style: PILL('rgba(16,185,129,0.13)', '#059669', '1px solid rgba(16,185,129,0.34)'),
+                  style: PILL('rgba(16,185,129,0.13)', 'var(--ts-bs-ok, #059669)', '1px solid rgba(16,185,129,0.34)'),
                 },
                 `🌿 ${cardBranch.length > 24 ? `${cardBranch.slice(0, 22)}…` : cardBranch}${cardCommits > 0 ? ` +${cardCommits}` : ''}`,
               ),
+            run.checkResult && run.checkResult.ok === false &&
+              h(
+                'span',
+                { style: PILL('rgba(220,38,38,0.16)', 'var(--ts-bs-err, #dc2626)', '1px solid rgba(220,38,38,0.40)') },
+                run.checkResult.timedOut ? `${t('bsCheckFailBadge')} (${t('bsTimeoutShort')})` : t('bsCheckFailBadge'),
+              ),
             run.reviewPending && run.leadVerdict?.decision === 'accept' &&
-              h('span', { style: PILL('rgba(16,185,129,0.16)', '#10b981', '1px solid rgba(16,185,129,0.35)') }, 'Тимлид: accept'),
+              h('span', { style: PILL('rgba(16,185,129,0.16)', 'var(--ts-bs-ok, #059669)', '1px solid rgba(16,185,129,0.35)') }, t('bsLeadAcceptBadge')),
             Number(run.reworkRound ?? 0) > 0 &&
               h('span', { style: PILL('rgba(217,119,6,0.16)') }, `↻ #${run.reworkRound}`),
           ),
@@ -708,9 +826,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
               {
                 type: 'button',
                 'data-ts-open-session': targetSessionId,
-                title: run.active
-                  ? `Открыть живой чат роли${targetSessionRole ? ` (${targetSessionRole})` : ''}`
-                  : `Открыть чат сессии модели${targetSessionRole ? ` (${targetSessionRole})` : ''}`,
+                title: `${t('bsOpenStageChat')}${targetSessionRole ? ` (${targetSessionRole})` : ''}`,
                 onClick: (e) => {
                   e.stopPropagation();
                   openSession(targetSessionId);
@@ -732,7 +848,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                   fontSize: '11px',
                   lineHeight: '15px',
                   fontWeight: 600,
-                  color: badge?.urgent ? '#d97706' : 'var(--dsw-alias-brand-primary, #3b82f6)',
+                  color: badge?.urgent ? 'var(--ts-bs-warn, #d97706)' : 'var(--ts-bs-accent, #2563eb)',
                   cursor: 'pointer',
                   flexShrink: 0,
                   maxWidth: '100%',
@@ -754,19 +870,20 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
             'aria-label': `Этапы ${Math.max(0, currentIdx + 1)}/${totalStages}`,
           },
           ...Array.from({ length: totalStages }, (_, i) => {
-            const done = run.phase === 'done' || (run.reviewPending ? i < totalStages - 1 : currentIdx > i && run.phase !== 'failed');
-            const waitHere = isWaitPhase && (currentIdx === i || (run.reviewPending && i === totalStages - 1));
+            const isFailedPhase = run.phase === 'failed' || run.phase === 'error';
+            const checkFailedHere = Boolean(run.checkResult && run.checkResult.ok === false && (currentIdx === i || (run.reviewPending && i === totalStages - 1)));
+            const done = run.phase === 'done' || (!checkFailedHere && (run.reviewPending ? i < totalStages - 1 : currentIdx > i && !isFailedPhase));
+            const waitHere = !checkFailedHere && isWaitPhase && (currentIdx === i || (run.reviewPending && i === totalStages - 1));
             const active =
               !done &&
               !waitHere &&
-              currentIdx === i &&
-              (run.active || run.phase === 'lead_gate' || run.phase === 'failed');
+              (checkFailedHere || (currentIdx === i && (run.active || run.phase === 'lead_gate' || isFailedPhase)));
             const bg = done
               ? 'var(--dsw-alias-state-success-primary, #10b981)'
               : waitHere
-                ? 'var(--dsw-alias-state-warn-primary, #f59e0b)'
+                ? 'var(--ts-bs-warn, #d97706)'
                 : active
-                  ? run.phase === 'failed'
+                  ? (isFailedPhase || checkFailedHere)
                     ? 'var(--dsw-alias-state-error-primary, #dc2626)'
                     : 'var(--dsw-alias-brand-primary, #3b82f6)'
                   : 'var(--dsw-alias-border-l1, rgba(128,128,128,0.22))';
@@ -843,11 +960,16 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
     const [gitBranch, setGitBranch] = React.useState(ext.git?.branch || '');
     const [gitAutoCommit, setGitAutoCommit] = React.useState(ext.git?.autoCommit !== false);
     const [gitCleanupOnDone, setGitCleanupOnDone] = React.useState(ext.git?.cleanupOnDone !== false);
+    const [gitCleanupCommand, setGitCleanupCommand] = React.useState(ext.git?.cleanupCommand || '');
+    const [gitCleanupTimeout, setGitCleanupTimeout] = React.useState(String(ext.git?.cleanupTimeoutSeconds ?? 120));
     const [gitInfo, setGitInfo] = React.useState(null);
+    const [lastGitTarget, setLastGitTarget] = React.useState(() => normalizeCwdString(ext.git?.repoRoot || ext.cwd || ''));
 
     const runArtifacts = Array.isArray(run.artifacts) ? run.artifacts : [];
     const activeArtIdx = runArtifacts.length > 0 ? Math.min(selectedArtIdx, runArtifacts.length - 1) : 0;
     const activeArt = runArtifacts[activeArtIdx] ?? null;
+    const runArtifactScope = `${task?.id ?? ''}:${run?.runId ?? run?.updatedAt ?? 0}:${run?.reworkRound ?? 0}`;
+    const artifactCacheKey = (art) => `${runArtifactScope}:${art?.attemptId ?? ''}:${art?.revision ?? 1}:${art?.contentHash ?? ''}:${art?.updatedAt ?? art?.createdAt ?? ''}:${art?.relativePath ?? art?.id ?? ''}`;
 
     React.useEffect(() => {
       setDirty(false);
@@ -858,9 +980,18 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
       setTriaging(false);
       setCreatingDraft(false);
       setPendingDraftId(ext.pendingTeamDraftId || '');
-      setOpenArtifact(null);
       setSelectedArtIdx(runArtifacts.length > 0 ? runArtifacts.length - 1 : 0);
+      setLastGitTarget(normalizeCwdString(ext.git?.repoRoot || ext.cwd || ''));
     }, [task?.id]);
+
+    React.useEffect(() => {
+      setOpenArtifact(null);
+      setArtifactCache({});
+    }, [runArtifactScope]);
+
+    React.useEffect(() => {
+      setPendingDraftId(ext.pendingTeamDraftId || '');
+    }, [ext.pendingTeamDraftId]);
 
     React.useEffect(() => {
       if (!pendingDraftId || !teams.length) return;
@@ -883,7 +1014,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
         recommendedTeamId: publishedNew.id,
         missingCapabilities: [],
         source: curr?.source ?? 'heuristic',
-        summary: `Опубликована новая команда «${publishedNew.name} · v${publishedNew.revision}». Можно подтверждать запуск.`,
+        summary: `${t('bsTriagePublishedReady')} «${publishedNew.name} · v${publishedNew.revision}». ${t('bsCanConfirmStart')}`,
       }));
     }, [pendingDraftId, teams, task?.id]);
 
@@ -892,23 +1023,24 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
     }, [runArtifacts.length]);
 
     React.useEffect(() => {
-      if (!task?.id || !activeArt?.relativePath) return undefined;
+      if (!task?.id || !activeArt?.relativePath || activeArt.persisted === false) return undefined;
       if (!(run.reviewPending || run.phase === 'done')) return undefined;
-      if (artifactCache[activeArt.relativePath] !== undefined) return undefined;
+      const cacheKey = artifactCacheKey(activeArt);
+      if (artifactCache[cacheKey] !== undefined) return undefined;
       let cancelled = false;
       call('card_artifact_read', { cardId: task.id, cwd: ext.cwd, relativePath: activeArt.relativePath })
         .then((res) => {
           if (!cancelled) {
-            setArtifactCache((prev) => ({ ...prev, [activeArt.relativePath]: res?.content ?? '' }));
+            setArtifactCache((prev) => ({ ...prev, [cacheKey]: { status: 'ok', content: res?.content ?? '' } }));
           }
         })
         .catch((e) => {
           if (!cancelled) {
-            setArtifactCache((prev) => ({ ...prev, [activeArt.relativePath]: `Ошибка чтения: ${String(e?.message ?? e)}` }));
+            setArtifactCache((prev) => ({ ...prev, [cacheKey]: { status: 'error', error: String(e?.message ?? e) } }));
           }
         });
       return () => { cancelled = true; };
-    }, [task?.id, ext.cwd, run.reviewPending, run.phase, activeArt?.relativePath, artifactCache]);
+    }, [task?.id, runArtifactScope, ext.cwd, run.reviewPending, run.phase, activeArt?.relativePath, activeArt?.persisted, artifactCache]);
 
     React.useEffect(() => {
       if (dirty) return;
@@ -928,6 +1060,8 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
       setGitBranch(ext.git?.branch || '');
       setGitAutoCommit(ext.git?.autoCommit !== false);
       setGitCleanupOnDone(ext.git?.cleanupOnDone !== false);
+      setGitCleanupCommand(ext.git?.cleanupCommand || '');
+      setGitCleanupTimeout(String(ext.git?.cleanupTimeoutSeconds ?? 120));
     }, [
       dirty,
       task?.id,
@@ -949,6 +1083,12 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
     React.useEffect(() => {
       if (!gitEnabled) return undefined;
       const targetDir = String(cwdInput || ext.git?.repoRoot || ext.cwd || '').trim();
+      const normalizedTarget = normalizeCwdString(targetDir);
+      const repoChanged = normalizedTarget !== lastGitTarget;
+      if (repoChanged) {
+        setLastGitTarget(normalizedTarget);
+        setGitBaseRef('');
+      }
       if (!targetDir) {
         setGitInfo(null);
         return undefined;
@@ -958,8 +1098,10 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
         .then((info) => {
           if (cancelled) return;
           setGitInfo(info ?? null);
-          if (info?.isGitRepo && info.defaultBaseRef && !gitBaseRef) {
+          if (info?.isGitRepo && info.defaultBaseRef && (repoChanged || !gitBaseRef)) {
             setGitBaseRef(info.defaultBaseRef);
+          } else if (repoChanged && !info?.isGitRepo) {
+            setGitBaseRef('');
           }
         })
         .catch(() => {
@@ -975,12 +1117,17 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
       setErr('');
       setNotice('');
       try {
-        const ok = await dispatch({ extensionId: 'team-studio', action, taskId: task.id, payload });
+        const runDispatch = () => dispatch({ extensionId: 'team-studio', action, taskId: task.id, payload });
+        const ok = (action === 'accept' || action === 'approve_stage') && typeof preserveActivePanelDuring === 'function'
+          ? await preserveActivePanelDuring(runDispatch)
+          : await runDispatch();
         if (ok === false) throw new Error(`Действие «${action}» отклонено`);
         if (successText) setNotice(successText);
         if (action === 'configure') setDirty(false);
+        return true;
       } catch (e) {
         setErr(String(e?.message ?? e));
+        return false;
       } finally {
         setBusy(false);
       }
@@ -1102,7 +1249,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
           borderRadius: '10px',
           background: activeTriage.verdict === 'match' ? 'rgba(16,185,129,0.08)' : 'rgba(245,158,11,0.10)',
           border: activeTriage.verdict === 'match' ? '1px solid rgba(16,185,129,0.40)' : '1px solid rgba(245,158,11,0.45)',
-          borderLeft: activeTriage.verdict === 'match' ? '3px solid #10b981' : '3px solid #d97706',
+          borderLeft: activeTriage.verdict === 'match' ? '3px solid var(--ts-bs-ok, #10b981)' : '3px solid var(--ts-bs-warn, #d97706)',
           display: 'flex',
           flexDirection: 'column',
           gap: '7px',
@@ -1114,13 +1261,13 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
         h(
           'div',
           { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
-          h('span', { style: PILL('rgba(37,99,235,0.12)', '#2563eb', '1px solid rgba(37,99,235,0.34)') }, activeTriage.source === 'ai' ? 'ИИ-диспетчер' : 'Авто-триаж'),
+          h('span', { style: PILL('rgba(37,99,235,0.12)', 'var(--ts-bs-accent, #2563eb)', '1px solid rgba(37,99,235,0.34)') }, activeTriage.source === 'ai' ? t('bsAiDispatcher') : t('bsAutoTriage')),
           h(
             'span',
             {
               style: activeTriage.verdict === 'match'
-                ? PILL('rgba(16,185,129,0.16)', '#059669', '1px solid rgba(16,185,129,0.40)')
-                : PILL('rgba(245,158,11,0.18)', '#b45309', '1px solid rgba(245,158,11,0.42)'),
+                ? PILL('rgba(16,185,129,0.16)', 'var(--ts-bs-ok, #059669)', '1px solid rgba(16,185,129,0.40)')
+                : PILL('rgba(245,158,11,0.18)', 'var(--ts-bs-warn, #b45309)', '1px solid rgba(245,158,11,0.42)'),
             },
             activeTriage.verdict === 'match' ? t('bsTriageMatchBadge') : t('bsTriageNeedCreateBadge'),
           ),
@@ -1152,6 +1299,11 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
       const effectiveRepo = String(cwdInput || ext.git?.repoRoot || ext.cwd || '').trim();
       const effectiveBranch = overrideBranch !== undefined ? String(overrideBranch).trim() : String(gitBranch ?? '').trim();
       const effectiveBase = String(gitBaseRef || gitInfo?.defaultBaseRef || '').trim();
+      const effectiveCleanupCmd = String(gitCleanupCommand ?? '').trim();
+      const parsedCleanupTimeout = Number.parseInt(String(gitCleanupTimeout ?? ''), 10);
+      const effectiveCleanupTimeout = Number.isFinite(parsedCleanupTimeout) && parsedCleanupTimeout > 0
+        ? Math.max(5, Math.min(600, parsedCleanupTimeout))
+        : 120;
       return {
         enabled: true,
         ...(effectiveRepo ? { repoRoot: effectiveRepo } : {}),
@@ -1159,6 +1311,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
         ...(effectiveBranch ? { branch: effectiveBranch } : {}),
         autoCommit: gitAutoCommit,
         cleanupOnDone: gitCleanupOnDone,
+        ...(effectiveCleanupCmd ? { cleanupCommand: effectiveCleanupCmd, cleanupTimeoutSeconds: effectiveCleanupTimeout } : {}),
       };
     };
 
@@ -1195,9 +1348,9 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
             `🌿 ${t('bsGitEnable')}`,
           ),
           gitEnabled && gitInfo?.isGitRepo &&
-            h('span', { style: PILL('rgba(16,185,129,0.14)', '#059669', '1px solid rgba(16,185,129,0.34)') }, `✓ Git · ${gitInfo.currentBranch || gitInfo.defaultBaseRef || 'HEAD'}`),
+            h('span', { style: PILL('rgba(16,185,129,0.14)', 'var(--ts-bs-ok, #059669)', '1px solid rgba(16,185,129,0.34)') }, `✓ Git · ${gitInfo.currentBranch || gitInfo.defaultBaseRef || 'HEAD'}`),
           gitEnabled && gitInfo && !gitInfo.isGitRepo &&
-            h('span', { style: PILL('rgba(220,38,38,0.12)', '#dc2626', '1px solid rgba(220,38,38,0.34)') }, `⚠ ${t('bsGitNotRepo')}`),
+            h('span', { style: PILL('rgba(220,38,38,0.12)', 'var(--ts-bs-err, #dc2626)', '1px solid rgba(220,38,38,0.34)') }, `⚠ ${t('bsGitNotRepo')}`),
         ),
         gitEnabled &&
           h(
@@ -1212,7 +1365,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                 'data-ts-git-repo-input': 'true',
                 style: INPUT,
                 value: cwdInput,
-                placeholder: ext.cwd || 'D:\\projects\\my-repo',
+                placeholder: ext.cwd || '/path/to/repo or C:\\projects\\my-app',
                 onChange: (e) => {
                   if (markDirty) setDirty(true);
                   setCwdInput(e.target.value);
@@ -1300,6 +1453,68 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                 t('bsGitCleanupDone'),
               ),
             ),
+            h(
+              'div',
+              { style: { display: 'flex', gap: '8px', alignItems: 'flex-end', flexWrap: 'wrap' } },
+              h(
+                'label',
+                { style: { display: 'grid', gap: '4px', fontSize: '12px', flex: '2 1 220px' } },
+                h('span', null, t('bsGitCleanupCommand')),
+                h('input', {
+                  type: 'text',
+                  value: gitCleanupCommand,
+                  placeholder: t('bsGitCleanupCmdPlaceholder'),
+                  spellCheck: false,
+                  autoComplete: 'off',
+                  'data-bs-git-cleanup-command': 'true',
+                  onChange: (e) => {
+                    if (markDirty) setDirty(true);
+                    setGitCleanupCommand(e.target.value);
+                  },
+                  style: { ...INPUT, fontFamily: 'ui-monospace, Consolas, monospace' },
+                }),
+              ),
+              Boolean(String(gitCleanupCommand ?? '').trim()) &&
+                h(
+                  'label',
+                  { style: { display: 'grid', gap: '4px', fontSize: '12px', flex: '0 0 135px' } },
+                  h('span', null, t('bsGitCleanupTimeout')),
+                  h('input', {
+                    type: 'text',
+                    inputMode: 'numeric',
+                    placeholder: '5–600',
+                    value: gitCleanupTimeout,
+                    'data-bs-git-cleanup-timeout': 'true',
+                    onChange: (e) => {
+                      if (markDirty) setDirty(true);
+                      setGitCleanupTimeout(String(e.target.value ?? '').replace(/[^\d]/g, ''));
+                    },
+                    onBlur: () => {
+                      const num = Number.parseInt(String(gitCleanupTimeout ?? ''), 10);
+                      const clamped = Number.isFinite(num) && num > 0 ? Math.max(5, Math.min(600, num)) : 120;
+                      setGitCleanupTimeout(String(clamped));
+                    },
+                    style: INPUT,
+                  }),
+                ),
+            ),
+            h('span', { style: { fontSize: '11px', opacity: 0.72 } }, t('bsGitCleanupHelp')),
+            Boolean(String(gitCleanupCommand ?? '').trim()) && selectedTeam && selectedTeam.policyMode && selectedTeam.policyMode !== 'trusted-exec' &&
+              h(
+                'div',
+                {
+                  'data-bs-policy-warn': 'true',
+                  style: {
+                    fontSize: '11.5px',
+                    padding: '6px 9px',
+                    borderRadius: '7px',
+                    background: 'rgba(245,158,11,0.12)',
+                    border: '1px solid rgba(245,158,11,0.38)',
+                    color: 'var(--ts-bs-warn, #d97706)',
+                  },
+                },
+                t('bsTrustedExecPolicyWarn'),
+              ),
           ),
       );
 
@@ -1312,6 +1527,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
         git: g,
         summary: ext.summary ?? '',
       });
+      const cleanupFailed = Boolean(g.cleanupResult && !g.cleanupResult.ok);
       return h(
         'div',
         {
@@ -1322,8 +1538,8 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
             gap: '7px',
             padding: '10px 12px',
             borderRadius: '9px',
-            background: 'rgba(16,185,129,0.08)',
-            border: '1px solid rgba(16,185,129,0.38)',
+            background: cleanupFailed ? 'rgba(245,158,11,0.09)' : 'rgba(16,185,129,0.08)',
+            border: cleanupFailed ? '1px solid rgba(245,158,11,0.42)' : '1px solid rgba(16,185,129,0.38)',
           },
         },
         h(
@@ -1335,9 +1551,9 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
             h('strong', { style: { fontSize: '12.5px' } }, `🌿 ${g.branch}`),
             g.baseRef && h('span', { style: PILL() }, `← ${g.baseRef}`),
             Number.isInteger(g.commitsAhead) &&
-              h('span', { style: PILL('rgba(16,185,129,0.16)', '#059669', '1px solid rgba(16,185,129,0.36)') }, `+${g.commitsAhead} комм.`),
+              h('span', { style: PILL('rgba(16,185,129,0.16)', 'var(--ts-bs-ok, #059669)', '1px solid rgba(16,185,129,0.36)') }, `+${g.commitsAhead} ${t('bsCommitsShort')}`),
             Number.isInteger(g.changedFilesCount) && g.changedFilesCount > 0 &&
-              h('span', { style: PILL() }, `${g.changedFilesCount} файл.`),
+              h('span', { style: PILL() }, `${g.changedFilesCount} ${t('bsFilesShort')}`),
             g.worktreeRemoved &&
               h('span', { style: PILL() }, t('bsGitWtRemoved')),
           ),
@@ -1373,22 +1589,58 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
         ),
         !g.worktreeRemoved && g.worktreePath &&
           h('code', { style: { fontSize: '11px', opacity: 0.78, wordBreak: 'break-all' } }, g.worktreePath),
+        g.cleanupResult &&
+          h(
+            'div',
+            { style: { fontSize: '11.5px', ...(g.cleanupResult.ok ? TEXT_SUCCESS : TEXT_ERROR) } },
+            h(
+              'span',
+              null,
+              g.cleanupResult.ok
+                ? t('bsGitCleanupOk')
+                : g.cleanupResult.timedOut
+                  ? `${t('bsGitCleanupFail')} (${t('bsTimeoutShort')})`
+                  : `${t('bsGitCleanupFail')} (exit ${g.cleanupResult.exitCode})`,
+            ),
+            g.cleanupResult.outputTail &&
+              h(
+                'details',
+                { style: { marginTop: '4px', opacity: 0.9 } },
+                h('summary', null, t('bsOutputSummary')),
+                h(
+                  'pre',
+                  {
+                    style: {
+                      margin: '4px 0 0',
+                      fontSize: '11px',
+                      whiteSpace: 'pre-wrap',
+                      overflowWrap: 'anywhere',
+                      maxHeight: '200px',
+                      overflow: 'auto',
+                    },
+                  },
+                  g.cleanupResult.outputTail,
+                ),
+              ),
+          ),
       );
     };
 
-    const readArtifact = async (art) => {
+    const readArtifact = async (art, forceRetry = false) => {
       if (!art?.relativePath) return;
-      if (openArtifact === art.relativePath) {
+      const cacheKey = artifactCacheKey(art);
+      if (!forceRetry && openArtifact === cacheKey) {
         setOpenArtifact(null);
         return;
       }
-      setOpenArtifact(art.relativePath);
-      if (artifactCache[art.relativePath] !== undefined) return;
+      setOpenArtifact(cacheKey);
+      const cached = artifactCache[cacheKey];
+      if (!forceRetry && cached?.status === 'ok') return;
       try {
         const res = await call('card_artifact_read', { cardId: task.id, cwd: ext.cwd, relativePath: art.relativePath });
-        setArtifactCache((prev) => ({ ...prev, [art.relativePath]: res?.content ?? '' }));
+        setArtifactCache((prev) => ({ ...prev, [cacheKey]: { status: 'ok', content: res?.content ?? '' } }));
       } catch (e) {
-        setArtifactCache((prev) => ({ ...prev, [art.relativePath]: `Ошибка чтения: ${String(e?.message ?? e)}` }));
+        setArtifactCache((prev) => ({ ...prev, [cacheKey]: { status: 'error', error: String(e?.message ?? e) } }));
       }
     };
 
@@ -1404,7 +1656,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
             'div',
             { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
             h('strong', null, t('bsSectionTitle')),
-            h('span', { style: PILL('rgba(37,99,235,0.12)', '#2563eb', '1px solid rgba(37,99,235,0.34)') }, 'Studio 2.0'),
+            h('span', { style: PILL('rgba(37,99,235,0.12)', 'var(--ts-bs-accent, #2563eb)', '1px solid rgba(37,99,235,0.34)') }, catalog?.version || '0.2.6'),
           ),
           typeof openStudio === 'function' && h('button', { type: 'button', style: BTN(false), onClick: openStudio }, t('bsOpenStudio')),
         ),
@@ -1577,6 +1829,8 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
       setGitBranch(ext.git?.branch || '');
       setGitAutoCommit(ext.git?.autoCommit !== false);
       setGitCleanupOnDone(ext.git?.cleanupOnDone !== false);
+      setGitCleanupCommand(ext.git?.cleanupCommand || '');
+      setGitCleanupTimeout(String(ext.git?.cleanupTimeoutSeconds ?? 120));
       setDirty(false);
     };
 
@@ -1614,7 +1868,8 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
 
     const coordModeId = selectedTeam?.coordinatorMode ?? 'gatekeeper';
     const coordPresetMeta = COORDINATOR_MODE_PRESETS[coordModeId] ?? COORDINATOR_MODE_PRESETS.gatekeeper;
-    const coordPillLabel = `${coordModeId === 'orchestrator' ? '🎯' : coordModeId === 'none' ? '⚡' : '🛡'} ${coordPresetMeta.titleRu}`;
+    const coordTitle = t('bsTeam') === 'Команда' ? coordPresetMeta.titleRu : (coordPresetMeta.titleEn || coordPresetMeta.titleRu);
+    const coordPillLabel = `${coordModeId === 'orchestrator' ? '🎯' : coordModeId === 'none' ? '⚡' : '🛡'} ${coordTitle}`;
     const needsTriageBeforeStart = run.phase === 'waiting_triage' || (!ext.triage?.confirmedAt && runArtifacts.length === 0);
     const headerSessionId = run.activeSessionId || run.lastSessionId || '';
     const headerSessionRole = run.activeRole || run.lastSessionRole || '';
@@ -1655,7 +1910,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
           { style: { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' } },
           h('strong', null, t('bsSectionTitle')),
           h('span', { style: PILL('rgba(99,102,241,0.16)') }, selectedTeam?.name ?? ext.teamRevisionId),
-          h('span', { style: PILL('rgba(37,99,235,0.10)', '#2563eb', '1px solid rgba(37,99,235,0.28)') }, coordPillLabel),
+          h('span', { style: PILL('rgba(37,99,235,0.10)', 'var(--ts-bs-accent, #2563eb)', '1px solid rgba(37,99,235,0.28)') }, coordPillLabel),
           h('span', { style: PILL() }, selectedPipeline.name),
           teamWipLimit > 0 &&
             h('span', { style: PILL('rgba(99,102,241,0.10)') }, `${t('bsTeamWipLabel')}: ${activeTeamCount}/${teamWipLimit}`),
@@ -1694,7 +1949,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                 ...[1, 2, 3, 4, 5, 6, 8, 10, 16].map((n) => h('option', { key: n, value: String(n) }, String(n))),
               ),
             ),
-          ext.triage?.confirmedAt && h('span', { style: PILL('rgba(16,185,129,0.14)', '#059669', '1px solid rgba(16,185,129,0.34)') }, t('bsTriageVerifiedPill')),
+          ext.triage?.confirmedAt && h('span', { style: PILL('rgba(16,185,129,0.14)', 'var(--ts-bs-ok, #059669)', '1px solid rgba(16,185,129,0.34)') }, t('bsTriageVerifiedPill')),
           phaseBadge &&
             h(
               'span',
@@ -1719,7 +1974,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                   alignItems: 'center',
                   gap: '5px',
                   borderColor: 'rgba(59,130,246,0.42)',
-                  color: 'var(--dsw-alias-brand-primary, #2563eb)',
+                  color: 'var(--ts-bs-accent, #2563eb)',
                 },
                 onClick: () => openSession(headerSessionId),
               },
@@ -1785,14 +2040,37 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
           },
         },
         ...stages.map((st, idx) => {
+          const checkFailedThisStage = Boolean(
+            run.checkResult && run.checkResult.ok === false &&
+            (run.checkResult.stageId === st.id || Number(run.stageIndex ?? -1) === idx),
+          );
           const isCurrent =
+            !checkFailedThisStage &&
             (run.active || run.phase === 'waiting_stage_approval' || run.phase === 'waiting_answer' || run.phase === 'waiting_approval' || run.phase === 'lead_gate') &&
             Number(run.stageIndex ?? -1) === idx;
-          const isDone = run.phase === 'done' || Boolean(run.reviewPending) || Number(run.stageIndex ?? -1) > idx;
-          const dotBg = isDone ? '#10b981' : isCurrent ? 'var(--dsw-alias-brand-primary, #3b82f6)' : 'rgba(128,128,128,0.24)';
-          const dotColor = isDone || isCurrent ? '#ffffff' : 'var(--dsw-alias-label-secondary, inherit)';
-          const cardBg = isDone ? 'rgba(16,185,129,0.10)' : isCurrent ? 'rgba(59,130,246,0.12)' : 'var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.04))';
-          const cardBorder = isDone ? '1px solid rgba(16,185,129,0.35)' : isCurrent ? '1px solid var(--dsw-alias-brand-primary, rgba(59,130,246,0.45))' : '1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.18))';
+          const isDone = run.phase === 'done' || (!checkFailedThisStage && (Boolean(run.reviewPending) ? idx <= Number(run.stageIndex ?? stages.length - 1) : Number(run.stageIndex ?? -1) > idx));
+          const dotBg = checkFailedThisStage
+            ? 'var(--dsw-alias-state-error-primary, #dc2626)'
+            : isDone
+              ? '#10b981'
+              : isCurrent
+                ? 'var(--dsw-alias-brand-primary, #3b82f6)'
+                : 'rgba(128,128,128,0.24)';
+          const dotColor = checkFailedThisStage || isDone || isCurrent ? '#ffffff' : 'var(--dsw-alias-label-secondary, inherit)';
+          const cardBg = checkFailedThisStage
+            ? 'rgba(220,38,38,0.10)'
+            : isDone
+              ? 'rgba(16,185,129,0.10)'
+              : isCurrent
+                ? 'rgba(59,130,246,0.12)'
+                : 'var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.04))';
+          const cardBorder = checkFailedThisStage
+            ? '1px solid rgba(220,38,38,0.42)'
+            : isDone
+              ? '1px solid rgba(16,185,129,0.35)'
+              : isCurrent
+                ? '1px solid var(--dsw-alias-brand-primary, rgba(59,130,246,0.45))'
+                : '1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.18))';
           const stageSessionMatch =
             (isCurrent && run.activeSessionId) ||
             [...runSessions].reverse().find((s) => s.stageId === st.id || s.stageId === `${st.id}-gate`)?.sessionId ||
@@ -1807,7 +2085,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
             h(
               'div',
               { style: { display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 600, fontSize: '12px' } },
-              h('span', { style: { width: '18px', height: '18px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, background: dotBg, color: dotColor, flexShrink: 0 } }, isDone ? '✓' : isCurrent ? '●' : String(idx + 1)),
+              h('span', { style: { width: '18px', height: '18px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700, background: dotBg, color: dotColor, flexShrink: 0 } }, checkFailedThisStage ? '✗' : isDone ? '✓' : isCurrent ? '●' : String(idx + 1)),
               h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, `${idx + 1}. ${st.title}`),
             ),
             h(
@@ -1831,13 +2109,13 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                       padding: 0,
                       fontSize: '11px',
                       fontWeight: 600,
-                      color: 'var(--dsw-alias-brand-primary, #3b82f6)',
+                      color: 'var(--ts-bs-accent, #2563eb)',
                       cursor: 'pointer',
                       flexShrink: 0,
                     },
                   },
                   h(TerminalIcon, { size: 11 }),
-                  'чат',
+                  t('bsChatShort'),
                 ),
             ),
           );
@@ -1924,12 +2202,14 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
           h('button', { type: 'button', disabled: busy, style: BTN('danger'), onClick: () => sendAction('stop', {}) }, t('bsStopPipeline')),
         ),
 
-      // Queued by WIP limit banner
-      run.phase === 'queued_wip' &&
-        h(
+      // Queued by WIP limit or CWD write lock banner
+      run.phase === 'queued_wip' && (() => {
+        const isCwdConflict = run.wipKind === 'cwd_conflict';
+        return h(
           'div',
           {
             'data-ts-wip-queued': 'true',
+            'data-ts-wip-kind': isCwdConflict ? 'cwd_conflict' : (run.wipKind || 'wip'),
             style: {
               display: 'flex',
               flexDirection: 'column',
@@ -1941,13 +2221,14 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
             },
           },
           h('strong', null, run.wipReason || t('bsWipQueuedTitle')),
-          h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary, inherit)' } }, t('bsWipQueuedHint')),
-          h(
+          h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary, inherit)' } }, isCwdConflict ? t('bsWipCwdConflictHint') : t('bsWipQueuedHint')),
+          !isCwdConflict && h(
             'div',
             null,
             h('button', { type: 'button', disabled: busy, style: BTN('secondary'), onClick: () => sendAction('start', { force: true }) }, t('bsWipForceStart')),
           ),
-        ),
+        );
+      })(),
 
       // Waiting tool permission approval alert (jump into model chat)
       run.phase === 'waiting_approval' &&
@@ -2015,8 +2296,9 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                 style: BTN('primary'),
                 onClick: async () => {
                   const textToSend = answerText.trim();
-                  await sendAction('answer', { text: textToSend, sessionId: run.activeSessionId });
-                  setAnswerText('');
+                  if (!textToSend) return;
+                  const ok = await sendAction('answer', { text: textToSend, sessionId: run.activeSessionId });
+                  if (ok) setAnswerText('');
                 },
               },
               t('bsSendAnswer'),
@@ -2059,97 +2341,131 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
 
       // Waiting final human review (Draft 2.0 accented verdict card)
       (run.phase === 'waiting_review' || run.reviewPending) &&
-        h(
-          'div',
-          {
-            style: {
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '9px',
-              padding: '12px 14px',
-              borderRadius: '10px',
-              background: 'linear-gradient(135deg, rgba(16,185,129,0.12), rgba(59,130,246,0.10))',
-              border: '1px solid rgba(16,185,129,0.42)',
-            },
-          },
-          h(
+        (() => {
+          const reviewCheckFailed = Boolean(run.checkResult && run.checkResult.ok === false);
+          return h(
             'div',
-            { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' } },
-            h('strong', null, `${t('bsResultTitle')} · ${t('bsWaitingReviewTitle')}`),
-            run.leadVerdict &&
-              h(
-                'span',
-                {
-                  style: PILL(
-                    run.leadVerdict.decision === 'accept' ? 'rgba(16,185,129,0.18)' : 'rgba(245,158,11,0.18)',
-                    run.leadVerdict.decision === 'accept' ? '#10b981' : '#f59e0b',
-                    run.leadVerdict.decision === 'accept' ? '1px solid rgba(16,185,129,0.42)' : '1px solid rgba(245,158,11,0.42)',
-                  ),
-                },
-                `${t('bsVerdictTitle')}: ${run.leadVerdict.decision === 'accept' ? t('bsVerdictAccept') : t('bsVerdictRework')}${run.leadVerdict.reason ? ` — ${run.leadVerdict.reason}` : ''}`,
-              ),
-          ),
-          ext.summary &&
-            h('pre', {
+            {
               style: {
-                margin: 0,
-                whiteSpace: 'pre-wrap',
-                maxHeight: '190px',
-                overflow: 'auto',
-                fontSize: '12px',
-                padding: '9px 10px',
-                borderRadius: '7px',
-                background: 'var(--dsw-alias-bg-base, Canvas)',
-                border: '1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.2))',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '9px',
+                padding: '12px 14px',
+                borderRadius: '10px',
+                background: reviewCheckFailed
+                  ? 'linear-gradient(135deg, rgba(220,38,38,0.12), rgba(245,158,11,0.10))'
+                  : 'linear-gradient(135deg, rgba(16,185,129,0.12), rgba(59,130,246,0.10))',
+                border: reviewCheckFailed
+                  ? '1px solid rgba(220,38,38,0.45)'
+                  : '1px solid rgba(16,185,129,0.42)',
               },
-            }, ext.summary),
-          h('textarea', {
-            rows: 2,
-            style: INPUT,
-            value: reworkText,
-            placeholder: t('bsReworkReason'),
-            onChange: (e) => setReworkText(e.target.value),
-          }),
-          h(
-            'div',
-            { style: { display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+            },
             h(
               'div',
-              { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  disabled: busy,
-                  style: { ...BTN('primary'), background: '#16a34a', borderColor: '#16a34a' },
-                  onClick: () => sendAction('accept', {}),
-                },
-                t('bsAcceptDone'),
-              ),
-              h(
-                'select',
-                {
-                  style: { ...INPUT, width: 'auto' },
-                  value: reworkStageId,
-                  onChange: (e) => setReworkStageId(e.target.value),
-                },
-                h('option', { value: '' }, t('bsAutoReworkStage')),
-                ...stages.map((st, idx) => h('option', { key: st.id, value: st.id }, `#${idx + 1} ${st.title}`)),
-              ),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  disabled: busy,
-                  style: { ...BTN('secondary'), borderColor: 'rgba(245,158,11,0.45)', color: '#d97706' },
-                  onClick: () => sendAction('rework', { instructions: reworkText.trim() || 'Доработать по замечаниям', ...(reworkStageId ? { fromStageId: reworkStageId } : {}) }),
-                },
-                t('bsReworkBtn'),
-              ),
+              { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' } },
+              h('strong', null, `${t('bsResultTitle')} · ${t('bsWaitingReviewTitle')}`),
+              run.checkResult &&
+                h(
+                  'span',
+                  {
+                    style: PILL(
+                      run.checkResult.ok ? 'rgba(16,185,129,0.18)' : 'rgba(220,38,38,0.18)',
+                      run.checkResult.ok
+                        ? 'var(--dsw-alias-state-success-primary, #10b981)'
+                        : 'var(--dsw-alias-state-error-primary, #dc2626)',
+                      run.checkResult.ok ? '1px solid rgba(16,185,129,0.42)' : '1px solid rgba(220,38,38,0.42)',
+                    ),
+                  },
+                  run.checkResult.ok
+                    ? t('bsCheckPassBadge')
+                    : run.checkResult.timedOut
+                      ? `${t('bsCheckFailBadge')} (${t('bsTimeoutShort')})`
+                      : `${t('bsCheckFailBadge')} (exit ${run.checkResult.exitCode})`,
+                ),
+              run.leadVerdict &&
+                h(
+                  'span',
+                  {
+                    style: PILL(
+                      run.leadVerdict.decision === 'accept' ? 'rgba(16,185,129,0.18)' : 'rgba(245,158,11,0.18)',
+                      run.leadVerdict.decision === 'accept'
+                        ? 'var(--dsw-alias-state-success-primary, #10b981)'
+                        : 'var(--ts-bs-warn, #d97706)',
+                      run.leadVerdict.decision === 'accept' ? '1px solid rgba(16,185,129,0.42)' : '1px solid rgba(245,158,11,0.42)',
+                    ),
+                  },
+                  `${t('bsVerdictTitle')}: ${run.leadVerdict.decision === 'accept' ? t('bsVerdictAccept') : t('bsVerdictRework')}${run.leadVerdict.reason ? ` — ${run.leadVerdict.reason}` : ''}`,
+                ),
             ),
-            h('span', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary, inherit)' } }, `${t('bsRoundCounter')}: ${run.reworkRound ?? 0} / ${maxReworkRounds}`),
-          ),
-        ),
+            reviewCheckFailed &&
+              h('div', { style: { fontSize: '12px', ...TEXT_ERROR } }, t('bsAcceptAnywayWarn')),
+            ext.summary &&
+              h('pre', {
+                style: {
+                  margin: 0,
+                  whiteSpace: 'pre-wrap',
+                  overflowWrap: 'anywhere',
+                  maxHeight: '190px',
+                  overflow: 'auto',
+                  fontSize: '12px',
+                  padding: '9px 10px',
+                  borderRadius: '7px',
+                  background: 'var(--dsw-alias-bg-base, Canvas)',
+                  border: '1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.2))',
+                },
+              }, ext.summary),
+            h('textarea', {
+              rows: 2,
+              style: INPUT,
+              value: reworkText,
+              placeholder: t('bsReworkReason'),
+              onChange: (e) => setReworkText(e.target.value),
+            }),
+            h(
+              'div',
+              { style: { display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+              h(
+                'div',
+                { style: { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    disabled: busy,
+                    style: reviewCheckFailed
+                      ? BTN('secondary')
+                      : { ...BTN('primary'), background: '#16a34a', borderColor: '#16a34a' },
+                    onClick: () => sendAction('accept', {}),
+                  },
+                  t('bsAcceptDone'),
+                ),
+                h(
+                  'select',
+                  {
+                    style: { ...INPUT, width: 'auto' },
+                    value: reworkStageId,
+                    onChange: (e) => setReworkStageId(e.target.value),
+                  },
+                  h('option', { value: '' }, t('bsAutoReworkStage')),
+                  ...stages.map((st, idx) => h('option', { key: st.id, value: st.id }, `#${idx + 1} ${st.title}`)),
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    disabled: busy,
+                    style: reviewCheckFailed
+                      ? BTN('primary')
+                      : { ...BTN('secondary'), borderColor: 'rgba(245,158,11,0.45)', color: 'var(--ts-bs-warn, #d97706)' },
+                    onClick: () => sendAction('rework', { instructions: reworkText.trim() || 'Доработать по замечаниям', ...(reworkStageId ? { fromStageId: reworkStageId } : {}) }),
+                  },
+                  t('bsReworkBtn'),
+                ),
+              ),
+              h('span', { style: { fontSize: '12px', color: 'var(--dsw-alias-label-secondary, inherit)' } }, `${t('bsRoundCounter')}: ${run.reworkRound ?? 0} / ${maxReworkRounds}`),
+            ),
+          );
+        })(),
 
       // Explicit start button when idle (gated by Layer-0 Dispatcher triage on first launch)
       !run.active && !run.reviewPending && run.phase !== 'waiting_stage_approval' &&
@@ -2185,7 +2501,10 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                         summary: activeTriage.summary,
                         source: activeTriage.source,
                       };
-                      if (dirty) await sendAction('configure', { ...configPayload, triage: triageMeta, requireTriage: false });
+                      if (dirty) {
+                        const configured = await sendAction('configure', { ...configPayload, triage: triageMeta, requireTriage: false });
+                        if (!configured) return;
+                      }
                       await sendAction('start', { triage: triageMeta });
                     },
                   },
@@ -2202,7 +2521,10 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                     disabled: busy,
                     style: BTN('primary'),
                     onClick: async () => {
-                      if (dirty) await sendAction('configure', configPayload);
+                      if (dirty) {
+                        const configured = await sendAction('configure', configPayload);
+                        if (!configured) return;
+                      }
                       await sendAction('start', {});
                     },
                   },
@@ -2264,7 +2586,8 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                     type: 'button',
                     onClick: () => {
                       setSelectedArtIdx(idx);
-                      if (art.relativePath && artifactCache[art.relativePath] === undefined) {
+                      const cacheKey = artifactCacheKey(art);
+                      if (art.relativePath && art.persisted !== false && artifactCache[cacheKey] === undefined) {
                         void readArtifact(art);
                       }
                     },
@@ -2279,18 +2602,26 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                       color: 'var(--dsw-alias-label-primary, inherit)',
                     },
                   },
-                  `${idx + 1}. ${art.stageTitle || art.stageId}`,
+                  `${idx + 1}. ${art.stageTitle || art.stageId}${art.persisted === false ? ' ⚠' : ''}`,
                 );
               }),
             ),
-            activeArt &&
-              h(
+            activeArt && (() => {
+              const activeCacheKey = artifactCacheKey(activeArt);
+              const activeCached = artifactCache[activeCacheKey];
+              return h(
                 'div',
                 { style: { padding: '8px 10px', borderRadius: '8px', background: 'var(--dsw-alias-bg-base, Canvas)', border: '1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.22))', display: 'flex', flexDirection: 'column', gap: '6px' } },
                 h(
                   'div',
                   { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
-                  h('strong', { style: { fontSize: '12px' } }, `${activeArt.stageTitle || activeArt.stageId} · ${activeArt.role} · r${activeArt.round}`),
+                  h(
+                    'div',
+                    { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
+                    h('strong', { style: { fontSize: '12px' } }, `${activeArt.stageTitle || activeArt.stageId} · ${activeArt.role} · r${activeArt.round}`),
+                    activeArt.persisted === false &&
+                      h('span', { className: 'badge badge-warn', 'data-ts-artifact-unpersisted': activeArt.relativePath }, t('bsArtifactNotPersisted')),
+                  ),
                   h(
                     'div',
                     { style: { display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' } },
@@ -2306,15 +2637,22 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                         h(TerminalIcon, { size: 12 }),
                         t('bsOpenStageChat'),
                       ),
-                    h('button', { type: 'button', style: BTN('secondary'), onClick: () => readArtifact(activeArt) }, openArtifact === activeArt.relativePath || artifactCache[activeArt.relativePath] !== undefined ? t('bsHideFull') : t('bsReadFull')),
+                    activeCached?.status === 'error'
+                      ? h('button', { type: 'button', 'data-ts-artifact-retry': activeArt.relativePath, style: BTN('secondary'), onClick: () => void readArtifact(activeArt, true) }, t('bsRetryRead'))
+                      : h('button', { type: 'button', style: BTN('secondary'), onClick: () => void readArtifact(activeArt) }, (openArtifact === activeCacheKey || activeCached?.status === 'ok') ? t('bsHideFull') : t('bsReadFull')),
                   ),
                 ),
-                h(
-                  'pre',
-                  { style: { margin: 0, whiteSpace: 'pre-wrap', maxHeight: '240px', overflow: 'auto', fontSize: '12px', fontFamily: 'ui-monospace, Consolas, monospace' } },
-                  artifactCache[activeArt.relativePath] ?? activeArt.summary ?? '…',
-                ),
-              ),
+                activeArt.persisted === false && activeArt.writeError &&
+                  h('div', { style: { fontSize: '11px', color: 'var(--dsw-alias-status-danger, #dc2626)' }, 'data-ts-artifact-write-error': activeArt.relativePath }, activeArt.writeError),
+                activeCached?.status === 'error'
+                  ? h('div', { style: { fontSize: '12px', color: 'var(--dsw-alias-status-danger, #dc2626)' }, 'data-ts-artifact-read-error': activeArt.relativePath }, activeCached.error)
+                  : h(
+                      'pre',
+                      { style: { margin: 0, whiteSpace: 'pre-wrap', maxHeight: '240px', overflow: 'auto', fontSize: '12px', fontFamily: 'ui-monospace, Consolas, monospace' } },
+                      activeCached?.status === 'ok' ? activeCached.content : (activeArt.summary ?? '…'),
+                    ),
+              );
+            })(),
           ),
         ),
 
@@ -2331,7 +2669,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
               null,
               `${t('bsConsults')} (${run.consultations.length}): ${run.consultations[run.consultations.length - 1].fromRole} → ${run.consultations[run.consultations.length - 1].toRole} — ${String(run.consultations[run.consultations.length - 1].question || '').slice(0, 70)}`,
             ),
-            h('span', { style: PILL('rgba(16,185,129,0.16)', '#10b981', '1px solid rgba(16,185,129,0.35)') }, t('bsAnswerReady')),
+            h('span', { style: PILL('rgba(16,185,129,0.16)', 'var(--ts-bs-ok, #059669)', '1px solid rgba(16,185,129,0.35)') }, t('bsAnswerReady')),
           ),
           h(
             'div',
@@ -2366,10 +2704,10 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
           renderGitSettingsBlock({ markDirty: true }),
           h(
             'div',
-            { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' } },
+            { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px' } },
             h(
               'label',
-              { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+              { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 } },
               t('bsTeam'),
               h(
                 'select',
@@ -2420,7 +2758,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
               const currentOverride = typeof stageRoles[st.id] === 'string' ? stageRoles[st.id] : '';
               return h(
                 'div',
-                { key: st.id, style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', alignItems: 'center' } },
+                { key: st.id, style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '8px', alignItems: 'center' } },
                 h(
                   'div',
                   { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } },
@@ -2466,10 +2804,10 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
 
           h(
             'div',
-            { style: { display: 'grid', gridTemplateColumns: '1fr 1fr 120px', gap: '8px' } },
+            { style: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px' } },
             h(
               'label',
-              { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+              { style: { display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 } },
               t('bsCriteriaVis'),
               h(
                 'select',
@@ -2666,7 +3004,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                   'div',
                   { style: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }, title: proj.fullPath },
                   h('strong', { style: { fontSize: '12px' } }, proj.label),
-                  h('span', { style: { fontSize: '11px', color: 'var(--dsw-alias-label-secondary, inherit)', overflow: 'hidden', textOverflow: 'ellipsis' } }, `${proj.fullPath} · активных: ${activeCount}`),
+                  h('span', { style: { fontSize: '11px', color: 'var(--dsw-alias-label-secondary, inherit)', overflow: 'hidden', textOverflow: 'ellipsis' } }, `${proj.fullPath} · ${t('bsActiveCountLabel')}: ${activeCount}`),
                 ),
                 h(
                   'select',
@@ -2677,7 +3015,7 @@ export function createBoardSeats({ React, h, t, call, getBoardService, openSessi
                     onChange: (e) => { void updateLimit(proj, e.target.value); },
                   },
                   h('option', { value: '0' }, t('bsWipUnlimited')),
-                  ...[1, 2, 3, 4, 5, 6, 8, 10, 16].map((n) => h('option', { key: n, value: String(n) }, `${n} макс.`)),
+                  ...[1, 2, 3, 4, 5, 6, 8, 10, 16].map((n) => h('option', { key: n, value: String(n) }, `${n} ${t('bsMaxShort')}`)),
                 ),
               );
             }),

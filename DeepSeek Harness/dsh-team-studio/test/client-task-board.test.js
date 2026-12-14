@@ -58,7 +58,10 @@ test('review has exactly one inspect-result primary; accept and edit stay in nat
   const tree = board.render({ items: [{ ...board.item, status: 'review', history: [run.id] }], runs: [run], actionsByItem: { [board.item.id]: { ...board.props.actionsByItem[board.item.id], accept: { allowed: true } } } });
   const primaries = all(cards(tree)[0], n => n.type === 'button' && /\bprimary\b/.test(n.props.className ?? ''));
   assert.equal(primaries.length, 1); assert.match(text(primaries[0]), /Review result/); primaries[0].props.onClick(); assert.equal(inspected, 1); assert.equal(accepted, 0);
-  const details = find(tree, n => n.props.className === 'task-card-secondary'); assert.equal(details.type, 'details'); assert.match(text(details), /accept/);
+  const details = find(tree, n => n.props.className === 'task-card-secondary'); assert.equal(details.type, 'details'); assert.match(text(details), /edit/);
+  const cardAccept = find(cards(tree)[0], n => n.type === 'button' && n.props['data-card-accept'] === board.item.id);
+  assert.ok(cardAccept); cardAccept.props.onClick(); assert.equal(accepted, 1);
+  assert.equal(find(details, n => n.type === 'button' && text(n) === 'accept'), undefined);
 });
 
 test('errors have readable first line and raw technical details only under disclosure', () => {
@@ -135,7 +138,7 @@ test('idle primary and secondary acceptance cannot bypass stale or missing serve
     let calls = 0; const board = harness({ onStart: () => calls++, onAccept: () => calls++, actionsByItem: { 'private-item-id': metadata } });
     let tree = board.render(); const primary = find(tree, n => n.props.className === 'primary task-card-primary');
     assert.equal(primary.props.disabled, true); primary.props.onClick(); assert.equal(calls, 0);
-    tree = board.render({ items: [{ ...board.item, status: 'review' }] }); const accept = find(tree, n => n.type === 'button' && text(n) === 'accept');
+    tree = board.render({ items: [{ ...board.item, status: 'review' }] }); const accept = find(tree, n => n.type === 'button' && n.props['data-card-accept'] === 'private-item-id');
     assert.equal(accept.props.disabled, true); accept.props.onClick(); assert.equal(calls, 0);
   }
 });
@@ -358,4 +361,154 @@ test('BUG-04: recovery_required cards group into blocked column matching problem
   assert.equal(all(column(tree, 'blocked'), n => n.type === 'article' && n.props['data-item-id'] === 'rec-1').length, 1);
   assert.equal(all(column(tree, 'running'), n => n.type === 'article' && n.props['data-item-id'] === 'rec-1').length, 0);
   assert.equal(all(column(tree, 'running'), n => n.type === 'article' && n.props['data-item-id'] === 'blk-chat').length, 1);
+});
+
+test('board layout order renders; hidden column keeps a counted one-click reveal', async () => {
+  const saved = [];
+  const board = harness({
+    boardLayouts: { default: { columnOrder: ['done', 'backlog', 'running', 'ready', 'review', 'blocked'], hiddenColumns: ['ready'], customTitles: { backlog: 'Входящие' } } },
+    onSaveLayout: async payload => { saved.push(payload); },
+  });
+  const items = [
+    { ...board.item, id: 'a', status: 'backlog' },
+    { ...board.item, id: 'b', status: 'running', activeRunId: 'r1', history: ['r1'] },
+    { ...board.item, id: 'c', status: 'review', history: ['r2'] },
+    { ...board.item, id: 'd', status: 'done', history: ['r3'] },
+    { ...board.item, id: 'e', status: 'ready' },
+  ];
+  let tree = board.render({ items, runs: [] });
+  assert.deepEqual(all(tree, n => !!n.props['data-column']).map(n => n.props['data-column']), ['done', 'backlog', 'running', 'review']);
+  assert.match(text(column(tree, 'backlog')), /Входящие · 1/);
+  assert.equal(find(tree, n => n.props['data-column'] === 'ready'), undefined);
+  assert.equal(find(tree, n => n.type === 'article' && n.props['data-item-id'] === 'e'), undefined);
+  const reveal = find(tree, n => n.props['data-hidden-cards'] === '1');
+  assert.ok(reveal, 'hidden-card counter button renders');
+  await reveal.props.onClick();
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].scope, 'default');
+  assert.equal(saved[0].layout.hiddenColumns, undefined);
+  assert.deepEqual(saved[0].layout.columnOrder, ['done', 'backlog', 'running', 'ready', 'review', 'blocked']);
+  assert.equal(board.calls.length, 0);
+});
+
+test('column header drag-and-drop reorders through onSaveLayout with a dedicated MIME', async () => {
+  const saved = [];
+  const board = harness({ onSaveLayout: async payload => { saved.push(payload); } });
+  let tree = board.render();
+  find(tree, n => n.type === 'input' && n.props.type === 'checkbox').props.onChange({ target: { checked: false } });
+  tree = board.render();
+  const dt = transfer();
+  const header = find(tree, n => n.props['data-column-title'] === 'backlog');
+  assert.equal(header.props.draggable, true);
+  header.props.onDragStart(event(dt));
+  tree = board.render();
+  const target = column(tree, 'review');
+  const over = event(dt);
+  target.props.onDragOver(over);
+  assert.equal(over.prevented, true); assert.equal(dt.dropEffect, 'move');
+  await target.props.onDrop(event(dt));
+  assert.deepEqual(saved.at(-1).scope, 'default');
+  assert.deepEqual(saved.at(-1).layout.columnOrder, ['ready', 'running', 'backlog', 'review', 'done', 'blocked']);
+  assert.equal(saved.at(-1).layout.hideEmpty, false);
+  assert.equal(board.calls.length, 0);
+});
+
+test('columns panel: visibility, custom titles, move buttons, presets and reset persist', async () => {
+  const saved = [];
+  const board = harness({ onSaveLayout: async payload => { saved.push(payload); } });
+  let tree = board.render();
+  find(tree, n => n.props['data-board-columns-toggle'] === 'true').props.onClick();
+  tree = board.render();
+  assert.equal(all(tree, n => !!n.props['data-layout-col-row']).length, 6);
+  find(tree, n => n.props['data-layout-col-visible'] === 'ready').props.onChange({ target: { checked: false } });
+  assert.deepEqual(saved.at(-1).layout.hiddenColumns, ['ready']);
+  find(tree, n => n.props['data-layout-col-title'] === 'backlog').props.onChange({ target: { value: 'Входящие' } });
+  tree = board.render();
+  find(tree, n => n.props['data-layout-col-title'] === 'backlog').props.onBlur();
+  assert.equal(saved.at(-1).layout.customTitles.backlog, 'Входящие');
+  find(tree, n => n.props['data-layout-col-up'] === 'running').props.onClick();
+  assert.deepEqual(saved.at(-1).layout.columnOrder, ['backlog', 'running', 'ready', 'review', 'done', 'blocked']);
+  find(tree, n => n.props['data-layout-preset'] === 'kanban').props.onClick();
+  assert.deepEqual(saved.at(-1).layout.hiddenColumns, ['ready', 'running']);
+  find(tree, n => n.props['data-layout-reset'] === 'true').props.onClick();
+  assert.equal(saved.at(-1).layout, null);
+});
+
+test('team filter switches layout scope to team:<draftId> with default-scope inheritance', async () => {
+  const saved = [];
+  const teamRev = { id: 'team-id', draftId: 'team-1', revision: 2, team: { name: 'Product team' } };
+  const board = harness({
+    teamRevisions: [teamRev],
+    boardLayouts: { default: { hiddenColumns: ['ready'] }, 'team:team-1': { hideEmpty: false } },
+    onSaveLayout: async payload => { saved.push(payload); },
+  });
+  let tree = board.render();
+  find(tree, n => n.props.className === 'task-board-team-filter').props.onChange({ target: { value: 'team-id' } });
+  tree = board.render();
+  assert.deepEqual(all(tree, n => !!n.props['data-column']).map(n => n.props['data-column']), ['backlog', 'running', 'review', 'done', 'blocked']);
+  find(tree, n => n.props['data-board-columns-toggle'] === 'true').props.onClick();
+  tree = board.render();
+  find(tree, n => n.props['data-layout-col-visible'] === 'backlog').props.onChange({ target: { checked: false } });
+  assert.equal(saved.at(-1).scope, 'team:team-1');
+  assert.deepEqual(saved.at(-1).layout.hiddenColumns, ['ready', 'backlog']);
+});
+
+test('cards show column-entry time and columns sort newest first', () => {
+  const board = harness();
+  const old = { ...board.item, id: 'old-card', status: 'backlog', statusChangedAt: Date.now() - 5 * 86400000 };
+  const fresh = { ...board.item, id: 'fresh-card', status: 'backlog', statusChangedAt: Date.now() };
+  const tree = board.render({ items: [old, fresh] });
+  const badges = all(tree, n => n.props['data-card-time']);
+  assert.equal(badges.length, 2);
+  assert.match(text(badges.find(n => n.props['data-card-time'] === String(old.statusChangedAt))), /5 d/);
+  assert.match(text(badges.find(n => n.props['data-card-time'] === String(fresh.statusChangedAt))), /now/);
+  const order = all(column(tree, 'backlog'), n => n.type === 'article').map(n => n.props['data-item-id']);
+  assert.deepEqual(order, ['fresh-card', 'old-card']);
+});
+
+test('archived cards leave the board, appear under Archive and restore via callback', async () => {
+  const restored = [];
+  const board = harness({ onRestoreArchive: async item => { restored.push(item.id); } });
+  const archivedItem = { ...board.item, id: 'gone', status: 'done', archivedAt: Date.now() - 7200000, statusChangedAt: Date.now() - 3 * 86400000 };
+  let tree = board.render({ items: [board.item, archivedItem] });
+  assert.equal(find(tree, n => n.props['data-archived'] === 'true'), undefined);
+  assert.equal(all(tree, n => n.type === 'article').length, 1);
+  const toggle = find(tree, n => n.props['data-archive-toggle'] === 'true');
+  assert.match(text(toggle), /1/);
+  toggle.props.onClick();
+  tree = board.render();
+  assert.equal(find(tree, n => n.props['data-archived'] === 'true') != null, true);
+  assert.equal(all(tree, n => n.type === 'article').length, 1);
+  await find(tree, n => n.props['data-restore-archive'] === 'gone').props.onClick();
+  assert.deepEqual(restored, ['gone']);
+});
+
+test('archive-days setting row persists through onSaveSettings', async () => {
+  const saved = [];
+  const board = harness({ boardSettings: { archiveAfterDays: 7 }, onSaveSettings: async s => { saved.push(s); } });
+  let tree = board.render();
+  find(tree, n => n.props['data-board-columns-toggle'] === 'true').props.onClick();
+  tree = board.render();
+  const input = find(tree, n => n.props['data-archive-days'] === 'true');
+  assert.equal(input.props.value, '7');
+  input.props.onChange({ target: { value: '14' } });
+  tree = board.render();
+  find(tree, n => n.props['data-archive-days'] === 'true').props.onBlur();
+  assert.deepEqual(saved, [{ archiveAfterDays: 14 }]);
+  find(tree, n => n.props['data-archive-days'] === 'true').props.onChange({ target: { value: '0' } });
+  tree = board.render();
+  find(tree, n => n.props['data-archive-days'] === 'true').props.onBlur();
+  assert.deepEqual(saved.at(-1), {});
+});
+
+
+test('hide-empty hides empty role columns while populated ones stay', () => {
+  const board = harness({
+    teamRevisions: [{ id: 'team-id', draftId: 'team-1', revision: 1, team: { name: 'Kanban team', kanbanColumns: [
+      { id: 'analysis', title: 'Анализ', role: 'analyst' },
+      { id: 'develop', title: 'Разработка', role: 'developer' },
+    ] } }],
+  });
+  const tree = board.render({ items: [{ ...board.item, status: 'col:analysis' }] });
+  assert.deepEqual(all(tree, n => !!n.props['data-column']).map(n => n.props['data-column']), ['backlog', 'col:analysis']);
 });

@@ -8,15 +8,20 @@ export const nodeTypes = NODE_TYPES;
 export const ROLE_TOOLS = Object.freeze(['read', 'glob', 'grep', 'write', 'edit', 'pwsh']);
 export const COORDINATOR_MODES = Object.freeze(['orchestrator', 'gatekeeper', 'none']);
 export const KANBAN_SYSTEM_STATUSES = Object.freeze(['backlog', 'ready', 'running', 'review', 'done', 'blocked']);
+export const KANBAN_RESERVED_COLUMN_IDS = Object.freeze([...KANBAN_SYSTEM_STATUSES, 'start', 'end']);
 export const KANBAN_SESSION_MODES = Object.freeze(['reuse_role', 'fresh', 'reuse_card']);
 export const ARTIFACT_TYPES = Object.freeze(['spec', 'design', 'tasks', 'report', 'result']);
 export const CONDITION_FIELDS = Object.freeze(['output', 'pass', 'approved', 'status', 'result', 'output.pass', 'output.approved', 'output.status', 'output.result']);
 export const TABLE_NAMES = Object.freeze(['teamDrafts', 'teamRevisions', 'workflowDrafts', 'workflowRevisions', 'items', 'runs', 'artifacts']);
 export const ACTIVE_RUN_STATUSES = Object.freeze(['queued', 'running', 'waiting_input', 'pausing', 'paused', 'stopping', 'recovery_required']);
-export const TERMINAL_RUN_STATUSES = Object.freeze(['succeeded', 'failed', 'cancelled']);
+export const TERMINAL_RUN_STATUSES = Object.freeze(['succeeded', 'failed', 'cancelled', 'budget_exceeded']);
 export const MAX_AGGREGATE_BYTES = 8 * 1024 * 1024;
 export const MAX_ARTIFACT_BYTES = 100 * 1024;
 export const MAX_JSON_BYTES = 128 * 1024;
+export const MAX_JSON_ENTRIES = 20000;
+export const MAX_AGGREGATE_ENTRIES = 250000;
+export const OPERATIONAL_RESERVE_BYTES = 512 * 1024;
+export const OPERATIONAL_RESERVE_ENTRIES = 10000;
 const UNSAFE_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 const plainKey = value => /^[a-zA-Z0-9_-]+$/.test(value) && !UNSAFE_KEYS.has(value);
 export const idSchema = z.string().min(1).max(180).refine(plainKey, 'Identifier must be path-safe ASCII letters/digits/_/- and not a prototype key');
@@ -26,17 +31,34 @@ export const hashSchema = z.string().min(1).max(128);
 const timestamp = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const revision = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const boundedString = (max = 24000) => z.string().max(max);
-const safeProperty = z.string().max(180).refine(value => !UNSAFE_KEYS.has(value), 'Unsafe object key');
+export const safeProperty = z.string().max(180).refine(value => !UNSAFE_KEYS.has(value), 'Unsafe object key');
 export const jsonValueSchema = z.lazy(() => z.union([
   z.null(), z.boolean(), z.number().finite(), z.string(), z.array(jsonValueSchema).max(2048), z.record(safeProperty, jsonValueSchema),
 ]));
 
+/** Count recursive JSON nodes and UTF-8 byte length for capacity telemetry and reserve checks. */
+export function measureJsonPayload(value) {
+  let entries = 0;
+  function count(item) {
+    entries += 1;
+    if (item === null || typeof item !== 'object') return;
+    if (Array.isArray(item)) {
+      for (let i = 0; i < item.length; i++) count(item[i]);
+    } else {
+      for (const key of Object.keys(item)) count(item[key]);
+    }
+  }
+  count(value);
+  const encoded = JSON.stringify(value) ?? 'null';
+  return { bytes: Buffer.byteLength(encoded, 'utf8'), entries };
+}
+
 /** Reject lossy JSON, cycles, prototype-bearing objects and unbounded structures. */
-export function jsonClone(value, maxBytes = MAX_JSON_BYTES) {
+export function jsonClone(value, maxBytes = MAX_JSON_BYTES, maxEntries = maxBytes > MAX_JSON_BYTES ? MAX_AGGREGATE_ENTRIES : MAX_JSON_ENTRIES) {
   const seen = new Set();
   let entries = 0;
   function walk(item, depth) {
-    if (depth > 30 || ++entries > 20000) throw new Error('JSON nesting/entry limit exceeded');
+    if (depth > 30 || ++entries > maxEntries) throw new Error('JSON nesting/entry limit exceeded');
     if (item === null || typeof item === 'string' || typeof item === 'boolean') return;
     if (typeof item === 'number' && Number.isFinite(item)) return;
     if (typeof item !== 'object') throw new Error('Only lossless JSON values are supported');
@@ -59,7 +81,7 @@ export function jsonClone(value, maxBytes = MAX_JSON_BYTES) {
   return JSON.parse(encoded);
 }
 export function stableStringify(value) {
-  const plain = jsonClone(value, MAX_AGGREGATE_BYTES);
+  const plain = jsonClone(value, MAX_AGGREGATE_BYTES, MAX_AGGREGATE_ENTRIES);
   const sort = item => Array.isArray(item) ? item.map(sort) : item !== null && typeof item === 'object'
     ? Object.fromEntries(Object.keys(item).sort().map(key => [key, sort(item[key])])) : item;
   return JSON.stringify(sort(plain));
@@ -73,12 +95,13 @@ export const roleSchema = z.object({
   title: z.string().trim().min(1).max(80).optional(),
   provider: z.string().trim().min(1).max(120), model: z.string().trim().min(1).max(200),
   reasoningEffort: z.string().trim().min(1).max(40).optional(),
+  agentPreset: z.string().trim().min(1).max(120).regex(/^[a-zA-Z0-9._:-]+$/).optional(),
   prompt: z.string().trim().min(1).max(16000), tools: z.array(z.enum(ROLE_TOOLS)).max(6).default([]),
 }).strict().refine(value => new Set(value.tools).size === value.tools.length, 'Duplicate role tool');
 export const kanbanColumnSchema = z.object({
   id: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/).refine(
-    value => !KANBAN_SYSTEM_STATUSES.includes(value),
-    'Kanban column id cannot shadow a system board status',
+    value => !KANBAN_RESERVED_COLUMN_IDS.includes(value),
+    'Kanban column id cannot shadow a system board status or reserved workflow node id (start/end)',
   ),
   title: z.string().trim().min(1).max(60),
   role: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
@@ -92,6 +115,25 @@ export const itemStatusSchema = z.union([
   z.enum(KANBAN_SYSTEM_STATUSES),
   z.string().regex(/^col:[a-z][a-z0-9_-]{0,31}$/),
 ]);
+/** Board presentation layout: pure view preferences, never execution semantics. */
+const boardColumnKeySchema = z.string().max(40).regex(/^(?:backlog|ready|running|review|done|blocked|col:[a-z][a-z0-9_-]{0,31})$/, 'Unknown board column key');
+export const boardLayoutSchema = z.object({
+  /** Full display order of known columns; unknown/missing keys merge at the end. */
+  columnOrder: z.array(boardColumnKeySchema).max(128).optional(),
+  hiddenColumns: z.array(boardColumnKeySchema).max(128).optional(),
+  /** Optional per-column title overrides, keyed by column key. */
+  customTitles: z.record(safeProperty, z.string().trim().min(1).max(60)).optional(),
+  hideEmpty: z.boolean().optional(),
+  revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+}).strict();
+/** 'default' or 'team:<draftId>' so publishing a new team revision keeps the view. */
+export const boardLayoutScopeSchema = z.string().max(180).regex(/^(?:default|team:[A-Za-z0-9_-]{1,178})$/, 'Board layout scope must be default or team:<draftId>');
+/** Host-wide board behaviour settings (not a layout): archive sweep window. */
+export const boardSettingsSchema = z.object({
+  /** Days a done/blocked card may sit on the board before the sweep archives it; absent/undefined disables the sweep. */
+  archiveAfterDays: z.number().int().min(1).max(365).optional(),
+  projectLimits: z.record(z.string().trim().min(1).max(2048), z.number().int().min(1).max(32)).optional(),
+}).strict();
 export const teamSchema = z.object({
   name: z.string().trim().min(1).max(100), coordinator: roleSchema,
   coordinatorMode: z.enum(COORDINATOR_MODES).optional(),
@@ -108,6 +150,7 @@ export const teamSchema = z.object({
     // Separately published shared native quota; absence MUST remain absent for legacy hashes.
     maxTotalTokens: z.number().int().min(1).max(32000000).optional(),
     maxConcurrentTasks: z.number().int().min(1).max(32).optional(),
+    maxReworkRounds: z.number().int().min(0).max(20).optional(),
   }).strict().default({ maxSteps: 24, timeoutSeconds: 180, maxMessages: 24, maxParallel: 3, maxAttempts: 1, maxTokens: 8192 }),
   policy: z.object({ mode: z.enum(['analysis', 'project-edit', 'trusted-exec']) }).strict().default({ mode: 'analysis' }),
 }).strict().superRefine((team, ctx) => {
@@ -140,11 +183,12 @@ const nodeBase = {
 };
 const configByType = {
   start: emptyConfig,
-  role: z.object({ role: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/), prompt: textSchema, maxAttempts: z.number().int().min(1).max(5).optional(), readOnly: z.boolean().optional(), requiredArtifacts: z.array(z.enum(ARTIFACT_TYPES)).max(8).optional(), sessionMode: z.enum(KANBAN_SESSION_MODES).optional(), columnId: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/).optional() }).strict(),
+  role: z.object({ role: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/), prompt: textSchema, maxAttempts: z.number().int().min(1).max(5).optional(), readOnly: z.boolean().optional(), requiredArtifacts: z.array(z.enum(ARTIFACT_TYPES)).max(8).optional(), sessionMode: z.enum(KANBAN_SESSION_MODES).optional(), columnId: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/).optional(), checkCommand: z.string().max(1000).optional(), checkTimeoutSeconds: z.number().int().min(5).max(3600).optional(), criteriaVisibility: z.enum(['inherit', 'all', 'lead_only']).optional(), stageId: idSchema.optional(), reworkToStageId: z.string().max(64).optional() }).strict(),
   team: z.object({ teamRevisionId: idSchema.optional(), prompt: textSchema }).strict(),
   artifact: z.object({ artifactType: z.enum(ARTIFACT_TYPES), title: shortTextSchema, content: boundedString(100000).optional(), openspec: z.boolean().optional() }).strict(),
   condition: z.object({ sourceNodeId: idSchema, field: z.enum(CONDITION_FIELDS).optional(), operator: z.enum(['equals', 'contains', 'truthy']), value: jsonValueSchema.optional() }).strict(),
-  parallel: emptyConfig, join: emptyConfig,
+  parallel: emptyConfig,
+  join: z.object({ checkCommand: z.string().max(1000).optional(), checkTimeoutSeconds: z.number().int().min(5).max(3600).optional(), stageId: idSchema.optional() }).strict().default({}),
   approval: z.object({ prompt: textSchema }).strict(),
   subflow: z.object({ workflowRevisionId: idSchema }).strict(),
   end: z.object({ verdict: z.enum(['succeeded', 'failed']).optional(), message: z.string().max(8000).optional() }).strict().default({}),
@@ -167,8 +211,10 @@ export const stageDefinitionSchema = z.object({
   when: stageWhenSchema.optional(),
   gate: z.enum(['none', 'lead', 'human']).default('none'),
   reworkToStageId: z.string().max(64).optional(),
+  checkCommand: z.string().max(1000).optional(),
+  checkTimeoutSeconds: z.number().int().min(5).max(3600).optional(),
 }).strict();
-export const workflowSchema = z.object({
+const buildWorkflowSchema = ({ strictApprovalBranches = true } = {}) => z.object({
   name: z.string().trim().min(1).max(100), description: z.string().max(4000).optional(),
   nodes: z.array(nodeSchema).min(2).max(64), edges: z.array(edgeSchema).min(1).max(256),
   stages: z.array(stageDefinitionSchema).min(1).max(32).optional(),
@@ -212,8 +258,118 @@ export const workflowSchema = z.object({
       if (!branches.includes('pass') || !branches.includes('fail')) fail('Condition must explicitly define pass and fail paths');
       if (branches.includes('always')) fail('Condition cannot mix always with pass/fail paths');
     }
+    if (strictApprovalBranches && node.type === 'approval') {
+      const branches = workflow.edges.filter(edge => edge.source === node.id).map(edge => edge.when ?? 'always');
+      if (branches.some(when => when !== 'always') && (!branches.includes('pass') || !branches.includes('fail'))) fail('Branched approval must define both pass and fail paths');
+      if (branches.some(when => when !== 'always') && branches.includes('always')) fail('Approval cannot mix always with pass/fail paths');
+    }
+  }
+  if (Array.isArray(workflow.stages) && workflow.stages.length > 0) {
+    const stageChecksById = new Map();
+    const allowedChecks = new Set();
+    for (const s of workflow.stages) {
+      const cmd = String(s?.checkCommand ?? '').trim();
+      if (!cmd) continue;
+      allowedChecks.add(cmd);
+      if (s?.id) stageChecksById.set(String(s.id), cmd);
+    }
+    for (const node of workflow.nodes) {
+      const nodeCmd = String(node.config?.checkCommand ?? '').trim();
+      if (!nodeCmd) continue;
+      if (/-lead-gate(?:-\d+)?$/i.test(node.id)) {
+        fail('Lead gate nodes cannot declare a checkCommand');
+      }
+      const matchedStageId = node.type === 'join'
+        ? node.id.replace(/-join(?:-\d+)?$/, '')
+        : node.id;
+      const expectedForNode = stageChecksById.get(matchedStageId);
+      if (expectedForNode !== undefined) {
+        if (expectedForNode !== nodeCmd) fail('Workflow node checkCommand must match its declared stage');
+      } else if (!allowedChecks.has(nodeCmd) || node.config?.readOnly === true) {
+        fail('Workflow node checkCommand must match declared stages');
+      }
+    }
+    const usedExpectedIds = new Set(['start', 'end']);
+    const allocExpectedId = (preferred) => {
+      const base = String(preferred ?? '').trim().replace(/[^A-Za-z0-9_-]/g, '-').replace(/^-+|-+$/g, '').slice(0, 48) || 'node';
+      let next = base;
+      let n = 2;
+      while (usedExpectedIds.has(next)) next = `${base.slice(0, 40)}-${n++}`;
+      usedExpectedIds.add(next);
+      return next;
+    };
+    const expectedRoleConfigs = new Map();
+    const expectedTypedNodes = new Set();
+    for (const s of workflow.stages) {
+      const expectedPrompt = s.prompt || s.title;
+      const roles = s.mode === 'parallel' && Array.isArray(s.roles) && s.roles.length > 1
+        ? s.roles
+        : [s.role || s.roles?.[0] || 'executor'];
+      if (s.mode === 'parallel' && roles.length > 1) {
+        expectedTypedNodes.add(`${allocExpectedId(`${s.id}-split`)}:parallel`);
+        for (let idx = 0; idx < roles.length; idx += 1) {
+          const branchId = allocExpectedId(`${s.id}-${idx + 1}`);
+          expectedRoleConfigs.set(branchId, {
+            role: roles[idx],
+            readOnly: Boolean(s.readOnly),
+            prompt: s.prompt,
+            expectedPrompt,
+          });
+        }
+        expectedTypedNodes.add(`${allocExpectedId(`${s.id}-join`)}:join`);
+      } else {
+        const nodeId = allocExpectedId(s.id);
+        expectedRoleConfigs.set(nodeId, {
+          role: roles[0],
+          readOnly: Boolean(s.readOnly),
+          prompt: s.prompt,
+          expectedPrompt,
+        });
+      }
+      if (s.gate === 'human') {
+        expectedTypedNodes.add(`${allocExpectedId(`${s.id}-gate`)}:approval`);
+      } else if (s.gate === 'lead') {
+        const leadId = allocExpectedId(`${s.id}-lead-gate`);
+        expectedRoleConfigs.set(leadId, {
+          role: 'lead',
+          readOnly: true,
+          anyLeadPrompt: true,
+        });
+        allocExpectedId(`${s.id}-lead-cond`);
+        allocExpectedId(`${s.id}-lead-fail`);
+      }
+    }
+    for (const node of workflow.nodes) {
+      if (node.type === 'role') {
+        const expected = expectedRoleConfigs.get(node.id);
+        const isCoordinatorNode = (node.id === 'lead-plan' || node.id === 'lead-synthesis' || node.id === 'final-gate')
+          && node.config?.role === 'lead'
+          && Boolean(node.config?.readOnly) === true;
+        if (!expected) {
+          if (!isCoordinatorNode) {
+            fail('Workflow nodes diverge from declared stages; clear stages to edit raw DAG or recompile from stages');
+          }
+        } else if (expected.anyLeadPrompt) {
+          if (node.config?.role !== 'lead' || Boolean(node.config?.readOnly) !== true) {
+            fail('Workflow nodes diverge from declared stages; clear stages to edit raw DAG or recompile from stages');
+          }
+        } else if (
+          node.config?.role !== expected.role ||
+          Boolean(node.config?.readOnly) !== expected.readOnly ||
+          (node.config?.prompt !== expected.prompt && node.config?.prompt !== expected.expectedPrompt)
+        ) {
+          fail('Workflow nodes diverge from declared stages; clear stages to edit raw DAG or recompile from stages');
+        }
+      } else if (node.type === 'parallel' || node.type === 'join' || node.type === 'approval') {
+        if (!expectedTypedNodes.has(`${node.id}:${node.type}`)) {
+          fail('Workflow nodes diverge from declared stages; clear stages to edit raw DAG or recompile from stages');
+        }
+      }
+    }
   }
 });
+export const workflowSchema = buildWorkflowSchema({ strictApprovalBranches: true });
+export const workflowStorageSchema = buildWorkflowSchema({ strictApprovalBranches: false });
 export function validateWorkflow(value) { return workflowSchema.parse(jsonClone(value)); }
 
 export const contextSchema = z.object({ text: z.string().max(24000).default(''), files: z.array(z.string().trim().min(1).max(2048)).max(64).default([]) }).strict().default({ text: '', files: [] });
@@ -225,6 +381,8 @@ export const gitConfigSchema = z.object({
   worktreeBaseDir: z.string().trim().max(1024).optional(),
   autoCommit: z.boolean().optional(),
   cleanupOnDone: z.boolean().optional(),
+  cleanupCommand: z.string().max(1000).optional(),
+  cleanupTimeoutSeconds: z.number().int().min(5).max(600).optional(),
 }).strict();
 export const worktreeStateSchema = z.object({
   repoRoot: z.string().min(1).max(2048),
@@ -241,6 +399,14 @@ export const worktreeStateSchema = z.object({
   reused: z.boolean().optional(),
   inRepoPool: z.boolean().optional(),
   worktreeRemoved: z.boolean().optional(),
+  cleanupResult: z.object({
+    ok: z.boolean(),
+    exitCode: z.number().int(),
+    timedOut: z.boolean().optional(),
+    durationMs: z.number().int().nonnegative().optional(),
+    outputTail: z.string().max(2000).optional(),
+    at: z.number().optional(),
+  }).strict().optional(),
 }).strict();
 export const itemPayloadSchema = z.object({
   title: z.string().trim().min(1).max(160), description: textSchema, criteria: textSchema,
@@ -249,13 +415,33 @@ export const itemPayloadSchema = z.object({
   workflowRevisionId: idSchema.optional(), originSessionId: idSchema.optional(), context: contextSchema,
   priority: z.number().int().min(0).max(9).default(5),
   git: gitConfigSchema.optional(),
+  criteriaVisibility: z.enum(['inherit', 'all', 'lead_only']).optional(),
+  maxReworkRounds: z.number().int().min(0).max(20).optional(),
+  memoryMode: z.enum(['isolated', 'shared_readonly', 'shared_readwrite']).optional(),
+  stageRoles: z.record(z.string().trim().min(1).max(64), z.string().trim().min(1).max(64)).optional(),
+  externalTaskId: idSchema.optional(),
+  externalPolicy: z.object({
+    allowedRoles: z.array(z.string().trim().min(1).max(64)).max(32).optional(),
+    readOnly: z.boolean().optional(),
+    autoStart: z.boolean().optional(),
+  }).strict().optional(),
 }).strict();
 export function validateItem(value) { return itemPayloadSchema.parse(jsonClone(value)); }
 export const validateWorkItem = validateItem;
+export const roleSessionMetaSchema = z.object({
+  sessionId: idSchema,
+  cwdKey: z.string().max(2048),
+  worktreeKey: z.string().max(2048).optional(),
+  teamRevisionId: idSchema.nullable().optional(),
+  roleFingerprint: hashSchema.optional(),
+  taskFingerprint: hashSchema.optional(),
+  boundAt: timestamp,
+}).strict();
 export const itemSchema = itemPayloadSchema.extend({
   id: idSchema, revision, status: itemStatusSchema,
   activeRunId: idSchema.nullable(), history: z.array(idSchema).max(128),
   roleSessions: z.record(idSchema, idSchema).optional(),
+  roleSessionMeta: z.record(idSchema, roleSessionMetaSchema).optional(),
   worktreeState: worktreeStateSchema.optional(),
   reworkCount: z.number().int().nonnegative().max(100).optional(),
   reworkInstructions: z.string().max(8000).optional(),
@@ -265,6 +451,10 @@ export const itemSchema = itemPayloadSchema.extend({
     at: timestamp,
   }).strict().optional(),
   createdAt: timestamp, updatedAt: timestamp,
+  /** When the card entered its current column; drives card time labels, sorting and archive sweep. */
+  statusChangedAt: timestamp.optional(),
+  /** Set by the archive sweep / restore; archived cards leave the board view but keep full history. */
+  archivedAt: timestamp.optional(),
 }).strict();
 export const decisionSchema = z.object({ approved: z.boolean(), content: z.string().max(8000).optional(), attemptId: idSchema.optional(), inputHash: hashSchema.optional(), at: timestamp.optional(), decidedAt: timestamp.optional(), actor: z.literal('user').optional() }).strict();
 export const executionBackendSchema = z.object({ id: z.enum(['agent-teams-studio-v1', 'session-first-v1']), version: z.literal(1) }).strict();
@@ -289,7 +479,7 @@ export const nodeStateSchema = z.object({
   waitingInput: nativeWaitingInputSchema.optional(), nativePlanDecision: nativePlanDecisionSchema.optional(),
 }).strict();
 export const lineageSchema = z.object({ parentRunId: idSchema, rootRunId: idSchema, depth: z.number().int().min(1).max(3), parentNodeId: idSchema, parentAttemptId: idSchema, parentInputHash: hashSchema }).strict();
-export const budgetSchema = z.object({ modelSteps: z.number().int().min(0).max(1000000), messages: z.number().int().min(0).max(1000000) }).strict();
+export const budgetSchema = z.object({ modelSteps: z.number().int().min(0).max(1000000), messages: z.number().int().min(0).max(1000000), totalTokens: z.number().int().min(0).max(1000000000).optional() }).strict();
 // Append-only identity evidence, not a claim that a model ran or an effect succeeded.
 export const executionSessionSchema = z.object({
   sessionId: idSchema, rootSessionId: idSchema, nodeId: idSchema, attemptId: idSchema, inputHash: hashSchema,
@@ -353,7 +543,7 @@ export const contextManifestSchema = z.object({
   }
   if (manifest.manifestHash !== contextManifestHash(manifest)) fail('Context manifest hash mismatch');
 });
-export const runSnapshotSchema = z.object({ team: teamSchema, workflow: workflowSchema, item: itemSchema, contextManifest: contextManifestSchema.optional(), executionBackend: executionBackendSchema.optional() }).strict().superRefine((snapshot, ctx) => {
+export const runSnapshotSchema = z.object({ team: teamSchema, workflow: workflowStorageSchema, item: itemSchema, contextManifest: contextManifestSchema.optional(), executionBackend: executionBackendSchema.optional() }).strict().superRefine((snapshot, ctx) => {
   if (!snapshot.item.teamRevisionId) ctx.addIssue({ code: 'custom', message: 'Run snapshot item requires a published teamRevisionId' });
   const manifest = snapshot.contextManifest; if (!manifest) return; // Legacy records remain readable; replay guards are enforced at admission/driver.
   const expected = new Set(snapshot.item.context.files);
@@ -365,6 +555,22 @@ export const runSchema = z.object({
   id: idSchema, revision, itemId: idSchema, lineage: lineageSchema.optional(), budget: budgetSchema.optional(), git: worktreeStateSchema.optional(), executionSessions: z.array(executionSessionSchema).max(2048).optional(), deliveryReceipts: z.array(deliveryReceiptSchema).max(256).optional(), effectReceipts: z.array(effectReceiptSchema).max(256).optional(),
   nativeAdmissions: z.array(nativeAdmissionSchema).max(64).optional(),
   status: z.enum([...ACTIVE_RUN_STATUSES, ...TERMINAL_RUN_STATUSES]), createdAt: timestamp, updatedAt: timestamp, inputHash: hashSchema,
+  reworkRound: z.number().int().min(1).max(50).optional(),
+  reworkFeedback: z.string().max(8000).optional(),
+  wipWait: z.object({
+    reason: z.enum(['team_wip', 'project_wip', 'both']),
+    cwdKey: z.string().max(2048).optional(),
+    projectKey: z.string().max(2048).optional(),
+    active: z.number().int().min(0).max(1000).optional(),
+    limit: z.number().int().min(0).max(1000).optional(),
+    queuedAt: timestamp,
+  }).strict().optional(),
+  projectMemory: z.string().max(16000).optional(),
+  orchestratorPlan: z.object({
+    brief: z.string().max(8000).optional(),
+    roleDirectives: z.record(idSchema, z.string().max(4000)).optional(),
+    skipStageIds: z.array(idSchema).max(32).optional(),
+  }).strict().optional(),
   snapshot: runSnapshotSchema,
   nodes: z.record(idSchema, nodeStateSchema), result: jsonValueSchema.optional(), error: z.string().max(8000).optional(), events: z.array(jsonValueSchema).max(512),
 }).strict().superRefine((run, ctx) => {
@@ -401,31 +607,113 @@ export const artifactSchema = z.object({
   accepted: z.literal(false), uri: z.string().max(4096).optional(),
 }).strict();
 export const teamDraftSchema = z.object({ id: idSchema, revision, team: teamSchema, updatedAt: timestamp }).strict();
-export const teamRevisionSchema = z.object({ id: idSchema, draftId: idSchema, revision, team: teamSchema, publishedAt: timestamp }).strict();
-export const workflowDraftSchema = z.object({ id: idSchema, revision, workflow: workflowSchema, updatedAt: timestamp }).strict();
-export const workflowRevisionSchema = z.object({ id: idSchema, draftId: idSchema, revision, workflow: workflowSchema, publishedAt: timestamp }).strict();
+export const teamRevisionSchema = z.object({ id: idSchema, draftId: idSchema, revision, team: teamSchema, publishedAt: timestamp, archived: z.boolean().optional() }).strict();
+export const workflowDraftSchema = z.object({ id: idSchema, revision, workflow: workflowStorageSchema, updatedAt: timestamp }).strict();
+export const workflowRevisionSchema = z.object({ id: idSchema, draftId: idSchema, revision, workflow: workflowStorageSchema, publishedAt: timestamp, archived: z.boolean().optional() }).strict();
 export const tableSchemas = Object.freeze({ teamDrafts: teamDraftSchema, teamRevisions: teamRevisionSchema, workflowDrafts: workflowDraftSchema, workflowRevisions: workflowRevisionSchema, items: itemSchema, runs: runSchema, artifacts: artifactSchema });
 export function validateArtifact(value) { return artifactSchema.parse(jsonClone(value, MAX_ARTIFACT_BYTES + MAX_JSON_BYTES)); }
 export function validateRun(value) { return runSchema.parse(jsonClone(value, MAX_AGGREGATE_BYTES)); }
 
 export function normalizeCwdKey(raw) {
-  const trimmed = String(raw ?? '').trim().replace(/[\\/]+$/, '');
+  const trimmed = String(raw ?? '').trim();
   if (!trimmed) return '';
-  const slashed = trimmed.replace(/\\/g, '/');
-  return /^[A-Za-z]:/.test(slashed) ? slashed.toLowerCase() : slashed;
+  const isUnc = /^(\\\\|\/\/)/.test(trimmed);
+  const isWinDrive = /^[A-Za-z]:/.test(trimmed);
+  let normalized;
+  if (isWinDrive || isUnc || (process.platform === 'win32' && !trimmed.startsWith('/'))) {
+    const winInput = trimmed.replace(/\//g, '\\');
+    normalized = isWinDrive && !/^[A-Za-z]:[\\/]/.test(winInput)
+      ? path.win32.normalize(winInput)
+      : path.win32.resolve(winInput);
+    normalized = normalized.replace(/\\/g, '/');
+  } else if (trimmed.startsWith('/')) {
+    normalized = path.posix.normalize(trimmed);
+  } else {
+    normalized = path.resolve(trimmed).replace(/\\/g, '/');
+  }
+  if (/^[A-Za-z]:\/$/.test(normalized)) return normalized.toLowerCase();
+  if (normalized === '/') return '/';
+  const withoutTrailing = normalized.replace(/\/+$/, '');
+  return (/^[A-Za-z]:/.test(withoutTrailing) || withoutTrailing.startsWith('//'))
+    ? withoutTrailing.toLowerCase()
+    : withoutTrailing;
 }
 
-export function hasActiveCwdWriteConflict({ items, getRun, itemId, targetCwd }) {
+export function hasUncertainEffect(run) {
+  if (!run) return false;
+  if (String(run.error ?? '').includes('UNCERTAIN_EFFECT')) return true;
+  return Object.values(run.nodes ?? {}).some(state => String(state?.error ?? '').includes('UNCERTAIN_EFFECT'));
+}
+
+export function resolveEffectiveCwd({ run, item } = {}) {
+  const baseCwd = run?.snapshot?.contextManifest?.projectRoot ?? run?.snapshot?.item?.cwd ?? item?.cwd ?? '';
+  const runWt = (run?.git?.worktreePath && !run?.git?.worktreeRemoved) ? run.git.worktreePath : '';
+  if (runWt) return runWt;
+  const itemWt = (item?.worktreeState?.worktreePath && !item?.worktreeState?.worktreeRemoved) ? item.worktreeState.worktreePath : '';
+  if (itemWt && normalizeCwdKey(baseCwd) === normalizeCwdKey(itemWt)) return itemWt;
+  return baseCwd;
+}
+
+export function canonicalProjectKey({ projectKey = '', cwd = '', workspaceId = '' } = {}) {
+  const explicit = String(projectKey ?? '').trim();
+  if (explicit) {
+    if (explicit.startsWith('cwd:')) {
+      const part = normalizeCwdKey(explicit.slice(4));
+      return part ? `cwd:${part}` : '';
+    }
+    return explicit;
+  }
+  const cwdPart = normalizeCwdKey(cwd);
+  if (cwdPart) return `cwd:${cwdPart}`;
+  const ws = String(workspaceId ?? '').trim();
+  if (ws) return `ws:${ws}`;
+  return '';
+}
+
+export function hasActiveCwdWriteConflict({ items = [], getRun, externalLocks = [], itemId = null, targetCwd, ignoreExternalTaskId = null }) {
   const targetKey = normalizeCwdKey(targetCwd);
   if (!targetKey) return false;
   for (const other of items) {
     if (!other || other.id === itemId || !other.activeRunId) continue;
-    const otherRun = getRun(other.activeRunId);
+    const otherRun = getRun?.(other.activeRunId);
     if (!otherRun || otherRun.lineage) continue;
+    if (otherRun.status === 'queued' && otherRun.wipWait) continue;
+    if (otherRun.status === 'recovery_required' && !hasUncertainEffect(otherRun)) continue;
     if (otherRun.snapshot?.team?.policy?.mode === 'analysis') continue;
-    if (otherRun.git?.worktreePath || other.git?.enabled) continue;
-    const otherKey = normalizeCwdKey(otherRun.snapshot?.contextManifest?.projectRoot ?? other.cwd);
+    const otherKey = normalizeCwdKey(resolveEffectiveCwd({ run: otherRun, item: other }));
     if (otherKey && otherKey === targetKey) return true;
   }
+  const lockEntries = externalLocks instanceof Map ? externalLocks.values() : (Array.isArray(externalLocks) ? externalLocks : Object.values(externalLocks ?? {}));
+  for (const lock of lockEntries) {
+    if (!lock || lock.isWriteTeam === false) continue;
+    if (ignoreExternalTaskId && lock.taskId === ignoreExternalTaskId) continue;
+    const lockKey = lock.cwdKey || normalizeCwdKey(lock.cwd);
+    if (lockKey && lockKey === targetKey) return true;
+  }
   return false;
+}
+
+export function workflowHasCheckCommand(workflow) {
+  if (!workflow || typeof workflow !== 'object') return false;
+  return (workflow.nodes ?? []).some(n => Boolean(String(n?.config?.checkCommand ?? '').trim()))
+    || (workflow.stages ?? []).some(s => Boolean(String(s?.checkCommand ?? '').trim()));
+}
+
+export function wrapProjectionHandle(sessionProjections, key, handle) {
+  if (!handle) return null;
+  let disposed = false;
+  return {
+    stateOf(session) {
+      if (disposed) return undefined;
+      if (typeof handle?.stateOf === 'function') return handle.stateOf(session);
+      if (typeof sessionProjections?.stateOf === 'function') return sessionProjections.stateOf(session, key);
+      return undefined;
+    },
+    async dispose() {
+      if (disposed) return;
+      disposed = true;
+      if (typeof handle?.dispose === 'function') return handle.dispose();
+      if (typeof handle === 'function') return handle();
+    },
+  };
 }

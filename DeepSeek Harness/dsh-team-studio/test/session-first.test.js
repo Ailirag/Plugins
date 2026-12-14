@@ -884,17 +884,29 @@ test('continue_item resumes recovery_required run directly to next stage after m
   await new Promise(r => setTimeout(r, 30));
 
   const catReady = await f.service.operate('catalog', {}, 'user');
-  assert.equal(catReady.itemActions[item.id]?.continueStage?.allowed, true);
+  assert.equal(catReady.itemActions[item.id]?.continueStage?.allowed, false);
+  assert.equal(catReady.itemActions[item.id]?.continueStage?.reason, 'RECOVERY_RECONCILIATION_REQUIRED');
   assert.equal(catReady.itemActions[item.id]?.continueStage?.interruptedNodeId, 'implement');
   assert.equal(catReady.itemActions[item.id]?.continueStage?.nextNodeId, 'review');
   assert.equal(catReady.itemActions[item.id]?.continueStage?.hasChatTurn, true);
 
   const countBefore = executed.length;
   const curItem = f.store.get('items', item.id);
+  await assert.rejects(
+    f.service.operate('continue_item', {
+      id: item.id,
+      expectedRevision: curItem.revision,
+      adoptChatTurn: true,
+    }, 'user'),
+    /RECOVERY_RECONCILIATION_REQUIRED/,
+  );
+
   const resumed = await f.service.operate('continue_item', {
     id: item.id,
     expectedRevision: curItem.revision,
     adoptChatTurn: true,
+    reconciled: true,
+    evidence: 'Verified developer chat edits manually',
   }, 'user');
   assert.equal(resumed.id, run1.id);
 

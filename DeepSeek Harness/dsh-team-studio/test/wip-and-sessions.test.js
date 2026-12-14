@@ -10,6 +10,7 @@ import { validateTeamNext, contentHash } from '../definitions.js';
 import { StudioStore, initialState } from '../store.js';
 import { StudioService } from '../studio-service.js';
 import { isSmokeFixture, pickDefaultRoute } from '../triage-advisor.js';
+import { createUnifiedService } from './helpers/unified-board-harness.js';
 
 const h = (type, props, ...children) => ({
   type,
@@ -41,27 +42,12 @@ function createHarness(t, { teams = [], roleRunner }) {
   const serviceListeners = new Set();
   const publishedPayloads = [];
 
-  const teamRevisionsMap = new Map(teams.map((rev) => [rev.id, rev]));
-  const service = {
-    store: {
-      table(name) {
-        if (name === 'teamRevisions') return teamRevisionsMap;
-        return new Map();
-      },
-      list(name) {
-        if (name === 'teamRevisions') return [...teamRevisionsMap.values()];
-        return [];
-      },
-      get(name, id) {
-        if (name === 'teamRevisions') return teamRevisionsMap.get(id);
-        return undefined;
-      },
-    },
-    subscribe(fn) {
-      serviceListeners.add(fn);
-      return () => serviceListeners.delete(fn);
-    },
-  };
+  const unified = createUnifiedService(t, {
+    ctx: { workingDirectory: { defaultDirectory: 'D:\\work\\default' } },
+    teams,
+    roleRunner,
+  });
+  const service = unified.service;
 
   const emitStatus = (taskId, previous, status) => {
     for (const cb of statusListeners) cb({ taskId, previous, status });
@@ -166,8 +152,7 @@ function createHarness(t, { teams = [], roleRunner }) {
       emitStatus(id, prev, status);
     },
     publishTeamRevision(rev) {
-      teamRevisionsMap.set(rev.id, rev);
-      for (const fn of serviceListeners) fn();
+      return unified.publishTeamRevision(rev);
     },
   };
 }
@@ -274,7 +259,7 @@ test('Project WIP limit enforces across different teams and unblocks immediately
 test('Session IDs, artifact sessionId, and waiting_approval tool details persist cleanly', async (t) => {
   let releaseWait;
   const harn = createHarness(t, {
-    teams: [{ id: 'team-s-r1', draftId: 'team-s', revision: 1, team: sampleTeam('Sess Team') }],
+    teams: [{ id: 'team-s-r1', draftId: 'team-s', revision: 1, team: { ...sampleTeam('Sess Team'), coordinatorMode: 'none' } }],
     roleRunner: async ({ task, stage, onSessionStart, onWaitingChange }) => {
       const sid = `sess-${task.id}-${stage.id}`;
       onSessionStart?.(sid);
@@ -635,7 +620,7 @@ test('board-extension bindPendingCards attaches newly published team to unassign
     policy: { mode: 'analysis' },
     limits: { maxTotalTokens: 10000 },
   });
-  harness.publishTeamRevision({ id: 'draft-custom-1-r1', draftId: 'draft-custom-1', revision: 1, team: draftTeam });
+  await harness.publishTeamRevision({ id: 'draft-custom-1-r1', draftId: 'draft-custom-1', revision: 1, team: draftTeam });
 
   const updated = harness.host.integration.read('card-wait');
   assert.equal(updated.teamRevisionId, 'draft-custom-1-r1');

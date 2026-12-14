@@ -1,5 +1,6 @@
-import { execFile } from 'node:child_process';
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { execFile, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, readFile, stat, unlink, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,7 +91,17 @@ export function normalizeGitConfig(raw, fallbackRepoRoot = '') {
   const worktreeBaseDir = String(raw.worktreeBaseDir ?? '').trim().slice(0, 1024);
   const autoCommit = raw.autoCommit !== false;
   const cleanupOnDone = raw.cleanupOnDone !== false;
-  if (!enabled && !repoRoot && !baseRef && !branch && !worktreeBaseDir) return null;
+  const cleanupCommand = String(raw.cleanupCommand ?? '').trim().slice(0, 1000);
+  const rawTimeoutVal = raw.cleanupTimeoutSeconds;
+  const parsedCleanupTimeout = rawTimeoutVal !== undefined && rawTimeoutVal !== null && rawTimeoutVal !== ''
+    ? Number(rawTimeoutVal)
+    : NaN;
+  const cleanupTimeoutSeconds = cleanupCommand
+    ? (Number.isFinite(parsedCleanupTimeout) && parsedCleanupTimeout > 0
+        ? Math.max(5, Math.min(600, Math.trunc(parsedCleanupTimeout)))
+        : 120)
+    : undefined;
+  if (!enabled && !repoRoot && !baseRef && !branch && !worktreeBaseDir && !cleanupCommand) return null;
   return {
     enabled,
     ...(repoRoot ? { repoRoot } : {}),
@@ -99,6 +110,7 @@ export function normalizeGitConfig(raw, fallbackRepoRoot = '') {
     ...(worktreeBaseDir ? { worktreeBaseDir } : {}),
     autoCommit,
     cleanupOnDone,
+    ...(cleanupCommand ? { cleanupCommand, cleanupTimeoutSeconds } : {}),
   };
 }
 
@@ -240,6 +252,48 @@ async function listRegisteredWorktrees(repoRoot, options) {
   return entries;
 }
 
+const CARD_OWNER_FILENAME = 'dsh-card-owner';
+
+async function resolveWorktreeGitDir(worktreePath, opts) {
+  const res = await runGit(worktreePath, ['rev-parse', '--path-format=absolute', '--git-dir'], {
+    ...opts,
+    allowedExitCodes: [0, 128],
+  }).catch(() => null);
+  if (!res || res.exitCode !== 0 || !res.stdout.trim()) return '';
+  return path.resolve(res.stdout.trim());
+}
+
+async function readCardOwner(worktreePath, opts) {
+  const gitDir = await resolveWorktreeGitDir(worktreePath, opts);
+  if (!gitDir) return '';
+  try {
+    return (await readFile(path.join(gitDir, CARD_OWNER_FILENAME), 'utf8')).trim();
+  } catch {
+    return '';
+  }
+}
+
+async function writeCardOwner(worktreePath, cardId, opts) {
+  const cleanId = String(cardId ?? '').trim();
+  if (!cleanId) return;
+  const gitDir = await resolveWorktreeGitDir(worktreePath, opts);
+  if (!gitDir) return;
+  await writeFile(path.join(gitDir, CARD_OWNER_FILENAME), `${cleanId}\n`, 'utf8');
+}
+
+export async function releaseCardWorktreeOwner({ worktreePath, cardId = '', gitCommand = 'git', signal } = {}) {
+  if (!worktreePath || !(await isDirectory(worktreePath))) return false;
+  const opts = { gitCommand, signal };
+  const gitDir = await resolveWorktreeGitDir(worktreePath, opts);
+  if (!gitDir) return false;
+  const ownerPath = path.join(gitDir, CARD_OWNER_FILENAME);
+  const existing = await readFile(ownerPath, 'utf8').then(s => s.trim()).catch(() => '');
+  const cleanId = String(cardId ?? '').trim();
+  if (cleanId && existing && existing !== cleanId) return false;
+  await unlink(ownerPath).catch(() => {});
+  return true;
+}
+
 async function ensurePoolDirectory(poolPath, isInRepoPool) {
   let created = false;
   await mkdir(path.dirname(poolPath), { recursive: true });
@@ -353,6 +407,7 @@ export async function ensureCardWorktree({
   worktreeBaseDir = '',
   existingWorktreePath = '',
   existingBaseSha = '',
+  existingBaseRef = '',
   signal,
   gitCommand = 'git',
 } = {}) {
@@ -361,29 +416,52 @@ export async function ensureCardWorktree({
     throw new Error(`Указанная папка не является Git-репозиторием (${requestedRepoRoot || 'пусто'}): ${info.reason || ''}`.trim());
   }
   const repoRoot = info.repoRoot;
+  const cleanCardId = String(cardId ?? '').trim();
+  const explicitBranch = String(requestedBranch ?? '').trim();
+  const customBase = String(worktreeBaseDir ?? '').trim();
+  if (customBase && !path.isAbsolute(customBase)) {
+    throw new Error(`Базовая папка worktree должна быть абсолютным путём: ${customBase}`);
+  }
+  const isInRepoPool = !customBase;
 
   return withRepoLock(repoRoot, async () => {
     const opts = { gitCommand, signal };
+    const defaultPool = path.resolve(repoRoot, DEFAULT_POOL_REL);
+    const poolPath = isInRepoPool
+      ? defaultPool
+      : path.resolve(customBase, path.basename(repoRoot) || 'repo');
 
-    // 1. Reuse existing worktree on rework / stage resume if still valid and belongs to this repo.
+    // 1. Reuse existing worktree on rework / stage resume if still valid, owned by this card, and matches requested branch/base/pool.
     if (existingWorktreePath && (await isDirectory(existingWorktreePath))) {
       const resolvedExisting = path.resolve(existingWorktreePath);
       const registered = await listRegisteredWorktrees(repoRoot, opts);
       const matchedReg = registered.find(entry => normLockKey(entry.path) === normLockKey(resolvedExisting));
       if (matchedReg && normLockKey(resolvedExisting) !== normLockKey(repoRoot)) {
-        const headRes = await runGit(resolvedExisting, ['rev-parse', 'HEAD'], opts);
-        const headSha = headRes.stdout.trim();
-        const defaultPool = path.resolve(repoRoot, DEFAULT_POOL_REL);
-        return {
-          repoRoot,
-          worktreePath: resolvedExisting,
-          branch: matchedReg.branch || requestedBranch || 'HEAD',
-          baseRef: requestedBaseRef || info.defaultBaseRef || 'HEAD',
-          baseSha: existingBaseSha || headSha,
-          headSha,
-          reused: true,
-          inRepoPool: insideDir(defaultPool, resolvedExisting),
-        };
+        const owner = await readCardOwner(resolvedExisting, opts);
+        if (owner && cleanCardId && owner !== cleanCardId) {
+          throw new Error(`WORKTREE_OWNERSHIP_CONFLICT: worktree «${resolvedExisting}» принадлежит другой карточке (${owner}).`);
+        }
+        const branchMatches = !explicitBranch || !matchedReg.branch || explicitBranch === matchedReg.branch;
+        const baseMatches = !existingBaseRef || !requestedBaseRef || String(requestedBaseRef).trim() === String(existingBaseRef).trim();
+        const existingInPool = insideDir(defaultPool, resolvedExisting);
+        const poolMatches = isInRepoPool ? existingInPool : (!existingInPool && insideDir(poolPath, resolvedExisting));
+        if (branchMatches && baseMatches && poolMatches) {
+          if (cleanCardId && !owner) {
+            await writeCardOwner(resolvedExisting, cleanCardId, opts);
+          }
+          const headRes = await runGit(resolvedExisting, ['rev-parse', 'HEAD'], opts);
+          const headSha = headRes.stdout.trim();
+          return {
+            repoRoot,
+            worktreePath: resolvedExisting,
+            branch: matchedReg.branch || requestedBranch || 'HEAD',
+            baseRef: requestedBaseRef || info.defaultBaseRef || 'HEAD',
+            baseSha: existingBaseSha || headSha,
+            headSha,
+            reused: true,
+            inRepoPool: existingInPool,
+          };
+        }
       }
     }
 
@@ -391,7 +469,6 @@ export async function ensureCardWorktree({
     const baseVerify = await runGit(repoRoot, ['rev-parse', '--verify', '--end-of-options', `${effectiveBaseRef}^{commit}`], opts);
     const baseSha = baseVerify.stdout.trim();
 
-    const explicitBranch = String(requestedBranch ?? '').trim();
     let targetBranch = explicitBranch || defaultBranchForCard({ cardId, title });
     if (!isSafeRelativeBranch(targetBranch)) {
       throw new Error(`Недопустимое имя Git-ветки: «${targetBranch}». Используйте латиницу, цифры, дефис или слэш.`);
@@ -401,15 +478,6 @@ export async function ensureCardWorktree({
     // Prune stale missing worktrees first so dead registrations do not block reuse.
     await runGit(repoRoot, ['worktree', 'prune'], opts).catch(() => {});
     const registered = await listRegisteredWorktrees(repoRoot, opts);
-
-    const customBase = String(worktreeBaseDir ?? '').trim();
-    if (customBase && !path.isAbsolute(customBase)) {
-      throw new Error(`Базовая папка worktree должна быть абсолютным путём: ${customBase}`);
-    }
-    const isInRepoPool = !customBase;
-    const poolPath = isInRepoPool
-      ? path.resolve(repoRoot, DEFAULT_POOL_REL)
-      : path.resolve(customBase, path.basename(repoRoot) || 'repo');
 
     // If auto-generated branch already exists from an earlier card, append numeric suffix.
     if (!explicitBranch) {
@@ -430,6 +498,10 @@ export async function ensureCardWorktree({
     const byBranch = registered.find(entry => entry.branch === targetBranch);
     if (byBranch) {
       if (normLockKey(byBranch.path) === normLockKey(worktreePath) && (await isDirectory(worktreePath))) {
+        const owner = await readCardOwner(worktreePath, opts);
+        if (!cleanCardId || owner !== cleanCardId) {
+          throw new Error(`WORKTREE_OWNERSHIP_CONFLICT: ветка «${targetBranch}» уже занята в worktree ${worktreePath}${owner ? ` (карточка ${owner})` : ''}.`);
+        }
         const headRes = await runGit(worktreePath, ['rev-parse', 'HEAD'], opts);
         return {
           repoRoot,
@@ -442,11 +514,11 @@ export async function ensureCardWorktree({
           inRepoPool: isInRepoPool,
         };
       }
-      throw new Error(`Ветка «${targetBranch}» уже открыта в другом worktree: ${byBranch.path}`);
+      throw new Error(`WORKTREE_OWNERSHIP_CONFLICT: ветка «${targetBranch}» уже открыта в другом worktree: ${byBranch.path}`);
     }
 
     if (await isDirectory(worktreePath)) {
-      throw new Error(`Папка worktree уже существует на диске: ${worktreePath}`);
+      throw new Error(`WORKTREE_OWNERSHIP_CONFLICT: папка worktree уже существует на диске: ${worktreePath}`);
     }
 
     await ensurePoolDirectory(poolPath, isInRepoPool);
@@ -475,8 +547,12 @@ export async function ensureCardWorktree({
       { ...opts, env: filterEnv },
     );
 
+    if (cleanCardId) {
+      await writeCardOwner(worktreePath, cleanCardId, opts);
+    }
+
     const headRes = await runGit(worktreePath, ['rev-parse', 'HEAD'], opts);
-    return {
+    const createdState = {
       repoRoot,
       worktreePath,
       branch: targetBranch,
@@ -486,6 +562,8 @@ export async function ensureCardWorktree({
       reused: false,
       inRepoPool: isInRepoPool,
     };
+    Object.defineProperty(createdState, 'branchCreated', { value: !branchExists, enumerable: false });
+    return createdState;
   });
 }
 
@@ -503,10 +581,10 @@ async function getAppendPluginRecord(ctx) {
  * publish the official `plugin:worktree/created` record so the built-in DSH
  * Forge / Local Changes 2-column Diff Viewer and Restore Worktree UI activate.
  */
-export async function enterSessionWorktree({ ctx, agent, worktreeInfo, signal } = {}) {
+export async function enterSessionWorktree({ ctx, agent, worktreeInfo, signal, skipWorkingDirSet = false } = {}) {
   if (!agent?.session || !worktreeInfo?.worktreePath || !worktreeInfo?.repoRoot) return false;
   let canonicalPath = worktreeInfo.worktreePath;
-  if (typeof ctx?.workingDirectory?.set === 'function') {
+  if (!skipWorkingDirSet && typeof ctx?.workingDirectory?.set === 'function') {
     try {
       const updated = await ctx.workingDirectory.set(agent, worktreeInfo.worktreePath, signal);
       if (typeof updated === 'string' && updated.trim()) canonicalPath = updated.trim();
@@ -616,35 +694,326 @@ export async function finalizeCardWorktree({
   });
 }
 
-export async function removeCardWorktree({ repoRoot, worktreePath, force = false, signal, gitCommand = 'git' } = {}) {
+const MAX_SHELL_TAIL_BYTES = 64 * 1024;
+
+function killProcessTree(child) {
+  const pid = child?.pid;
+  if (!pid) return;
+  if (process.platform === 'win32') {
+    try {
+      execFile('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true }, (err) => {
+        if (err) {
+          try { child.kill('SIGKILL'); } catch {}
+        }
+      });
+    } catch {
+      try { child.kill('SIGKILL'); } catch {}
+    }
+    return;
+  }
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch {
+    try { child.kill('SIGKILL'); } catch {}
+  }
+}
+
+export function wrapWindowsPowerShellCommand(cleanCmd, includeUtf8Preamble = true) {
+  const utf8 = includeUtf8Preamble
+    ? '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [System.Text.UTF8Encoding]::new($false);\n'
+    : '';
+  return `${utf8}$LASTEXITCODE = 0\n${cleanCmd}\n$__dsh_ok = $?\nif ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\nif (-not $__dsh_ok) { exit 1 }`;
+}
+
+function resolveFallbackWinPowerShellExe() {
+  const pf = process.env.ProgramFiles || 'C:\\Program Files';
+  const pwsh7 = path.join(pf, 'PowerShell', '7', 'pwsh.exe');
+  if (existsSync(pwsh7)) return pwsh7;
+  return 'powershell.exe';
+}
+
+/** Execute a deterministic Host shell command via native DSH `ctx.shell` when available, with hardened process-tree fallback. */
+function sliceUtf8Tail(buf, maxBytes) {
+  if (!buf || buf.length <= maxBytes) return buf ?? Buffer.alloc(0);
+  let start = buf.length - maxBytes;
+  // Skip UTF-8 continuation bytes (10xxxxxx) so multi-byte characters are not split.
+  while (start < buf.length && (buf[start] & 0xc0) === 0x80) start += 1;
+  return Buffer.from(buf.subarray(start));
+}
+
+function isNonPowerShellWinSpec(spec) {
+  const exe = String(spec?.executable ?? spec?.command ?? spec?.shell ?? '').toLowerCase();
+  if (!exe) return false;
+  return /(?:^|[\\/])(?:bash|sh|zsh|dash|cmd)(?:\.exe)?$/i.test(exe);
+}
+
+export async function runHostShellCommand({ command, cwd, timeoutMs = 300_000, signal, env = {}, shell = null } = {}) {
+  const cleanCmd = String(command ?? '').trim();
+  const startedAt = Date.now();
+  if (!cleanCmd) {
+    return { ok: true, exitCode: 0, timedOut: false, aborted: false, durationMs: 0, outputTail: '' };
+  }
+  if (signal?.aborted) {
+    return { ok: false, exitCode: -1, timedOut: false, aborted: true, durationMs: 0, outputTail: 'Aborted before start.' };
+  }
+
+  const effectiveTimeout = Math.max(1000, Number(timeoutMs) || 300_000);
+  const workdir = cwd || process.cwd();
+  const effectiveEnv = cleanGitEnv(env);
+
+  // dsh-pwsh-local silently clamps timeouts > 600s; use fallback spawn for longer timeouts so user timeout is honored.
+  const canUseHostShell = Boolean(
+    shell &&
+    typeof shell.resolve === 'function' &&
+    typeof shell.execute === 'function' &&
+    effectiveTimeout <= 600_000,
+  );
+  if (canUseHostShell) {
+    let spec = null;
+    try {
+      const effectiveCmd = process.platform === 'win32'
+        ? wrapWindowsPowerShellCommand(cleanCmd, false)
+        : cleanCmd;
+      spec = shell.resolve({
+        command: effectiveCmd,
+        workdir,
+        signal,
+        timeoutMs: effectiveTimeout,
+        onExpiry: 'kill',
+        stdoutMaxBytes: MAX_SHELL_TAIL_BYTES,
+        env: effectiveEnv,
+        sandboxPolicy: { mode: 'danger-full-access', workspaceRoot: workdir },
+      });
+      if (spec && process.platform === 'win32' && isNonPowerShellWinSpec(spec)) {
+        spec = shell.resolve({
+          command: cleanCmd,
+          workdir,
+          signal,
+          timeoutMs: effectiveTimeout,
+          onExpiry: 'kill',
+          stdoutMaxBytes: MAX_SHELL_TAIL_BYTES,
+          env: effectiveEnv,
+          sandboxPolicy: { mode: 'danger-full-access', workspaceRoot: workdir },
+        });
+      }
+      if (spec && Number.isFinite(spec.timeoutMs) && spec.timeoutMs > 0 && spec.timeoutMs < effectiveTimeout) {
+        spec = null;
+      }
+    } catch {
+      spec = null;
+    }
+    if (spec) {
+      try {
+        const execution = await shell.execute(spec);
+        const value = await execution.result();
+        const combinedText = [value?.stdout?.text ?? '', value?.stderr?.text ?? ''].filter(Boolean).join('\n').trim();
+        const combinedBuf = Buffer.from(combinedText, 'utf8');
+        const outputTail = (combinedBuf.length > MAX_SHELL_TAIL_BYTES
+          ? sliceUtf8Tail(combinedBuf, MAX_SHELL_TAIL_BYTES).toString('utf8')
+          : combinedText).trim();
+        const timedOut = Boolean(value?.timedOut);
+        const aborted = Boolean(value?.aborted || signal?.aborted);
+        const code = Number.isInteger(value?.exitCode) ? value.exitCode : -1;
+        return {
+          ok: !timedOut && !aborted && code === 0,
+          exitCode: code,
+          timedOut,
+          aborted,
+          durationMs: Date.now() - startedAt,
+          outputTail,
+        };
+      } catch (err) {
+        const errMsg = String(err?.message ?? err);
+        const aborted = Boolean(signal?.aborted || err?.name === 'AbortError');
+        const timedOut = !aborted && Boolean(err?.timedOut || /timed?\s*out|ETIMEDOUT|TIMEOUT/i.test(`${err?.code ?? ''} ${errMsg}`));
+        return {
+          ok: false,
+          exitCode: -1,
+          timedOut,
+          aborted,
+          durationMs: Date.now() - startedAt,
+          outputTail: errMsg.slice(-MAX_SHELL_TAIL_BYTES),
+        };
+      }
+    }
+  }
+
+  return new Promise((resolve) => {
+    const isWin = process.platform === 'win32';
+    const exe = isWin ? resolveFallbackWinPowerShellExe() : 'sh';
+    const wrappedWinCmd = isWin ? wrapWindowsPowerShellCommand(cleanCmd, true) : cleanCmd;
+    const args = isWin
+      ? ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', wrappedWinCmd]
+      : ['-c', cleanCmd];
+
+    let child;
+    try {
+      child = spawn(exe, args, {
+        cwd: workdir,
+        env: effectiveEnv,
+        windowsHide: true,
+        detached: !isWin,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (err) {
+      resolve({
+        ok: false,
+        exitCode: -1,
+        timedOut: false,
+        aborted: false,
+        durationMs: Date.now() - startedAt,
+        outputTail: String(err?.message ?? err).slice(-MAX_SHELL_TAIL_BYTES),
+      });
+      return;
+    }
+
+    let tailBuf = Buffer.alloc(0);
+    const appendChunk = (chunk) => {
+      if (!chunk || chunk.length === 0) return;
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      const combined = Buffer.concat([tailBuf, buf]);
+      tailBuf = combined.length > MAX_SHELL_TAIL_BYTES
+        ? sliceUtf8Tail(combined, MAX_SHELL_TAIL_BYTES)
+        : combined;
+    };
+    child.stdout?.on('data', appendChunk);
+    child.stderr?.on('data', appendChunk);
+
+    let timedOut = false;
+    let aborted = false;
+    let settled = false;
+    let graceTimer = null;
+
+    const finish = (exitCode) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (graceTimer) clearTimeout(graceTimer);
+      if (signal && onAbort) signal.removeEventListener('abort', onAbort);
+      const code = Number.isInteger(exitCode) ? exitCode : -1;
+      const ok = !timedOut && !aborted && code === 0;
+      resolve({
+        ok,
+        exitCode: code,
+        timedOut,
+        aborted,
+        durationMs: Date.now() - startedAt,
+        outputTail: tailBuf.toString('utf8').trim(),
+      });
+    };
+
+    const killWithGrace = () => {
+      killProcessTree(child);
+      if (!graceTimer) {
+        graceTimer = setTimeout(() => {
+          try { child.stdout?.destroy(); } catch {}
+          try { child.stderr?.destroy(); } catch {}
+          finish(-1);
+        }, 3000);
+        graceTimer.unref?.();
+      }
+    };
+
+    const onAbort = () => {
+      aborted = true;
+      killWithGrace();
+    };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killWithGrace();
+    }, effectiveTimeout);
+    timer.unref?.();
+
+    child.on('error', (err) => {
+      appendChunk(Buffer.from(`\n${String(err?.message ?? err)}`));
+      finish(-1);
+    });
+    child.on('close', (code) => {
+      finish(code);
+    });
+  });
+}
+
+export async function removeCardWorktree({
+  repoRoot,
+  worktreePath,
+  force = false,
+  deleteBranch = false,
+  signal,
+  gitCommand = 'git',
+  cleanupCommand = '',
+  cleanupTimeoutSeconds = 120,
+  branch = '',
+  cardId = '',
+  shell = null,
+  shellRunner = runHostShellCommand,
+} = {}) {
   if (!repoRoot || !worktreePath) return { removed: false, reason: 'MISSING_PATH' };
   const resolvedRepo = path.resolve(repoRoot);
   const resolvedWt = path.resolve(worktreePath);
   if (normLockKey(resolvedRepo) === normLockKey(resolvedWt)) {
     throw new Error('Отказ удаления: путь указывает на основной репозиторий, а не на worktree.');
   }
-  return withRepoLock(resolvedRepo, async () => {
+
+  const removal = await withRepoLock(resolvedRepo, async () => {
     const opts = { gitCommand, signal };
+    let result;
     if (!(await isDirectory(resolvedWt))) {
       await runGit(resolvedRepo, ['worktree', 'prune'], opts).catch(() => {});
-      return { removed: true, alreadyMissing: true };
+      result = { removed: true, alreadyMissing: true };
+    } else {
+      const statusRes = await runGit(resolvedWt, ['status', '--porcelain=v1', '-z', '--untracked-files=all'], opts);
+      const dirtyEntries = statusRes.stdout.split('\0').filter(Boolean);
+      if (dirtyEntries.length > 0 && !force) {
+        return {
+          removed: false,
+          reason: 'DIRTY_WORKTREE',
+          uncommittedCount: dirtyEntries.length,
+        };
+      }
+      await runGit(
+        resolvedRepo,
+        ['worktree', 'remove', ...(force ? ['--force'] : []), '--', resolvedWt],
+        opts,
+      );
+      result = { removed: true };
     }
-    const statusRes = await runGit(resolvedWt, ['status', '--porcelain=v1', '-z', '--untracked-files=all'], opts);
-    const dirtyEntries = statusRes.stdout.split('\0').filter(Boolean);
-    if (dirtyEntries.length > 0 && !force) {
-      return {
-        removed: false,
-        reason: 'DIRTY_WORKTREE',
-        uncommittedCount: dirtyEntries.length,
-      };
+    if (result.removed && deleteBranch && branch) {
+      const registered = await listRegisteredWorktrees(resolvedRepo, opts).catch(() => []);
+      if (!registered.some(entry => entry.branch === branch)) {
+        await runGit(resolvedRepo, ['branch', '-D', '--', branch], { ...opts, allowedExitCodes: [0, 1] }).catch(() => {});
+      }
     }
-    await runGit(
-      resolvedRepo,
-      ['worktree', 'remove', ...(force ? ['--force'] : []), '--', resolvedWt],
-      opts,
-    );
-    return { removed: true };
+    return result;
   });
+
+  if (!removal.removed) return removal;
+
+  const cleanCmd = String(cleanupCommand ?? '').trim();
+  if (!cleanCmd || typeof shellRunner !== 'function') return removal;
+
+  const timeoutMs = Math.max(5, Math.min(600, Number(cleanupTimeoutSeconds) || 120)) * 1000;
+  let cleanupResult;
+  try {
+    cleanupResult = await shellRunner({
+      command: cleanCmd,
+      cwd: resolvedRepo,
+      timeoutMs,
+      signal,
+      shell,
+      env: {
+        DSH_REPO_ROOT: resolvedRepo,
+        DSH_WORKTREE_PATH: resolvedWt,
+        DSH_CARD_BRANCH: String(branch ?? ''),
+        DSH_CARD_ID: String(cardId ?? ''),
+      },
+    });
+  } catch (err) {
+    cleanupResult = { ok: false, exitCode: -1, timedOut: false, aborted: false, durationMs: 0, outputTail: String(err?.message ?? err) };
+  }
+  return { ...removal, cleanupResult };
 }
 
 export function formatGitPromptSection(gitInfo, { readOnly = false } = {}) {

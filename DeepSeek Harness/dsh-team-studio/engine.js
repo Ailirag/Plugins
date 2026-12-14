@@ -1,12 +1,14 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { nativeWaitingInputSchema } from './definitions.js';
+import { nativeWaitingInputSchema, hasUncertainEffect } from './definitions.js';
+import { evaluateStageWhen, extractTaggedJson } from './pipeline-recipes.js';
 
 /** Pure single-host workflow execution. All model, filesystem and child-agent
  * work belongs to executeNode; it MUST settle only after its descendants drain.
  * No callback is awaited while an engine state lock is held. */
 const TYPES = new Set(['start', 'role', 'team', 'artifact', 'condition', 'parallel', 'join', 'approval', 'subflow', 'end']);
 const EXTERNAL = new Set(['role', 'team', 'artifact', 'subflow']);
-const TERMINAL_RUN = new Set(['succeeded', 'failed', 'cancelled']);
+const isExternalNode = node => Boolean(node) && (EXTERNAL.has(node.type) || (node.type === 'join' && Boolean(node.config?.checkCommand)));
+const TERMINAL_RUN = new Set(['succeeded', 'failed', 'cancelled', 'budget_exceeded']);
 const TERMINAL_NODE = new Set(['succeeded', 'failed', 'skipped', 'cancelled']);
 const FIELDS = new Set(['output', 'pass', 'approved', 'status', 'result', 'output.pass', 'output.approved', 'output.status', 'output.result']);
 const KEY = /^[a-zA-Z0-9_-]+$/;
@@ -58,6 +60,9 @@ function condition(node, run) {
   const config = node.config ?? {};
   const source = run.nodes[config.sourceNodeId];
   if (!source || source.status !== 'succeeded') throw error('CONDITION_INPUT_UNAVAILABLE', `Condition ${node.id} requires successful ${config.sourceNodeId}`);
+  if (source.output && typeof source.output === 'object' && source.output.verdictMissing === true) {
+    throw error('VERDICT_MISSING', `Verification stage ${config.sourceNodeId} did not produce an explicit verdict`);
+  }
   const value = conditionValue(source.output, config.field);
   if (config.operator === 'truthy') return Boolean(value);
   if (config.operator === 'equals') return value !== undefined && canonical(value) === canonical(config.value ?? null);
@@ -117,9 +122,9 @@ function compile(workflow) {
 export { compile as compileWorkflowGraph };
 
 export class WorkflowEngine {
-  constructor({ store, executeNode, maxParallel = 3, onChange } = {}) {
+  constructor({ store, executeNode, maxParallel = 3, onChange, canResumeRun } = {}) {
     if (!store || typeof executeNode !== 'function') throw error('INVALID_ENGINE_OPTIONS');
-    this.store = store; this.executeNode = executeNode; this.maxParallel = bounded(maxParallel, 3, 1, 8, 'maxParallel'); this.onChange = onChange;
+    this.store = store; this.executeNode = executeNode; this.maxParallel = bounded(maxParallel, 3, 1, 8, 'maxParallel'); this.onChange = onChange; this.canResumeRun = canResumeRun;
     this.contexts = new Map(); this.activeCount = 0; this.closed = false; this.pumpRequested = false; this.pumpPromise = null; this.cursor = 0;
   }
   get(runId) { return copy(this.store.get('runs', runId)); }
@@ -134,7 +139,7 @@ export class WorkflowEngine {
     const baseSeconds = Number(run.snapshot?.team?.limits?.timeoutSeconds ?? 180) || 180;
     if (run.snapshot?.executionBackend?.id !== 'session-first-v1') return baseSeconds * 1000;
     const wfNodes = run.snapshot?.workflow?.nodes ?? [];
-    const externalNodes = wfNodes.filter(node => EXTERNAL.has(node.type));
+    const externalNodes = wfNodes.filter(node => isExternalNode(node));
     if (!externalNodes.length) return this._stageFloorMs(run, null);
     return externalNodes.reduce((sum, node) => sum + this._stageFloorMs(run, node), 0);
   }
@@ -143,10 +148,18 @@ export class WorkflowEngine {
     let ctx = this.contexts.get(runId);
     if (!ctx) {
       const run = this.get(runId);
-      ctx = { id: runId, epoch: 0, intent: 'idle', started: false, active: new Map(), lock: Promise.resolve(), graph: null, remainingMs: this._runBudgetMs(run) };
+      ctx = { id: runId, epoch: 0, intent: 'idle', started: false, active: new Map(), lock: Promise.resolve(), graph: null, remainingMs: this._runBudgetMs(run), externalWaits: new Set(), externalWait: false };
       this.contexts.set(runId, ctx);
     }
     return ctx;
+  }
+  forget(runId) {
+    const ctx = this.contexts.get(runId);
+    if (!ctx) return false;
+    if (ctx.started || ctx.active.size > 0) return false;
+    this._disarmTimer(ctx);
+    this.contexts.delete(runId);
+    return true;
   }
   _lock(ctx, fn) {
     const result = ctx.lock.then(fn);
@@ -172,7 +185,21 @@ export class WorkflowEngine {
   }
   _limits(run) {
     const config = run.snapshot?.team?.limits ?? {};
-    return { parallel: bounded(config.maxParallel, this.maxParallel, 1, 8, 'run.maxParallel'), steps: bounded(config.maxSteps, 24, 1, 500, 'maxSteps'), attempts: bounded(config.maxAttempts, 1, 1, 5, 'maxAttempts') };
+    const baseSteps = bounded(config.maxSteps, 24, 1, 500, 'maxSteps');
+    const isStageRun = run.snapshot?.executionBackend?.id === 'session-first-v1' && (run.snapshot?.workflow?.stages?.length ?? 0) > 0;
+    const nodeCount = run.snapshot?.workflow?.nodes?.length ?? 0;
+    const maxRounds = 1 + (run.snapshot?.item?.maxReworkRounds ?? config.maxReworkRounds ?? 2);
+    const steps = isStageRun ? Math.min(500, Math.max(baseSteps, nodeCount * maxRounds + 8)) : baseSteps;
+    return { parallel: bounded(config.maxParallel, this.maxParallel, 1, 8, 'run.maxParallel'), steps, attempts: bounded(config.maxAttempts, 1, 1, 5, 'maxAttempts') };
+  }
+  _budgetExceededError(run) {
+    const maxTotalTokens = Number(run?.snapshot?.team?.limits?.maxTotalTokens ?? 0);
+    if (!(maxTotalTokens > 0)) return null;
+    const totalTokens = Number(run?.budget?.totalTokens ?? 0);
+    if (totalTokens > maxTotalTokens) {
+      return `Превышен лимит токенов команды (${totalTokens}/${maxTotalTokens})`;
+    }
+    return null;
   }
   _safe(run, node) {
     // Artifact publication can write project files. Fencing pause/stop suppresses
@@ -182,6 +209,7 @@ export class WorkflowEngine {
     if ((run.deliveryReceipts ?? []).some(receipt => receipt.nodeId === node.id && receipt.attemptId === run.nodes[node.id]?.attemptId && receipt.status !== 'accepted')) return false;
     if ((run.effectReceipts ?? []).some(effect => effect.nodeId === node.id && effect.attemptId === run.nodes[node.id]?.attemptId && effect.status !== 'completed')) return false;
     if (node.type === 'artifact') return node.config?.openspec !== true;
+    if (node.config?.checkCommand) return false;
     return (node.type === 'role' && node.config?.readOnly === true) || (run.snapshot?.team?.policy?.mode ?? 'analysis') === 'analysis';
   }
   _inputs(run, node, graph) {
@@ -198,12 +226,130 @@ export class WorkflowEngine {
   }
   _edgeActive(edge, run) {
     const state = run.nodes[edge.source];
+    if (state?.status === 'skipped' && state?.output?.skippedByCondition === true) {
+      return (edge.when ?? 'always') !== 'fail';
+    }
     if (state?.status !== 'succeeded') return false;
     if (state.decision) {
       if (state.decision.approved) return (edge.when ?? 'always') !== 'fail';
       return edge.when === 'fail'; // A rejection never opens an unconditional implementation path.
     }
     return (edge.when ?? 'always') === 'always' || Boolean(state.output?.pass) === (edge.when === 'pass');
+  }
+  _stageNodeIds(stage) {
+    if (!stage?.id) return [];
+    const ids = new Set([stage.id, `${stage.id}-split`, `${stage.id}-join`, `${stage.id}-gate`, `${stage.id}-lead-gate`, `${stage.id}-lead-cond`, `${stage.id}-lead-fail`]);
+    const roleCount = Array.isArray(stage.roles) && stage.roles.length > 1 ? stage.roles.length : 0;
+    for (let idx = 1; idx <= roleCount; idx += 1) ids.add(`${stage.id}-${idx}`);
+    return [...ids];
+  }
+  _resolveStageInfo(run, nodeId) {
+    const stages = run?.snapshot?.workflow?.stages ?? [];
+    for (let i = 0; i < stages.length; i += 1) {
+      const stage = stages[i];
+      if (!stage?.id) continue;
+      if (nodeId === stage.id || nodeId === `${stage.id}-split` || nodeId === `${stage.id}-join` || nodeId === `${stage.id}-gate` || nodeId === `${stage.id}-lead-gate` || nodeId === `${stage.id}-lead-cond` || nodeId === `${stage.id}-lead-fail`) {
+        return { stage, stageIndex: i, isFailEnd: nodeId === `${stage.id}-lead-fail` };
+      }
+      if (stage.mode === 'parallel' && Array.isArray(stage.roles)) {
+        for (let idx = 1; idx <= stage.roles.length; idx += 1) {
+          if (nodeId === `${stage.id}-${idx}`) return { stage, stageIndex: i, isFailEnd: false };
+        }
+      }
+    }
+    return null;
+  }
+  _previousStageOutputText(run, stageIndex) {
+    const stages = run?.snapshot?.workflow?.stages ?? [];
+    const extractText = (output) => {
+      if (!output || typeof output !== 'object') return '';
+      return String(output.result ?? output.summary ?? output.text ?? '');
+    };
+    for (let i = stageIndex - 1; i >= 0; i -= 1) {
+      const s = stages[i];
+      if (!s?.id) continue;
+      if (s.mode === 'parallel' && Array.isArray(s.roles) && s.roles.length > 1) {
+        const parts = [];
+        for (let idx = 1; idx <= s.roles.length; idx += 1) {
+          const st = run.nodes[`${s.id}-${idx}`];
+          if (st?.status === 'succeeded') parts.push(extractText(st.output));
+        }
+        if (parts.length > 0) return parts.filter(Boolean).join('\n\n');
+        const joinSt = run.nodes[`${s.id}-join`];
+        if (joinSt?.status === 'skipped' && joinSt?.output?.skippedByCondition) continue;
+      } else {
+        const st = run.nodes[s.id];
+        if (st?.status === 'skipped' && st?.output?.skippedByCondition) continue;
+        if (st?.status === 'succeeded') return extractText(st.output);
+      }
+    }
+    return '';
+  }
+  _shouldSkipStageOrPlanNode(run, node) {
+    if (node.id === 'lead-plan') {
+      return (run.reworkRound ?? 1) > 1;
+    }
+    if (node.type === 'condition') {
+      const src = run.nodes[node.config?.sourceNodeId];
+      if (src?.status === 'skipped' && src?.output?.skippedByCondition === true) return true;
+    }
+    const info = this._resolveStageInfo(run, node.id);
+    if (!info || !info.stage || info.isFailEnd) return false;
+    if (run.snapshot?.team?.coordinatorMode === 'none' && (node.id === `${info.stage.id}-lead-gate` || node.id === `${info.stage.id}-lead-cond`)) {
+      return true;
+    }
+    const skipIds = run.orchestratorPlan?.skipStageIds ?? [];
+    if (skipIds.includes(info.stage.id)) return true;
+    const when = info.stage.when;
+    if (!when || when.type === 'always') return false;
+    const previousOutput = this._previousStageOutputText(run, info.stageIndex);
+    return !evaluateStageWhen(when, { round: run.reworkRound ?? 1, previousOutput });
+  }
+  _canReworkJump(run, targetStageId) {
+    if (!targetStageId) return false;
+    const stages = run?.snapshot?.workflow?.stages ?? [];
+    if (!stages.some(s => s?.id === targetStageId)) return false;
+    const maxRounds = run?.snapshot?.item?.maxReworkRounds ?? run?.snapshot?.team?.limits?.maxReworkRounds ?? 2;
+    const currentRound = run?.reworkRound ?? 1;
+    return (currentRound - 1) < maxRounds;
+  }
+  async _performStageReworkJump(ctx, fromNode, targetStageId, reason) {
+    const current = this.get(ctx.id);
+    if (!this._canReworkJump(current, targetStageId)) return false;
+    const stages = current.snapshot?.workflow?.stages ?? [];
+    const targetIdx = stages.findIndex(s => s?.id === targetStageId);
+    if (targetIdx < 0) return false;
+    const info = this._resolveStageInfo(current, fromNode.id);
+    const endIdx = info && info.stageIndex >= targetIdx ? info.stageIndex : stages.length - 1;
+    const resetIds = new Set();
+    for (let i = targetIdx; i <= endIdx; i += 1) {
+      for (const id of this._stageNodeIds(stages[i])) resetIds.add(id);
+    }
+    if (fromNode.id === 'lead-synthesis' || fromNode.id === 'lead-synthesis-cond' || fromNode.id === 'lead-synthesis-fail') {
+      resetIds.add('lead-synthesis'); resetIds.add('lead-synthesis-cond'); resetIds.add('lead-synthesis-fail');
+    }
+    if (fromNode.id === 'final-gate' || fromNode.id === 'final-gate-cond' || fromNode.id === 'final-gate-fail') {
+      resetIds.add('final-gate'); resetIds.add('final-gate-cond'); resetIds.add('final-gate-fail');
+    }
+    resetIds.add('end');
+    const nextRound = (current.reworkRound ?? 1) + 1;
+    const feedback = String(reason ?? '').trim().slice(0, 8000);
+    await this._mutate(ctx, record => {
+      record.reworkRound = nextRound;
+      record.reworkFeedback = feedback || undefined;
+      for (const id of resetIds) {
+        if (!Object.hasOwn(record.nodes, id)) continue;
+        const prevNode = record.nodes[id];
+        record.nodes[id] = {
+          status: 'pending',
+          attempt: prevNode.attempt ?? 0,
+          ...(prevNode.attemptId ? { attemptId: prevNode.attemptId } : {}),
+        };
+      }
+      record.status = 'running';
+      append(record, 'stage_rework', { fromNodeId: fromNode.id, targetStageId, reworkRound: nextRound, detail: feedback.slice(0, 500) });
+    });
+    return true;
   }
   _ready(run, node, graph) {
     if (run.nodes[node.id]?.status !== 'pending') return 'no';
@@ -226,10 +372,14 @@ export class WorkflowEngine {
     ctx.timer = setTimeout(() => { ctx.timer = null; ctx.remainingMs = 0; void this._fail(ctx, 'Run execution time limit reached', 'failed').catch(() => {}); }, Math.max(1, ctx.remainingMs));
     ctx.timer.unref?.();
   }
-  setExternalWait(runId, waiting) {
+  setExternalWait(runId, waiting, waitKey = 'default') {
     const ctx = this.contexts.get(runId);
     if (!ctx) return;
-    ctx.externalWait = Boolean(waiting);
+    const key = String(waitKey || 'default');
+    ctx.externalWaits ??= new Set();
+    if (waiting) ctx.externalWaits.add(key);
+    else ctx.externalWaits.delete(key);
+    ctx.externalWait = ctx.externalWaits.size > 0;
     if (ctx.externalWait) this._disarmTimer(ctx);
     else if (ctx.intent === 'active' && this.get(runId)?.status !== 'waiting_input') this._armTimer(ctx);
   }
@@ -323,6 +473,7 @@ export class WorkflowEngine {
         let value, failure;
         try { value = await this.executeNode({ run: this.get(ctx.id), node: copy(node), attemptId, inputHash: binding.inputHash, inputs: copy(binding.inputs), signal: handle.controller.signal, waitForInput: metadata => this._waitForInput(ctx, handle, metadata) }); }
         catch (reason) { failure = reason; }
+        handle.settledOutcome = { value, failure };
         try { await this._settle(ctx, handle, value, failure); }
         catch (reason) { await this._fail(ctx, describe(reason), 'failed').catch(() => {}); }
       }).finally(() => {
@@ -335,7 +486,27 @@ export class WorkflowEngine {
     const current = this.get(ctx.id);
     let output;
     if (node.type === 'start') output = { task: current.snapshot.item.description ?? current.snapshot.item.title ?? '', criteria: current.snapshot.item.criteria ?? '', context: current.snapshot.item.context ?? { text: '', files: [] } };
-    else if (node.type === 'condition') output = { pass: condition(node, current) };
+    else if (node.type === 'condition') {
+      const pass = condition(node, current);
+      if (!pass) {
+        const stages = current.snapshot?.workflow?.stages ?? [];
+        const info = this._resolveStageInfo(current, node.id);
+        let reworkTargetStageId = '';
+        if (info?.stage && node.id === `${info.stage.id}-lead-cond`) {
+          reworkTargetStageId = info.stage.reworkToStageId ?? '';
+        } else if (node.id === 'lead-synthesis-cond' || node.id === 'final-gate-cond') {
+          reworkTargetStageId = stages[stages.length - 1]?.reworkToStageId ?? '';
+        }
+        if (reworkTargetStageId) {
+          const srcOut = current.nodes[node.config?.sourceNodeId]?.output;
+          const reworkReason = String(srcOut?.summary ?? srcOut?.result ?? srcOut?.text ?? 'Lead requested rework');
+          if (await this._performStageReworkJump(ctx, node, reworkTargetStageId, reworkReason)) {
+            return;
+          }
+        }
+      }
+      output = { pass };
+    }
     else if (node.type === 'end') output = { nodes: Object.fromEntries(ctx.graph.order.filter(id => id !== node.id && current.nodes[id].status === 'succeeded').map(id => [id, current.nodes[id].output ?? null])) };
     else output = binding.inputs; // parallel and join are control/data forwarding nodes.
     const safe = json(output);
@@ -414,7 +585,7 @@ export class WorkflowEngine {
         const uncertain = failure?.uncertain === true || failure?.code === 'EXTERNAL_EFFECT_UNCERTAIN' || (!this._safe(run, handle.node) && failure?.retrySafe !== true);
         if (uncertain) { await this._beginFailure(ctx, `${UNKNOWN} ${describe(failure)}`, 'recovery_required', handle.node.id); return; }
         const maxAttempts = bounded(handle.node.config?.maxAttempts, this._limits(run).attempts, 1, 5, 'maxAttempts');
-        const retry = this._failuresSinceResume(run, handle.node.id) + 1 < maxAttempts;
+        const retry = failure?.noRetry !== true && this._failuresSinceResume(run, handle.node.id) + 1 < maxAttempts;
         await this._mutate(ctx, record => {
           const state = record.nodes[handle.node.id]; state.status = retry ? 'pending' : 'failed'; state.error = describe(failure);
           append(record, 'node_failed', { nodeId: handle.node.id, attemptId: handle.attemptId, inputHash: handle.inputHash, detail: state.error });
@@ -426,6 +597,30 @@ export class WorkflowEngine {
         await this._beginFailure(ctx, 'Native team plan has no durable user approval', 'failed'); return;
       }
       if (!result || typeof result !== 'object' || !Object.hasOwn(result, 'output')) throw error('INVALID_NODE_RESULT', 'executeNode must return {output, artifacts?}');
+      if (result.status === 'budget_exceeded') {
+        const budgetMsg = String(result.error || 'Token budget exceeded').slice(0, 3000);
+        await this._mutate(ctx, record => {
+          if (!this._matches(ctx, handle, record)) return;
+          const state = record.nodes[handle.node.id];
+          state.status = 'failed';
+          state.error = budgetMsg;
+          append(record, 'node_failed', { nodeId: handle.node.id, attemptId: handle.attemptId, inputHash: handle.inputHash, detail: budgetMsg });
+        });
+        await this._beginFailure(ctx, budgetMsg, 'budget_exceeded');
+        return;
+      }
+      const liveBudgetErr = this._budgetExceededError(this.get(ctx.id));
+      if (liveBudgetErr) {
+        await this._mutate(ctx, record => {
+          if (!this._matches(ctx, handle, record)) return;
+          const state = record.nodes[handle.node.id];
+          state.status = 'failed';
+          state.error = liveBudgetErr;
+          append(record, 'node_failed', { nodeId: handle.node.id, attemptId: handle.attemptId, inputHash: handle.inputHash, detail: liveBudgetErr });
+        });
+        await this._beginFailure(ctx, liveBudgetErr, 'budget_exceeded');
+        return;
+      }
       const output = json(result.output);
       if (result.artifacts !== undefined && (!Array.isArray(result.artifacts) || result.artifacts.length > 32)) throw error('INVALID_ARTIFACTS');
       for (const artifact of result.artifacts ?? []) {
@@ -438,10 +633,52 @@ export class WorkflowEngine {
         if (typeof artifact.content !== 'string' || Buffer.byteLength(artifact.content) > 100 * 1024) throw error('INVALID_ARTIFACT_CONTENT');
         await this.store.putArtifact({ ...copy(artifact), runId: run.id, nodeId: handle.node.id, attemptId: handle.attemptId, inputHash: handle.inputHash });
       }
+      if (result.status === 'check_failed') {
+        const checkErr = String(result.error || output?.checkResult?.outputTail || 'Host check failed').slice(0, 3000);
+        await this._mutate(ctx, record => {
+          if (!this._matches(ctx, handle, record)) return;
+          if (this._inputs(record, handle.node, ctx.graph).inputHash !== handle.inputHash) throw error('STALE_INPUT');
+          const state = record.nodes[handle.node.id];
+          state.output = output;
+          state.error = checkErr;
+          append(record, 'node_failed', { nodeId: handle.node.id, attemptId: handle.attemptId, inputHash: handle.inputHash, detail: checkErr });
+        });
+        const currentRun = this.get(ctx.id);
+        const stage = this._resolveStageInfo(currentRun, handle.node.id)?.stage;
+        if (stage?.reworkToStageId && await this._performStageReworkJump(ctx, handle.node, stage.reworkToStageId, checkErr)) {
+          return;
+        }
+        await this._mutate(ctx, record => {
+          if (record.nodes[handle.node.id]) record.nodes[handle.node.id].status = 'failed';
+        });
+        await this._beginFailure(ctx, checkErr, 'failed');
+        return;
+      }
       await this._mutate(ctx, record => {
         if (!this._matches(ctx, handle, record)) return;
         if (this._inputs(record, handle.node, ctx.graph).inputHash !== handle.inputHash) throw error('STALE_INPUT');
         const state = record.nodes[handle.node.id]; state.status = 'succeeded'; state.output = output;
+        if (handle.node.id === 'lead-plan') {
+          const rawText = String(output?.result ?? output?.summary ?? output?.text ?? '');
+          const parsedPlan = extractTaggedJson(rawText, 'ORCHESTRATOR_PLAN');
+          if (parsedPlan) {
+            const validStageIds = new Set((record.snapshot?.workflow?.stages ?? []).map(s => s?.id).filter(Boolean));
+            const cleanPlan = {};
+            if (typeof parsedPlan.brief === 'string' && parsedPlan.brief.trim()) cleanPlan.brief = parsedPlan.brief.trim().slice(0, 8000);
+            if (parsedPlan.roleDirectives && typeof parsedPlan.roleDirectives === 'object' && !Array.isArray(parsedPlan.roleDirectives)) {
+              const directives = {};
+              for (const [k, v] of Object.entries(parsedPlan.roleDirectives)) {
+                if (typeof v === 'string' && v.trim() && /^[a-zA-Z0-9_-]{1,180}$/.test(k)) directives[k] = v.trim().slice(0, 4000);
+              }
+              if (Object.keys(directives).length > 0) cleanPlan.roleDirectives = directives;
+            }
+            if (Array.isArray(parsedPlan.skipStageIds)) {
+              const skipIds = [...new Set(parsedPlan.skipStageIds.map(s => String(s ?? '').trim()).filter(s => validStageIds.has(s)))].slice(0, 32);
+              if (skipIds.length > 0) cleanPlan.skipStageIds = skipIds;
+            }
+            if (Object.keys(cleanPlan).length > 0) record.orchestratorPlan = cleanPlan;
+          }
+        }
         append(record, 'node_succeeded', { nodeId: handle.node.id, attemptId: handle.attemptId, inputHash: handle.inputHash });
       });
     });
@@ -449,6 +686,11 @@ export class WorkflowEngine {
   async _advance(ctx) {
     let run = this.get(ctx.id);
     if (ctx.intent !== 'active' || !['running', 'waiting_input'].includes(run.status)) return false;
+    const preAdvanceBudgetErr = this._budgetExceededError(run);
+    if (preAdvanceBudgetErr) {
+      await this._beginFailure(ctx, preAdvanceBudgetErr, 'budget_exceeded');
+      return true;
+    }
     let changed = false; let launched = false;
     for (const nodeId of ctx.graph.order) {
       if (ctx.intent !== 'active') break;
@@ -456,11 +698,21 @@ export class WorkflowEngine {
       if (ready === 'skip') {
         await this._mutate(ctx, record => { record.nodes[nodeId].status = 'skipped'; append(record, 'node_skipped', { nodeId }); }); changed = true;
       } else if (ready === 'ready') {
-        if (EXTERNAL.has(node.type)) {
+        if (this._shouldSkipStageOrPlanNode(run, node)) {
+          await this._mutate(ctx, record => {
+            record.nodes[nodeId].status = 'skipped';
+            record.nodes[nodeId].output = { skippedByCondition: true };
+            append(record, 'node_skipped', { nodeId, reason: 'condition_or_plan' });
+          });
+          changed = true;
+          continue;
+        }
+        const isExternal = isExternalNode(node);
+        if (isExternal) {
           if (launched || this.activeCount >= this.maxParallel || ctx.active.size >= this._limits(run).parallel) continue;
           launched = true;
         }
-        await this._activate(ctx, node, EXTERNAL.has(node.type)); changed = true;
+        await this._activate(ctx, node, isExternal); changed = true;
       }
     }
     run = this.get(ctx.id);
@@ -470,8 +722,10 @@ export class WorkflowEngine {
       const ends = [...ctx.graph.nodes.values()].filter(node => node.type === 'end' && run.nodes[node.id].status === 'succeeded');
       if (failed || !ends.length) { await this._beginFailure(ctx, failed?.error ?? 'Workflow ended without an active successful end node', 'failed'); return true; }
       const result = ends.length === 1 ? run.nodes[ends[0].id].output : Object.fromEntries(ends.map(node => [node.id, run.nodes[node.id].output]));
-      ctx.intent = 'finished'; ctx.epoch++; this._disarmTimer(ctx);
-      const finished = await this.store.finishRun(ctx.id, 'succeeded', json(result)); this._notify(finished ?? this.get(ctx.id)); return true;
+      ctx.intent = 'finished'; ctx.started = false; ctx.epoch++; this._disarmTimer(ctx);
+      const finished = await this.store.finishRun(ctx.id, 'succeeded', json(result));
+      if (!ctx.active.size) this.contexts.delete(ctx.id);
+      this._notify(finished ?? this.get(ctx.id)); return true;
     }
     const readyPending = [...ctx.graph.nodes.values()].some(node => this._ready(run, node, ctx.graph) === 'ready');
     const waiting = Object.values(run.nodes).some(state => state.status === 'waiting_input');
@@ -545,6 +799,8 @@ export class WorkflowEngine {
       if (ctx.intent !== 'active' || state.status !== 'waiting_input' || !['running', 'waiting_input'].includes(run.status)) throw error('APPROVAL_NOT_WAITING');
       const decisionEpoch = ctx.epoch;
       const branchesOnRejection = ctx.graph.outgoing.get(nodeId).some(edge => edge.when === 'fail');
+      const stage = this._resolveStageInfo(run, nodeId)?.stage;
+      const canReworkJump = !approved && !branchesOnRejection && Boolean(stage?.reworkToStageId) && this._canReworkJump(run, stage.reworkToStageId);
       await this._mutate(ctx, record => {
         const current = record.nodes[nodeId];
         if (ctx.epoch !== decisionEpoch || ctx.intent !== 'active' || current.attemptId !== attemptId || current.inputHash !== inputHash || current.status !== 'waiting_input') throw error('STALE_APPROVAL');
@@ -553,7 +809,9 @@ export class WorkflowEngine {
         if (!approved && !branchesOnRejection) current.error = 'Approval rejected';
         record.status = 'running'; append(record, 'approval_decided', { nodeId, attemptId, inputHash, detail: approved ? 'approved' : 'rejected' });
       });
-      if (!approved && !branchesOnRejection) await this._beginFailure(ctx, 'Approval rejected', 'failed'); else this._armTimer(ctx);
+      if (canReworkJump && await this._performStageReworkJump(ctx, node, stage.reworkToStageId, content || 'Approval rejected')) {
+        this._armTimer(ctx);
+      } else if (!approved && !branchesOnRejection) await this._beginFailure(ctx, 'Approval rejected', 'failed'); else this._armTimer(ctx);
       return this.get(runId);
     });
     this._requestPump(); return result;
@@ -571,16 +829,39 @@ export class WorkflowEngine {
   }
   async _fail(ctx, message, target) { await this._lock(ctx, () => this._beginFailure(ctx, message, target)); }
   _finalize(ctx, epoch, target, message) {
-    const pending = [...ctx.active.values()].map(handle => handle.done);
+    const activeHandles = [...ctx.active.values()];
+    const pending = activeHandles.map(handle => handle.done);
     const work = Promise.allSettled(pending).then(() => this._lock(ctx, async () => {
       if (ctx.epoch !== epoch) return this.get(ctx.id);
-      const current = this.get(ctx.id);
-      const uncertain = Object.values(current.nodes).some(state => state.error?.startsWith(UNKNOWN));
+      let current = this.get(ctx.id);
+      if (target === 'budget_exceeded') {
+        const retrySafeNodeIds = activeHandles
+          .filter(h => h.settledOutcome
+            && h.settledOutcome.failure?.retrySafe === true
+            && !h.settledOutcome.failure?.uncertain
+            && h.settledOutcome.failure?.code !== 'EXTERNAL_EFFECT_UNCERTAIN'
+            && current.nodes[h.node.id]?.status === 'cancelled'
+            && String(current.nodes[h.node.id]?.error ?? '').startsWith(UNKNOWN))
+          .map(h => h.node.id);
+        if (retrySafeNodeIds.length > 0) {
+          current = await this._mutate(ctx, record => {
+            for (const nid of retrySafeNodeIds) {
+              if (record.nodes[nid]?.status === 'cancelled' && String(record.nodes[nid]?.error ?? '').startsWith(UNKNOWN)) {
+                record.nodes[nid].error = String(record.nodes[nid].error).slice(UNKNOWN.length).trim() || 'Cancelled after workflow failure';
+              }
+            }
+          });
+        }
+      }
+      const uncertain = hasUncertainEffect(current);
       if (target === 'recovery_required' || uncertain) {
         const run = await this._mutate(ctx, record => { record.status = 'recovery_required'; append(record, 'run_recovery_required', { detail: message }); });
         ctx.intent = 'recovery'; ctx.started = false; return run;
       }
-      const run = await this.store.finishRun(ctx.id, target, undefined, message); ctx.intent = 'finished'; this._notify(run ?? this.get(ctx.id)); return this.get(ctx.id);
+      const run = await this.store.finishRun(ctx.id, target, undefined, message);
+      ctx.intent = 'finished'; ctx.started = false; this._disarmTimer(ctx);
+      if (!ctx.active.size) this.contexts.delete(ctx.id);
+      this._notify(run ?? this.get(ctx.id)); return this.get(ctx.id);
     }));
     ctx.finalizePromise = work;
     work.catch(() => {}); return work;
@@ -588,14 +869,15 @@ export class WorkflowEngine {
   _cancelNodes(record, ctx, reason) {
     for (const [id, state] of Object.entries(record.nodes)) {
       if (!['running', 'waiting_input'].includes(state.status)) continue;
-      const node = ctx.graph.nodes.get(id); const unsafe = state.status === 'running' && EXTERNAL.has(node.type) && !this._safe(record, node);
+      const node = ctx.graph.nodes.get(id); const unsafe = state.status === 'running' && isExternalNode(node) && !this._safe(record, node);
       state.status = 'cancelled'; state.error = unsafe ? `${UNKNOWN} ${reason}` : reason;
       append(record, 'node_interrupted', { nodeId: id, attemptId: state.attemptId, inputHash: state.inputHash, detail: state.error });
     }
   }
   async pause(runId) {
-    const ctx = this._context(runId); const initial = this.get(runId);
+    const initial = this.get(runId);
     if (TERMINAL_RUN.has(initial.status) || initial.status === 'paused' || initial.status === 'recovery_required') return initial;
+    const ctx = this._context(runId);
     if (ctx.pausePromise && ctx.intent === 'pause') return ctx.pausePromise;
     if (ctx.intent === 'stop' || ctx.intent === 'failure') return ctx.finalizePromise ?? this.get(runId);
     ctx.graph ??= compile(initial.snapshot.workflow);
@@ -609,7 +891,7 @@ export class WorkflowEngine {
       await Promise.allSettled(pending);
       return this._lock(ctx, async () => {
         if (ctx.epoch !== epoch || ctx.intent !== 'pause') return this.get(runId);
-        const uncertain = Object.values(this.get(runId).nodes).some(state => state.error?.startsWith(UNKNOWN));
+        const uncertain = hasUncertainEffect(this.get(runId));
         const result = await this._mutate(ctx, record => { record.status = uncertain ? 'recovery_required' : 'paused'; append(record, uncertain ? 'run_recovery_required' : 'run_paused'); });
         if (uncertain) { ctx.intent = 'recovery'; ctx.started = false; }
         return result;
@@ -624,25 +906,32 @@ export class WorkflowEngine {
       const run = this.get(runId);
       if (!['paused', 'recovery_required'].includes(run.status)) throw error('RUN_NOT_RESUMABLE');
       if (ctx.active.size) throw error('EXECUTIONS_STILL_DRAINING');
-      if (Object.values(run.nodes).some(state => state.error?.startsWith(UNKNOWN))) throw error('RECOVERY_RECONCILIATION_REQUIRED', 'Host must reconcile the unknown effect and CAS-update its state before resume');
+      if (hasUncertainEffect(run)) throw error('RECOVERY_RECONCILIATION_REQUIRED', 'Host must reconcile the unknown effect and CAS-update its state before resume');
       ctx.graph = compile(run.snapshot.workflow); this._limits(run);
-      ctx.epoch++; ctx.intent = 'active'; ctx.started = true; ctx.externalWait = false; ctx.finalizePromise = null; ctx.pausePromise = null; ctx.stopPromise = null;
+      const resumeEpoch = ctx.epoch;
+      const resumeIntent = ctx.intent;
+      const updated = await this._mutate(ctx, record => {
+        if (!['paused', 'recovery_required'].includes(record.status)) throw error('RUN_NOT_RESUMABLE');
+        if (hasUncertainEffect(record)) throw error('RECOVERY_RECONCILIATION_REQUIRED', 'Host must reconcile the unknown effect and CAS-update its state before resume');
+        this.canResumeRun?.(record);
+        for (const state of Object.values(record.nodes)) if (state.status === 'cancelled') { state.status = 'pending'; delete state.error; delete state.output; delete state.decision; }
+        record.status = 'running'; delete record.error; append(record, 'run_resumed');
+      });
+      if (ctx.epoch !== resumeEpoch || ctx.intent !== resumeIntent) return updated;
+      ctx.epoch++; ctx.intent = 'active'; ctx.started = true; ctx.externalWaits?.clear(); ctx.externalWait = false; ctx.finalizePromise = null; ctx.pausePromise = null; ctx.stopPromise = null;
       if (run.snapshot?.executionBackend?.id === 'session-first-v1') {
         ctx.remainingMs = Math.max(ctx.remainingMs, this._runBudgetMs(run));
       } else if (ctx.remainingMs <= 0) {
         ctx.remainingMs = this._runBudgetMs(run);
       }
-      const updated = await this._mutate(ctx, record => {
-        for (const state of Object.values(record.nodes)) if (state.status === 'cancelled') { state.status = 'pending'; delete state.error; delete state.output; delete state.decision; }
-        record.status = 'running'; delete record.error; append(record, 'run_resumed');
-      });
       this._armTimer(ctx); return updated;
     });
     this._requestPump(); return result;
   }
   async stop(runId) {
-    const ctx = this._context(runId); const run = this.get(runId);
+    const run = this.get(runId);
     if (TERMINAL_RUN.has(run.status)) return run;
+    const ctx = this._context(runId);
     if (ctx.stopPromise) return ctx.stopPromise;
     if (ctx.intent === 'failure') return ctx.lock.then(() => ctx.finalizePromise ?? this.get(runId));
     ctx.graph ??= compile(run.snapshot.workflow);
@@ -660,14 +949,25 @@ export class WorkflowEngine {
     const records = this.store.list('runs'); const recovered = [];
     for (const record of records) {
       if (TERMINAL_RUN.has(record.status)) continue;
-      const ctx = this._context(record.id); ctx.graph = compile(record.snapshot.workflow);
-      const epoch = this._fence(ctx, 'recovery', 'Host recovery requires manual resume');
-      const pending = [...ctx.active.values()].map(handle => handle.done);
-      await this._lock(ctx, async () => {
-        await this._mutate(ctx, run => { this._cancelNodes(run, ctx, 'Interrupted by recovery'); run.status = 'recovery_required'; run.error = 'Host recovery requires manual resume; inspect effects before continuing'; append(run, 'run_recovery_required'); });
-      });
-      await Promise.allSettled(pending);
-      if (ctx.epoch === epoch) { ctx.started = false; recovered.push(this.get(record.id)); }
+      try {
+        const ctx = this._context(record.id); ctx.graph = compile(record.snapshot.workflow);
+        const epoch = this._fence(ctx, 'recovery', 'Host recovery requires manual resume');
+        const pending = [...ctx.active.values()].map(handle => handle.done);
+        await this._lock(ctx, async () => {
+          await this._mutate(ctx, run => { this._cancelNodes(run, ctx, 'Interrupted by recovery'); run.status = 'recovery_required'; run.error = 'Host recovery requires manual resume; inspect effects before continuing'; append(run, 'run_recovery_required'); });
+        });
+        await Promise.allSettled(pending);
+        if (ctx.epoch === epoch) { ctx.started = false; recovered.push(this.get(record.id)); }
+      } catch (reason) {
+        this.contexts.delete(record.id);
+        try {
+          const failed = await this.store.finishRun(record.id, 'failed', undefined, `Corrupted workflow isolated during recovery: ${describe(reason)}`);
+          this._notify(failed ?? this.get(record.id));
+          recovered.push(failed ?? this.get(record.id));
+        } catch {
+          // Never crash plugin activation on an unrecoverable legacy run.
+        }
+      }
     }
     return recovered;
   }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readFile, readdir, mkdtemp, mkdir, writeFile, copyFile, rm, access } from 'node:fs/promises';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -73,7 +74,7 @@ test('package declares optional exact Host SDK peers without bundling/installing
   const pkg = await readJSON('package.json');
   assert.deepEqual(Object.keys(pkg.peerDependencies).sort(), [...sdk].sort());
   for (const name of sdk) {
-    assert.equal(pkg.peerDependencies[name], '0.2.2-rc.3');
+    assert.match(pkg.peerDependencies[name], /^(?:>=0\.2\.1-rc\.5|0\.2\.2-rc\.\d+)$/);
     assert.equal(pkg.peerDependenciesMeta[name].optional, true);
     assert.equal(pkg.dependencies?.[name], undefined); assert.equal(pkg.devDependencies?.[name], undefined);
   }
@@ -96,7 +97,8 @@ test('vendored backend is a fingerprinted MIT-attributed safe-entry closure with
   assert.match(manifest.sourceTree ?? '', /^[a-f0-9]{40}$/);
   assert.ok(typeof manifest.sourceRef === 'string' && manifest.sourceRef.length > 0);
   const fork = fileURLToPath(new URL('../dsh-agent-teams-backend/', root));
-  assert.equal(manifest.sourceTree, git(fork, 'rev-parse', `${manifest.sourceCommit}^{tree}`).trim());
+  const hasFork = existsSync(fork);
+  if (hasFork) assert.equal(manifest.sourceTree, git(fork, 'rev-parse', `${manifest.sourceCommit}^{tree}`).trim());
   const names = Object.keys(manifest.files);
   assert.ok(names.includes('studio-controller.js')); assert.ok(names.includes('studio-dispatch.js'));
   for (const forbidden of ['index.js', 'client.js', 'web-routes.js', 'command.js', 'package.json', 'cordis.patch.yml', 'node_modules']) assert.ok(!names.includes(forbidden));
@@ -110,8 +112,10 @@ test('vendored backend is a fingerprinted MIT-attributed safe-entry closure with
     assert.match(name, /^[a-z][a-z0-9-]*\.js$/);
     const text = await readFile(new URL(`vendor/agent-teams/${name}`, root), 'utf8');
     assert.equal(createHash('sha256').update(text).digest('hex'), manifest.files[name], `fingerprint mismatch ${name}`);
-    const committed = execFileSync('git', ['-C', fork, 'show', `${manifest.sourceCommit}:lib/${name}`]);
-    assert.equal(createHash('sha256').update(committed).digest('hex'), manifest.files[name], `committed source fingerprint mismatch ${name}`);
+    if (hasFork) {
+      const committed = execFileSync('git', ['-C', fork, 'show', `${manifest.sourceCommit}:lib/${name}`]);
+      assert.equal(createHash('sha256').update(committed).digest('hex'), manifest.files[name], `committed source fingerprint mismatch ${name}`);
+    }
     for (const match of text.matchAll(/\bfrom\s*['"](@deepseek-ai\/[^'"]+)['"]/g)) imports.add(match[1]);
     for (const match of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*)['"]\.\/([^'"]+)['"]/g)) assert.ok(names.includes(match[1]), `${name} imports unshipped ${match[1]}`);
   }

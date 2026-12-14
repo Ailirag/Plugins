@@ -9,6 +9,7 @@ import { evaluateTeamsForTask, normalizeAiTriageResponse, analyzeTaskRequirement
 import { StudioStore, initialState } from '../store.js';
 import { StudioService } from '../studio-service.js';
 import { createBoardExtension, EXTENSION_ID } from '../board-extension.js';
+import { createUnifiedService } from './helpers/unified-board-harness.js';
 
 function createServiceFixture(t, { withAgents = false } = {}) {
   let persisted = initialState();
@@ -201,13 +202,14 @@ test('board-extension rebuilt coordinator modes: orchestrator plans, injects dir
   );
   const wfMap = new Map([['wf-2stage', { id: 'wf-2stage', draftId: 'wf', revision: 1, workflow: twoStageWf }]]);
 
-  const service = {
-    store: {
-      table: (n) => (n === 'teamRevisions' ? teamRevisionsMap : n === 'workflowRevisions' ? wfMap : new Map()),
-      get: (n, id) => (n === 'teamRevisions' ? teamRevisionsMap.get(id) : n === 'workflowRevisions' ? wfMap.get(id) : undefined),
-    },
-    subscribe: () => () => {},
-  };
+  const { service } = createUnifiedService(t, {
+    ctx: { workingDirectory: { defaultDirectory: dir } },
+    teams: [
+      { id: 'orch-r1', draftId: 'orch', revision: 1, team: orchTeam },
+      { id: 'none-r1', draftId: 'none', revision: 1, team: directTeam },
+    ],
+    workflows: [{ id: 'wf-2stage', draftId: 'wf', revision: 1, workflow: twoStageWf }],
+  });
 
   const calls = [];
   const ext = createBoardExtension({

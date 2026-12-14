@@ -23,6 +23,7 @@ import { StudioStore, initialState } from '../store.js';
 import { StudioService } from '../studio-service.js';
 import { validateTeamNext } from '../definitions.js';
 import { apply as applyNext } from '../index-next.js';
+import { createUnifiedService } from './helpers/unified-board-harness.js';
 
 async function exists(p) {
   try {
@@ -179,15 +180,6 @@ test('board-extension executes 2 write-capable cards in parallel via isolated wo
     limits: { maxSteps: 20, timeoutSeconds: 60, maxMessages: 4 },
     policy: { mode: 'project-edit' },
   };
-  const teamRevisionsMap = new Map([['team-dev-r1', { id: 'team-dev-r1', draftId: 'team-dev', revision: 1, team: editTeam }]]);
-  const service = {
-    store: {
-      table: (name) => (name === 'teamRevisions' ? teamRevisionsMap : new Map()),
-      get: (name, id) => (name === 'teamRevisions' ? teamRevisionsMap.get(id) : undefined),
-    },
-    subscribe: () => () => {},
-  };
-
   let concurrentActive = 0;
   let maxConcurrentObserved = 0;
   let releaseBoth;
@@ -195,6 +187,21 @@ test('board-extension executes 2 write-capable cards in parallel via isolated wo
   const arrived = new Set();
 
   const traceStates = new Map();
+  const projRegs = [];
+  const sessionEvents = new Map();
+  const applyAll = (session) => {
+    const events = sessionEvents.get(session.id) ?? [];
+    for (const reg of projRegs) {
+      let state = reg.init();
+      for (const ev of events) state = reg.apply(state, ev);
+      traceStates.set(`${session.id}:${reg.key}`, state);
+    }
+  };
+  const pushEv = (session, type, data) => {
+    if (!sessionEvents.has(session.id)) sessionEvents.set(session.id, []);
+    sessionEvents.get(session.id).push({ type, data, time: Date.now() });
+    applyAll(session);
+  };
   const ctx = {
     workingDirectory: {
       defaultDirectory: repoRoot,
@@ -208,11 +215,11 @@ test('board-extension executes 2 write-capable cards in parallel via isolated wo
     },
     agentPresets: { async mount() {} },
     sessionProjections: {
-      async register({ key }) {
+      async register({ key, init, apply }) {
+        const reg = { key, init, apply };
+        projRegs.push(reg);
         return {
-          stateOf: (session) =>
-            traceStates.get(`${session?.id}:${key}`) ??
-            (key === 'boardStudioTrace' ? { lastText: '', done: false, error: null } : { approval: null }),
+          stateOf: (session) => traceStates.get(`${session?.id}:${key}`) ?? init(),
           dispose() {},
         };
       },
@@ -229,6 +236,7 @@ test('board-extension executes 2 write-capable cards in parallel via isolated wo
           metaCwd: meta?.cwd,
           followup({ content }) {
             const promptText = content?.[0]?.text ?? '';
+            pushEv(session, 'turn/start', {});
             queueMicrotask(async () => {
               if (sessionId.includes('-developer-')) {
                 concurrentActive += 1;
@@ -243,13 +251,11 @@ test('board-extension executes 2 write-capable cards in parallel via isolated wo
                   await Promise.race([bothReady, new Promise((r) => setTimeout(r, 5000))]);
                 }
                 concurrentActive -= 1;
-                traceStates.set(`${sessionId}:boardStudioTrace`, { lastText: 'Implemented in isolated worktree', done: true, error: null });
+                pushEv(session, 'assistant/message', { message: { role: 'assistant', content: [{ type: 'text', text: 'Implemented in isolated worktree' }] } });
+                pushEv(session, 'turn/end', { reason: { kind: 'completed' } });
               } else {
-                traceStates.set(`${sessionId}:boardStudioTrace`, {
-                  lastText: 'VERDICT: {"decision":"accept","reason":"Clean branch commit"}',
-                  done: true,
-                  error: null,
-                });
+                pushEv(session, 'assistant/message', { message: { role: 'assistant', content: [{ type: 'text', text: 'VERDICT: {"decision":"accept","reason":"Clean branch commit"}' }] } });
+                pushEv(session, 'turn/end', { reason: { kind: 'completed' } });
               }
             });
           },
@@ -263,6 +269,12 @@ test('board-extension executes 2 write-capable cards in parallel via isolated wo
       },
     },
   };
+
+  const { service } = createUnifiedService(t, {
+    ctx,
+    teams: [{ id: 'team-dev-r1', draftId: 'team-dev', revision: 1, team: editTeam }],
+  });
+  await service.initialize();
 
   const taskBoard = {
     async apply(_reqId, action) {
@@ -517,9 +529,20 @@ test('StudioService startItem + accept_item and board_intake(worktree: true) sup
   await applyNext({
     effect: (fn) => { cleanups.push(fn()); },
     storageDomain: {
-      open: async (spec) => spec?.name === 'team_studio'
-        ? { table: () => ({ entries: () => [], get: () => undefined, put: async () => {} }), close: async () => {} }
-        : { global: { get: () => structuredClone(nextState), set: async (v) => { nextState = structuredClone(v); } }, close: async () => {} },
+      open: async (spec) => {
+        if (spec?.name === 'team_studio' || spec?.layout === 'per-record') {
+          const tables = new Map();
+          return {
+            table(name) {
+              if (!tables.has(name)) tables.set(name, new Map());
+              const tbl = tables.get(name);
+              return { entries: () => tbl.entries(), keys: () => tbl.keys(), get: (k) => tbl.get(k), get size() { return tbl.size; }, put: async (k, v) => { tbl.set(k, structuredClone(v)); }, delete: async (k) => tbl.delete(k) };
+            },
+            close: async () => {},
+          };
+        }
+        return { global: { get: () => structuredClone(nextState), set: async (v) => { nextState = structuredClone(v); } }, close: async () => {} };
+      },
     },
     sessionProjections: { register: async () => ({ stateOf: () => ({}), dispose: async () => {} }), stateOf: () => undefined },
     on: () => () => {},

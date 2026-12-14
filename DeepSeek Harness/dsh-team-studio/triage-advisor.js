@@ -57,6 +57,7 @@ export const COORDINATOR_PERSONA_PRESETS = [
     titleRu: 'Тимлид-архитектор',
     tools: ['read', 'glob', 'grep'],
     promptRu: 'Ты тимлид-оркестратор. На этапе планирования изучи задачу и проект, выдели ключевые файлы, риски и сформулируй чёткие задания для каждой роли. На этапе приёмки и синтеза проверь доказательства, сопоставь изменения с критериями и выдай объективный вердикт.',
+    promptEn: 'You are an orchestrator lead. During planning, inspect the task and project, identify key files and risks, and assign clear directives to each role. During acceptance and synthesis, verify evidence against the acceptance criteria and issue an objective verdict.',
   },
   {
     id: 'strict-gate',
@@ -65,6 +66,7 @@ export const COORDINATOR_PERSONA_PRESETS = [
     titleRu: 'Лид приёмки',
     tools: ['read', 'glob', 'grep', 'pwsh'],
     promptRu: 'Ты строгий лид приёмки. Проверяй факты, реальные файлы и результаты тестов перед принятием. Если не хватает проверок или есть регрессии — отправляй на доработку (rework) с точным списком замечаний.',
+    promptEn: 'You are a strict QA gatekeeper. Verify real files, facts, and test outputs before accepting. If checks are missing or regressions appear, send back for rework with an exact list of findings.',
   },
   {
     id: 'council-synth',
@@ -73,6 +75,7 @@ export const COORDINATOR_PERSONA_PRESETS = [
     titleRu: 'Модератор совета',
     tools: ['read', 'glob', 'grep'],
     promptRu: 'Ты модератор и синтезатор команды. Сравни аргументы аналитиков и ревьюеров, выяви противоречия, сформулируй единый план решения и оцени его полноту.',
+    promptEn: 'You are the team moderator and synthesizer. Compare findings from analysts and reviewers, resolve contradictions, formulate a unified solution plan, and evaluate its completeness.',
   },
 ];
 
@@ -84,6 +87,7 @@ export const ROLE_PRESETS = [
     titleEn: 'Analyst',
     tools: ['read', 'glob', 'grep'],
     promptRu: 'Изучи задачу и кодовую базу в режиме чтения. Найди релевантные файлы, ограничения и сформулируй пошаговый план реализации.',
+    promptEn: 'Explore the task and codebase in read-only mode. Identify relevant files and constraints, and produce a step-by-step implementation plan.',
   },
   {
     id: 'developer',
@@ -92,6 +96,7 @@ export const ROLE_PRESETS = [
     titleEn: 'Developer',
     tools: ['read', 'glob', 'grep', 'write', 'edit', 'pwsh'],
     promptRu: 'Реализуй задачу аккуратно и минимально необходимыми изменениями. Запусти релевантные тесты/проверки и опиши итог с точными фактами.',
+    promptEn: 'Implement the task with clean, minimal changes. Run relevant tests/checks and report the outcome with exact evidence.',
   },
   {
     id: 'reviewer',
@@ -100,6 +105,7 @@ export const ROLE_PRESETS = [
     titleEn: 'Reviewer',
     tools: ['read', 'glob', 'grep'],
     promptRu: 'Проведи независимое ревью результата на корректность, граничные случаи, безопасность и соответствие критериям приёмки. Не вноси правки сам.',
+    promptEn: 'Perform an independent review for correctness, edge cases, security, and acceptance criteria compliance. Do not edit files yourself.',
   },
   {
     id: 'qa',
@@ -108,6 +114,7 @@ export const ROLE_PRESETS = [
     titleEn: 'QA engineer',
     tools: ['read', 'glob', 'grep', 'pwsh'],
     promptRu: 'Проверь работоспособность решения, запусти тесты и сценарии воспроизведения, зафиксируй точный вывод команд без домыслов.',
+    promptEn: 'Verify the solution works, run tests and reproduction scenarios, and record exact command outputs without guesswork.',
   },
   {
     id: 'architect',
@@ -116,6 +123,7 @@ export const ROLE_PRESETS = [
     titleEn: 'Architect',
     tools: ['read', 'glob', 'grep'],
     promptRu: 'Оцени архитектурные варианты, интерфейсы модулей и долгосрочные риски; предложи чистую структуру решения.',
+    promptEn: 'Evaluate architectural options, module interfaces, and long-term risks; propose a clean solution structure.',
   },
 ];
 

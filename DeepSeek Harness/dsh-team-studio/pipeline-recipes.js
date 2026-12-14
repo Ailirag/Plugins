@@ -30,17 +30,21 @@ export const BUILTIN_PIPELINES = [
     id: 'preset:quick',
     builtin: true,
     name: 'Быстро: один исполнитель',
+    nameEn: 'Quick: single executor',
     description: 'Один этап исполнения и приёмка по политике карточки (авто-лид или человек).',
+    descriptionEn: 'Single execution stage followed by card acceptance policy (auto-lead or human review).',
     stages: [
       {
         id: 'execute',
         title: 'Исполнение',
+        titleEn: 'Execution',
         mode: 'single',
         role: 'executor',
         roles: ['executor'],
         readOnly: false,
         criteriaVisibility: 'inherit',
         prompt: 'Выполни задачу согласно описанию. Проверь результат и кратко опиши внесённые изменения.',
+        promptEn: 'Complete the task according to the description. Verify the result and briefly summarize the changes made.',
         when: { type: 'always' },
         gate: 'none',
         reworkToStageId: '',
@@ -51,17 +55,21 @@ export const BUILTIN_PIPELINES = [
     id: 'preset:feature',
     builtin: true,
     name: 'Фича: анализ → код → ревью',
+    nameEn: 'Feature: analysis → code → review',
     description: 'Исследование без правки файлов, затем реализация и ревью с возвратом на доработку.',
+    descriptionEn: 'Read-only exploration first, then implementation and independent review with rework loop.',
     stages: [
       {
         id: 'analysis',
         title: 'Анализ и план',
+        titleEn: 'Analysis & plan',
         mode: 'single',
         role: 'analyst',
         roles: ['analyst'],
         readOnly: true,
         criteriaVisibility: 'inherit',
         prompt: 'Изучи задачу и кодовую базу (без изменения файлов). Сформулируй план реализации, затрагиваемые файлы и риски.',
+        promptEn: 'Explore the task and codebase (read-only, no file edits). Formulate an implementation plan, affected files, and risks.',
         when: { type: 'always' },
         gate: 'none',
         reworkToStageId: '',
@@ -69,12 +77,14 @@ export const BUILTIN_PIPELINES = [
       {
         id: 'implement',
         title: 'Реализация',
+        titleEn: 'Implementation',
         mode: 'single',
         role: 'developer',
         roles: ['developer'],
         readOnly: false,
         criteriaVisibility: 'inherit',
         prompt: 'Реализуй задачу по плану предыдущего этапа, выполни релевантные проверки и зафиксируй результат.',
+        promptEn: 'Implement the task following the previous stage plan, run relevant checks, and record the result.',
         when: { type: 'always' },
         gate: 'none',
         reworkToStageId: '',
@@ -82,12 +92,14 @@ export const BUILTIN_PIPELINES = [
       {
         id: 'review',
         title: 'Ревью',
+        titleEn: 'Review',
         mode: 'single',
         role: 'reviewer',
         roles: ['reviewer'],
         readOnly: true,
         criteriaVisibility: 'all',
         prompt: 'Проверь реализацию на ошибки, полноту, тесты и соответствие критериям. Выдели критичные замечания и итог.',
+        promptEn: 'Review the implementation for bugs, completeness, tests, and criteria compliance. Highlight critical findings and the final verdict.',
         when: { type: 'always' },
         gate: 'lead',
         reworkToStageId: 'implement',
@@ -98,17 +110,21 @@ export const BUILTIN_PIPELINES = [
     id: 'preset:council',
     builtin: true,
     name: 'Совет ролей (параллельно → вердикт)',
+    nameEn: 'Role council (parallel → verdict)',
     description: 'Несколько ролей независимо разбирают задачу в read-only, затем синтез и вердикт лида.',
+    descriptionEn: 'Multiple roles analyze the task independently in read-only mode, followed by synthesis and lead verdict.',
     stages: [
       {
         id: 'perspectives',
         title: 'Независимый разбор',
+        titleEn: 'Independent perspectives',
         mode: 'parallel',
         role: 'analyst',
         roles: ['analyst', 'reviewer'],
         readOnly: true,
         criteriaVisibility: 'all',
         prompt: 'Проведи независимый анализ задачи (только чтение): варианты решения, риски, ограничения и критерии проверки.',
+        promptEn: 'Perform an independent read-only analysis of the task: solution options, risks, constraints, and verification criteria.',
         when: { type: 'always' },
         gate: 'none',
         reworkToStageId: '',
@@ -116,12 +132,14 @@ export const BUILTIN_PIPELINES = [
       {
         id: 'synthesis',
         title: 'Синтез и решение',
+        titleEn: 'Synthesis & decision',
         mode: 'single',
         role: 'architect',
         roles: ['architect'],
         readOnly: true,
         criteriaVisibility: 'all',
         prompt: 'Сравни выводы участников, разреши противоречия и сформулируй итоговую рекомендацию.',
+        promptEn: 'Compare participant findings, resolve contradictions, and formulate the final recommendation.',
         when: { type: 'always' },
         gate: 'lead',
         reworkToStageId: 'perspectives',
@@ -129,6 +147,94 @@ export const BUILTIN_PIPELINES = [
     ],
   },
 ];
+
+const LEGACY_BUILTIN_META_EN = Object.freeze({
+  'builtin-coordination': {
+    name: 'Свободная координация',
+    nameEn: 'Free coordination',
+    description: '',
+    descriptionEn: '',
+  },
+  'builtin-development': {
+    name: 'Разработка со спецификацией и ревью',
+    nameEn: 'Spec-driven development & review',
+    description: 'OpenSpec planning artifacts, human plan approval, implementation and independent review. Failure never counts as technical success.',
+    descriptionEn: 'OpenSpec planning artifacts, human plan approval, implementation and independent review. Failure never counts as technical success.',
+  },
+});
+
+export function localizedPipelineName(pipelineOrRev, isRu = true) {
+  if (isRu) return pipelineOrRev?.workflow?.name ?? pipelineOrRev?.name ?? '';
+  const idOrDraft = String(pipelineOrRev?.draftId ?? pipelineOrRev?.id ?? '').trim();
+  const presetId = presetIdForDraftId(idOrDraft) ?? (idOrDraft.startsWith('preset:') ? idOrDraft : null);
+  const preset = presetId ? BUILTIN_PIPELINES.find((p) => p.id === presetId) : null;
+  const legacy = LEGACY_BUILTIN_META_EN[idOrDraft] ?? null;
+  const rawName = pipelineOrRev?.workflow !== undefined ? pipelineOrRev.workflow?.name : pipelineOrRev?.name;
+  if (preset && (rawName === preset.name || (rawName === undefined && !pipelineOrRev?.workflow))) {
+    return preset.nameEn;
+  }
+  if (legacy && (rawName === legacy.name || (rawName === undefined && !pipelineOrRev?.workflow))) {
+    return legacy.nameEn;
+  }
+  return pipelineOrRev?.nameEn || (pipelineOrRev?.workflow !== undefined ? pipelineOrRev.workflow?.name : pipelineOrRev?.name) || '';
+}
+
+export function localizedPipelineDescription(pipelineOrRev, isRu = true) {
+  if (isRu) return pipelineOrRev?.workflow?.description ?? pipelineOrRev?.description ?? '';
+  const idOrDraft = String(pipelineOrRev?.draftId ?? pipelineOrRev?.id ?? '').trim();
+  const presetId = presetIdForDraftId(idOrDraft) ?? (idOrDraft.startsWith('preset:') ? idOrDraft : null);
+  const preset = presetId ? BUILTIN_PIPELINES.find((p) => p.id === presetId) : null;
+  const legacy = LEGACY_BUILTIN_META_EN[idOrDraft] ?? null;
+  const rawDesc = pipelineOrRev?.workflow !== undefined ? pipelineOrRev.workflow?.description : pipelineOrRev?.description;
+  if (preset && (rawDesc === preset.description || (rawDesc === undefined && !pipelineOrRev?.workflow))) {
+    return preset.descriptionEn;
+  }
+  if (legacy && (rawDesc === legacy.description || (rawDesc === undefined && !pipelineOrRev?.workflow))) {
+    return legacy.descriptionEn;
+  }
+  return pipelineOrRev?.descriptionEn || (pipelineOrRev?.workflow !== undefined ? pipelineOrRev.workflow?.description : pipelineOrRev?.description) || '';
+}
+
+const BUILTIN_STAGE_TITLES_EN = new Map([
+  ...BUILTIN_PIPELINES.flatMap((p) => p.stages.map((s) => [`${s.id}:${s.title}`, s.titleEn])),
+  ['work:Работа команды', 'Team work'],
+  ['plan:Спецификация и дизайн', 'Spec & design'],
+  ['implement:Реализация', 'Implementation'],
+  ['review:Независимое ревью', 'Independent review'],
+]);
+
+const BUILTIN_STAGE_TITLES_BY_TEXT_EN = new Map([
+  ...BUILTIN_PIPELINES.flatMap((p) => p.stages.map((s) => [s.title, s.titleEn])),
+  ['Работа команды', 'Team work'],
+  ['Спецификация и дизайн', 'Spec & design'],
+  ['Независимое ревью', 'Independent review'],
+]);
+
+export function localizedStageTitle(stage, isRu = true) {
+  if (isRu) return stage?.title ?? '';
+  if (stage?.titleEn) return stage.titleEn;
+  const matched =
+    BUILTIN_STAGE_TITLES_EN.get(`${stage?.id ?? ''}:${stage?.title ?? ''}`) ||
+    BUILTIN_STAGE_TITLES_BY_TEXT_EN.get(stage?.title ?? '');
+  return matched || stage?.title || '';
+}
+
+const BUILTIN_STAGE_PROMPTS_EN = new Map(
+  BUILTIN_PIPELINES.flatMap((p) => p.stages.map((s) => [`${s.id}:${s.prompt}`, s.promptEn])),
+);
+
+const BUILTIN_STAGE_PROMPTS_BY_TEXT_EN = new Map(
+  BUILTIN_PIPELINES.flatMap((p) => p.stages.map((s) => [s.prompt, s.promptEn])),
+);
+
+export function localizedStagePrompt(stage, isRu = true) {
+  if (isRu) return stage?.prompt ?? '';
+  if (stage?.promptEn) return stage.promptEn;
+  const matched =
+    BUILTIN_STAGE_PROMPTS_EN.get(`${stage?.id ?? ''}:${stage?.prompt ?? ''}`) ||
+    BUILTIN_STAGE_PROMPTS_BY_TEXT_EN.get(stage?.prompt ?? '');
+  return matched || stage?.prompt || '';
+}
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
@@ -183,6 +289,16 @@ export function normalizeStage(raw, index = 0, usedIds = new Set()) {
   const criteriaVisibility = CRITERIA_VISIBILITIES.includes(raw?.criteriaVisibility)
     ? raw.criteriaVisibility
     : 'inherit';
+  const checkCommand = String(raw?.checkCommand ?? '').trim().slice(0, 1000);
+  const rawCheckVal = raw?.checkTimeoutSeconds;
+  const parsedCheckTimeout = rawCheckVal !== undefined && rawCheckVal !== null && rawCheckVal !== ''
+    ? Number(rawCheckVal)
+    : NaN;
+  const checkTimeoutSeconds = checkCommand
+    ? (Number.isFinite(parsedCheckTimeout) && parsedCheckTimeout > 0
+        ? Math.max(5, Math.min(3600, Math.trunc(parsedCheckTimeout)))
+        : 300)
+    : undefined;
 
   return {
     id,
@@ -196,6 +312,7 @@ export function normalizeStage(raw, index = 0, usedIds = new Set()) {
     when: normalizeStageWhen(raw?.when),
     gate,
     reworkToStageId: String(raw?.reworkToStageId ?? '').trim().slice(0, 48),
+    ...(checkCommand ? { checkCommand, checkTimeoutSeconds } : {}),
   };
 }
 
@@ -387,7 +504,16 @@ export function compileStagesToWorkflow(meta, rawStages) {
       col += 1;
 
       const joinId = uniqueNodeId(`${stage.id}-join`);
-      nodes.push({ id: joinId, type: 'join', label: `${stage.title}: сбор`, x: 40 + col * 240, y: 140, config: {} });
+      nodes.push({
+        id: joinId,
+        type: 'join',
+        label: `${stage.title}: сбор`,
+        x: 40 + col * 240,
+        y: 140,
+        config: {
+          ...(stage.checkCommand ? { checkCommand: stage.checkCommand, checkTimeoutSeconds: stage.checkTimeoutSeconds ?? 300 } : {}),
+        },
+      });
       connect(branchIds.map((id) => ({ id, when: 'always' })), joinId);
       prevLinks = [{ id: joinId, when: 'always' }];
       col += 1;
@@ -403,6 +529,7 @@ export function compileStagesToWorkflow(meta, rawStages) {
           role: roles[0],
           prompt: stage.prompt || stage.title,
           ...(stage.readOnly ? { readOnly: true } : {}),
+          ...(stage.checkCommand ? { checkCommand: stage.checkCommand, checkTimeoutSeconds: stage.checkTimeoutSeconds ?? 300 } : {}),
           maxAttempts: 1,
         },
       });
@@ -434,7 +561,7 @@ export function compileStagesToWorkflow(meta, rawStages) {
         y: 140,
         config: {
           role: 'lead',
-          prompt: `Проверь результат этапа «${stage.title}» на полноту, качество и соответствие критериям приёмки. Верни JSON-объект { "pass": true/false, "result": "..." }.`,
+          prompt: `Проверь результат этапа «${stage.title}» на полноту, качество и соответствие критериям приёмки. Обязательно зафиксируй явный вердикт: вызови studio_stage_result({ pass: true|false, summary: "..." }), либо заверши ответ строкой VERDICT: PASS / VERDICT: REWORK, либо верни JSON { "pass": true/false, "result": "..." }.`,
           readOnly: true,
           maxAttempts: 1,
         },
@@ -533,6 +660,9 @@ export function extractStagesFromWorkflow(workflow) {
       if (targets.length > 0) {
         targets.forEach((n) => consumed.add(n.id));
         const roles = targets.map((n) => String(n.config?.role ?? 'executor').trim() || 'executor');
+        const joinNode = (outgoing.get(targets[0].id) ?? []).map((tId) => byId.get(tId)).find((n) => n?.type === 'join');
+        const checkCmd = String(joinNode?.config?.checkCommand ?? targets[0]?.config?.checkCommand ?? '').trim();
+        const checkTimeout = Number(joinNode?.config?.checkTimeoutSeconds ?? targets[0]?.config?.checkTimeoutSeconds ?? 300);
         stages.push({
           id: sanitizeStageId(id.replace(/-split$/, ''), `stage-${stages.length + 1}`),
           title: node.label || 'Параллельный этап',
@@ -545,6 +675,7 @@ export function extractStagesFromWorkflow(workflow) {
           when: { type: 'always' },
           gate: 'none',
           reworkToStageId: '',
+          ...(checkCmd ? { checkCommand: checkCmd, checkTimeoutSeconds: checkTimeout } : {}),
         });
         continue;
       }
@@ -571,6 +702,7 @@ export function extractStagesFromWorkflow(workflow) {
         when: { type: 'always' },
         gate: 'none',
         reworkToStageId: '',
+        ...(node.type === 'role' && node.config?.checkCommand ? { checkCommand: String(node.config.checkCommand), checkTimeoutSeconds: Number(node.config.checkTimeoutSeconds ?? 300) } : {}),
       });
     } else if (node.type === 'approval') {
       if (stages.length > 0 && stages[stages.length - 1].gate === 'none') {
@@ -596,6 +728,134 @@ export function extractStagesFromWorkflow(workflow) {
   return normalizeStages(stages);
 }
 
+export function inspectWorkflowStageCompatibility(workflow) {
+  if (Array.isArray(workflow?.stages) && workflow.stages.length > 0) {
+    return { mode: 'stages', lossy: false, reasons: [], unsupportedNodeIds: [] };
+  }
+  const nodes = Array.isArray(workflow?.nodes) ? workflow.nodes : [];
+  const edges = Array.isArray(workflow?.edges) ? workflow.edges : [];
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const outgoing = new Map(nodes.map((n) => [n.id, []]));
+  const incoming = new Map(nodes.map((n) => [n.id, []]));
+  for (const edge of edges) {
+    if (!byId.has(edge.source) || !byId.has(edge.target)) continue;
+    outgoing.get(edge.source).push(edge);
+    incoming.get(edge.target).push(edge);
+  }
+
+  const recognizedLeadGateNodes = new Set();
+  const recognizedLeadGateEdges = new Set();
+  for (const node of nodes) {
+    if (node.type === 'role' && String(node.id).endsWith('-lead-gate') && node.config?.role === 'lead') {
+      const outEdges = outgoing.get(node.id) ?? [];
+      if (outEdges.length === 1 && (outEdges[0].when ?? 'always') === 'always') {
+        const condNode = byId.get(outEdges[0].target);
+        if (condNode?.type === 'condition' && condNode.config?.sourceNodeId === node.id) {
+          const condOut = outgoing.get(condNode.id) ?? [];
+          const passEdge = condOut.find((e) => e.when === 'pass');
+          const failEdge = condOut.find((e) => e.when === 'fail');
+          const failEnd = failEdge ? byId.get(failEdge.target) : null;
+          if (
+            condOut.length === 2 &&
+            passEdge &&
+            failEdge &&
+            failEnd?.type === 'end' &&
+            failEnd.config?.verdict === 'failed' &&
+            (incoming.get(failEnd.id)?.length ?? 0) === 1
+          ) {
+            recognizedLeadGateNodes.add(node.id);
+            recognizedLeadGateNodes.add(condNode.id);
+            recognizedLeadGateNodes.add(failEnd.id);
+            recognizedLeadGateEdges.add(outEdges[0].id);
+            recognizedLeadGateEdges.add(passEdge.id);
+            recognizedLeadGateEdges.add(failEdge.id);
+          }
+        }
+      }
+    }
+  }
+
+  const reasons = [];
+  const unsupportedNodeIds = [];
+  const addReason = (code, nodeId = null) => {
+    if (!reasons.includes(code)) reasons.push(code);
+    if (nodeId && !unsupportedNodeIds.includes(nodeId)) unsupportedNodeIds.push(nodeId);
+  };
+
+  let plainEndCount = 0;
+  let stageCapableNodes = 0;
+
+  for (const node of nodes) {
+    if (['role', 'team', 'approval'].includes(node.type)) stageCapableNodes += 1;
+
+    if (['artifact', 'subflow', 'team'].includes(node.type)) {
+      addReason(`unsupported_node_type:${node.type}`, node.id);
+    }
+    if (node.type === 'condition' && !recognizedLeadGateNodes.has(node.id)) {
+      addReason('unsupported_condition', node.id);
+    }
+    if (node.type === 'end' && !recognizedLeadGateNodes.has(node.id)) {
+      plainEndCount += 1;
+      if (plainEndCount > 1 || node.config?.verdict === 'failed' || Boolean(String(node.config?.message ?? '').trim())) {
+        addReason('custom_end', node.id);
+      }
+    }
+    if (node.type === 'role') {
+      if ((node.config?.maxAttempts ?? 1) > 1 || (node.config?.requiredArtifacts?.length ?? 0) > 0) {
+        addReason('unsupported_node_config', node.id);
+      }
+    }
+    if (node.type === 'parallel') {
+      const outEdges = outgoing.get(node.id) ?? [];
+      const targets = outEdges.map((e) => byId.get(e.target)).filter(Boolean);
+      if (targets.length === 0 || targets.some((t) => t.type !== 'role')) {
+        addReason('parallel_divergence', node.id);
+      } else {
+        const firstPrompt = String(targets[0]?.config?.prompt ?? '');
+        const firstRo = Boolean(targets[0]?.config?.readOnly);
+        if (
+          targets.some(
+            (t) =>
+              Boolean(String(t.config?.checkCommand ?? '').trim()) ||
+              String(t.config?.prompt ?? '') !== firstPrompt ||
+              Boolean(t.config?.readOnly) !== firstRo ||
+              (t.config?.maxAttempts ?? 1) > 1 ||
+              (t.config?.requiredArtifacts?.length ?? 0) > 0,
+          )
+        ) {
+          addReason('parallel_divergence', node.id);
+        }
+      }
+    }
+
+    const outEdges = outgoing.get(node.id) ?? [];
+    const inEdges = incoming.get(node.id) ?? [];
+    if (outEdges.length > 1 && node.type !== 'parallel' && !recognizedLeadGateNodes.has(node.id)) {
+      addReason('branching_topology', node.id);
+    }
+    if (inEdges.length > 1 && node.type !== 'join' && node.type !== 'end') {
+      addReason('converging_topology', node.id);
+    }
+  }
+
+  for (const edge of edges) {
+    if ((edge.when ?? 'always') !== 'always' && !recognizedLeadGateEdges.has(edge.id)) {
+      addReason('conditional_edges', edge.source);
+    }
+  }
+
+  if (stageCapableNodes === 0) {
+    addReason('no_stages');
+  }
+
+  return {
+    mode: 'dag',
+    lossy: reasons.length > 0,
+    reasons,
+    unsupportedNodeIds,
+  };
+}
+
 export function evaluateStageWhen(when, { round = 1, previousOutput = '' } = {}) {
   const norm = normalizeStageWhen(when);
   if (norm.type === 'always') return true;
@@ -606,4 +866,157 @@ export function evaluateStageWhen(when, { round = 1, previousOutput = '' } = {})
   if (norm.type === 'contains') return haystack.includes(needle);
   if (norm.type === 'not_contains') return !haystack.includes(needle);
   return true;
+}
+
+export function extractTaggedJson(text, tag) {
+  const raw = String(text ?? '');
+  if (!raw || !tag) return null;
+  const escaped = String(tag).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const idx = raw.search(new RegExp(`${escaped}\\s*[:=]?\\s*\\{`, 'i'));
+  if (idx < 0) return null;
+  const braceStart = raw.indexOf('{', idx);
+  if (braceStart < 0) return null;
+  let depth = 0;
+  let inString = false;
+  let escapedChar = false;
+  for (let i = braceStart; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (inString) {
+      if (escapedChar) { escapedChar = false; continue; }
+      if (ch === '\\') { escapedChar = true; continue; }
+      if (ch === '"') { inString = false; }
+      continue;
+    }
+    if (ch === '"') { inString = true; continue; }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) {
+        try {
+          const parsed = JSON.parse(raw.slice(braceStart, i + 1));
+          return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+        } catch {
+          return null;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+export function compileWorkflowWithCoordinator(baseWorkflow, team, { useKanbanColumns = false, isInternalFixture = false } = {}) {
+  const mode = team?.coordinatorMode ?? 'none';
+  if (mode !== 'orchestrator' && mode !== 'gatekeeper') return baseWorkflow;
+  if (useKanbanColumns || isInternalFixture) return baseWorkflow;
+  if (!baseWorkflow || !Array.isArray(baseWorkflow.stages) || baseWorkflow.stages.length === 0) return baseWorkflow;
+
+  const nodes = Array.isArray(baseWorkflow.nodes) ? baseWorkflow.nodes.map((n) => structuredClone(n)) : [];
+  const edges = Array.isArray(baseWorkflow.edges) ? baseWorkflow.edges.map((e) => structuredClone(e)) : [];
+  if (nodes.some((n) => n.id === 'lead-plan' || n.id === 'lead-synthesis' || n.id === 'final-gate')) {
+    return baseWorkflow;
+  }
+
+  const startNode = nodes.find((n) => n.type === 'start');
+  const mainEndNode = nodes.find((n) => n.id === 'end') ?? nodes.find((n) => n.type === 'end' && !/-lead-fail$/i.test(n.id));
+  if (!startNode || !mainEndNode) return baseWorkflow;
+
+  const usedNodeIds = new Set(nodes.map((n) => n.id));
+  const usedEdgeIds = new Set(edges.map((e) => e.id));
+  let edgeSeq = edges.length + 1;
+  const nextEdgeId = () => {
+    let id = `edge-${edgeSeq++}`;
+    while (usedEdgeIds.has(id)) id = `edge-${edgeSeq++}`;
+    usedEdgeIds.add(id);
+    return id;
+  };
+
+  if (mode === 'orchestrator' && !usedNodeIds.has('lead-plan')) {
+    const startOutgoing = edges.filter((e) => e.source === startNode.id);
+    if (startOutgoing.length > 0) {
+      nodes.push({
+        id: 'lead-plan',
+        type: 'role',
+        label: 'Планирование лида',
+        x: (startNode.x ?? 40) + 160,
+        y: startNode.y ?? 140,
+        config: {
+          role: 'lead',
+          readOnly: true,
+          prompt: [
+            'Проанализируй задачу и контекст. Составь краткий план выполнения для команды.',
+            'Ответь строкой `ORCHESTRATOR_PLAN: { ... }` (JSON), где:',
+            '- `brief`: краткий бриф/план для всей команды;',
+            '- `roleDirectives`: словарь `{ "<stageId>": "указание для этапа" }` (опционально);',
+            '- `skipStageIds`: массив `["<stageId>"]` этапов, которые не нужны для этой задачи (опционально).',
+          ].join('\n'),
+          maxAttempts: 1,
+        },
+      });
+      usedNodeIds.add('lead-plan');
+      for (const edge of startOutgoing) {
+        edge.source = 'lead-plan';
+      }
+      edges.push({ id: nextEdgeId(), source: startNode.id, target: 'lead-plan', when: 'always' });
+    }
+  }
+
+  const lastStage = baseWorkflow.stages[baseWorkflow.stages.length - 1];
+  const lastStageAlreadyLeadGated = Boolean(
+    lastStage
+    && lastStage.gate === 'lead'
+    && (!lastStage.when || lastStage.when.type === 'always'),
+  );
+  if (!lastStageAlreadyLeadGated) {
+    const gateId = mode === 'orchestrator' ? 'lead-synthesis' : 'final-gate';
+    const condId = `${gateId}-cond`;
+    const failEndId = `${gateId}-fail`;
+    const incomingToMainEnd = edges.filter((e) => e.target === mainEndNode.id);
+    if (incomingToMainEnd.length > 0 && !usedNodeIds.has(gateId) && !usedNodeIds.has(condId) && !usedNodeIds.has(failEndId)) {
+      const gateLabel = mode === 'orchestrator' ? 'Синтез и приёмка лида' : 'Финальный контроль лида';
+      const gatePrompt = mode === 'orchestrator'
+        ? 'Проверь и синтезируй результаты всех этапов. Обязательно зафиксируй явный вердикт: вызови studio_stage_result({ pass: true|false, summary: "..." }), либо заверши ответ строкой VERDICT: PASS / VERDICT: REWORK, либо верни JSON { "pass": true/false, "result": "..." }.'
+        : 'Проверь итоговый результат работы команды на соответствие критериям приёмки. Обязательно зафиксируй явный вердикт: вызови studio_stage_result({ pass: true|false, summary: "..." }), либо заверши ответ строкой VERDICT: PASS / VERDICT: REWORK, либо верни JSON { "pass": true/false, "result": "..." }.';
+      nodes.push(
+        {
+          id: gateId,
+          type: 'role',
+          label: gateLabel,
+          x: mainEndNode.x ?? 800,
+          y: mainEndNode.y ?? 140,
+          config: { role: 'lead', readOnly: true, prompt: gatePrompt, maxAttempts: 1 },
+        },
+        {
+          id: condId,
+          type: 'condition',
+          label: `Вердикт: ${gateLabel}`,
+          x: (mainEndNode.x ?? 800) + 180,
+          y: mainEndNode.y ?? 140,
+          config: { sourceNodeId: gateId, field: 'pass', operator: 'equals', value: true },
+        },
+        {
+          id: failEndId,
+          type: 'end',
+          label: `Отклонено: ${gateLabel}`,
+          x: (mainEndNode.x ?? 800) + 180,
+          y: (mainEndNode.y ?? 140) + 120,
+          config: { verdict: 'failed', message: 'Лид не принял итоговый результат.' },
+        },
+      );
+      mainEndNode.x = (mainEndNode.x ?? 800) + 360;
+      for (const edge of incomingToMainEnd) {
+        edge.target = gateId;
+      }
+      edges.push(
+        { id: nextEdgeId(), source: gateId, target: condId, when: 'always' },
+        { id: nextEdgeId(), source: condId, target: mainEndNode.id, when: 'pass' },
+        { id: nextEdgeId(), source: condId, target: failEndId, when: 'fail' },
+      );
+    }
+  }
+
+  return {
+    ...baseWorkflow,
+    nodes,
+    edges,
+  };
 }

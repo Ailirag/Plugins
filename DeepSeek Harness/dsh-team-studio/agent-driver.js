@@ -225,7 +225,10 @@ export class AgentDriver {
       if (entry.closing || entry.finished || entry.controller.signal.aborted) return 'Managed stage is closed';
       return allowed.has(exec.name) ? undefined : `Role ${profile.name} cannot call ${exec.name}`;
     }));
-    const globals = this.ctx.tools.schemas().map(definition => definition.name);
+    const listToolDefs = typeof this.ctx.tools?.schemas === 'function'
+      ? this.ctx.tools.schemas()
+      : (typeof this.ctx.tools?.getAll === 'function' ? this.ctx.tools.getAll() : []);
+    const globals = listToolDefs.map(definition => definition.name);
     if (globals.length) entry.disposers.push(c.tools.restrict({ deny: globals }));
     // Scoped/ancestor tools may remain advertised by the platform; the exact
     // closed-world guard above remains authoritative for every execution.
@@ -423,7 +426,7 @@ export class AgentDriver {
       try {
         if (value && !failure && this.trace) {
           for (const agent of entry.members.keys()) {
-            const memberError = this.trace.stateOf(agent.session).error;
+            const memberError = this.trace?.stateOf?.(agent.session)?.error;
             // Native concludeTurn/pre-step fencing may end the lead's accepted
             // result turn as "blocked". Only this exact owned completion is
             // expected; worker failures and every other lead error still fail.

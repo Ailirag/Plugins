@@ -6,7 +6,18 @@ export const LEGACY_TEAM_UNAVAILABLE =
   'LEGACY_TEAM_API_UNAVAILABLE: this DSH version removed team creation, messaging and roster from ctx.agentTeams. Legacy Agent Teams runs cannot continue here; start a native run instead.';
 
 export function teamOps(ctx) {
-  const service = ctx?.agentTeams;
+  let service = null;
+  if (typeof ctx?.get === 'function') {
+    try { service = ctx.get('agentTeams') ?? null; } catch {}
+  }
+  if (!service && ctx) {
+    if (typeof ctx.get !== 'function') {
+      try { service = ctx.agentTeams ?? null; } catch {}
+    } else {
+      const desc = Object.getOwnPropertyDescriptor(ctx, 'agentTeams');
+      if (desc && 'value' in desc) service = desc.value ?? null;
+    }
+  }
   const has = (name) => typeof service?.[name] === 'function';
   const refuse = () => {
     throw new Error(LEGACY_TEAM_UNAVAILABLE);

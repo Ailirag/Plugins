@@ -438,893 +438,6 @@
 		};
 	}
 	//#endregion
-	//#region client-task-board.js
-	const COLUMNS = [
-		"backlog",
-		"ready",
-		"running",
-		"review",
-		"done",
-		"blocked"
-	];
-	const MIME = "application/x-dsh-task-card";
-	const FILTERS = [
-		"all",
-		"working",
-		"awaiting",
-		"results",
-		"problems"
-	];
-	const SERVICE_PREFIX = /^\s*\[(?:self-test|помощник|e5 smoke)\]/i;
-	const boardText = {
-		en: {
-			board_all: "All",
-			board_working: "Working",
-			board_awaiting: "Awaiting me",
-			board_results: "Results",
-			board_problems: "Problems",
-			boardSearch: "Search tasks",
-			boardAllTeams: "All teams",
-			boardTeamFilter: "Team",
-			boardShowService: "Show completed service tasks",
-			boardHideService: "Hide completed service tasks",
-			boardServiceHidden: "completed service tasks hidden",
-			boardServiceRule: "Only completed service history with title prefixes [Self-test], [Помощник], [E5 smoke] is hidden. New tasks and active or pending decisions stay visible. Nothing is deleted.",
-			boardShown: "Shown",
-			boardHideEmpty: "Hide empty columns",
-			boardNoMatches: "No matching tasks. Change the filters to see more.",
-			boardMore: "Details and actions",
-			historicalVersion: "Historical version",
-			inspectExecution: "Inspect execution",
-			inspectResult: "Review result",
-			boardRunError: "Execution needs attention. Open the details.",
-			technicalDetails: "Technical details",
-			awaitingTeam: "⏳ Team not selected",
-			awaitingTeamPublish: "⏳ Awaiting team publication",
-			assignTeam: "Select team",
-			boardScenario: "Scenario",
-			upgradeTeamBtn: "⬆ Update to v",
-			openChatBtn: ">_ Chat",
-			waitingChatBanner: "⏸ Waiting for confirmation/reply in chat",
-			openWaitingChatBtn: "⏸ Reply",
-			chatActiveBadge: "💬 Chat active",
-			reworkRoundBadge: "↻ Rework #",
-			cloneCardBtn: "⧉",
-			cloneCardTitle: "Create a new task prefilled from this card",
-			colSessionReuseRole: "💬 role chat",
-			colSessionFresh: "🆕 new chat",
-			colSessionReuseCard: "🔗 shared chat",
-			colReadOnly: "RO",
-			colAutoAdvance: "⏭ auto",
-			colDoneReady: "✓ Stage ready",
-			advanceToBtn: "→",
-			advanceToReviewBtn: "→ Review",
-			rerunStageBtn: "↻ Re-run",
-			returnBacklogBtn: "↩ Inbox",
-			returnBacklogTitle: "Return task to Inbox (Backlog)",
-			moveQuickPlaceholder: "⇄ Move…",
-			statusPillAwaiting: "Awaiting reply",
-			statusPillRunning: "Running",
-			statusPillChatRunning: "Chat running",
-			statusPillProblem: "Attention",
-			statusPillStageDone: "Stage ready",
-			statusPillReview: "In review",
-			statusPillDone: "Done",
-			statusPillReady: "Queued",
-			statusPillBacklog: "Inbox",
-			continueAdoptBtn: "▶ Adopt chat →",
-			continueStageBtn: "▶ Continue:"
-		},
-		ru: {
-			board_all: "Все",
-			board_working: "В работе",
-			board_awaiting: "Ждут меня",
-			board_results: "Результаты",
-			board_problems: "Проблемы",
-			boardSearch: "Поиск задач",
-			boardAllTeams: "Все команды",
-			boardTeamFilter: "Команда",
-			boardShowService: "Показать завершённые служебные задачи",
-			boardHideService: "Скрыть завершённые служебные задачи",
-			boardServiceHidden: "завершённых служебных задач скрыто",
-			boardServiceRule: "Скрыта только завершённая служебная история с префиксами [Self-test], [Помощник], [E5 smoke]. Новые задачи, активные запуски и ожидающие решения остаются видимыми. Ничего не удаляется.",
-			boardShown: "Показано",
-			boardHideEmpty: "Скрыть пустые колонки",
-			boardNoMatches: "Нет подходящих задач. Измените фильтры.",
-			boardMore: "Детали и действия",
-			historicalVersion: "Историческая версия",
-			inspectExecution: "Ход работы",
-			inspectResult: "Результат",
-			boardRunError: "Выполнение требует внимания. Откройте детали.",
-			technicalDetails: "Технические детали",
-			awaitingTeam: "⏳ Команда не выбрана",
-			awaitingTeamPublish: "⏳ Ждёт публикации команды",
-			assignTeam: "Выбрать команду",
-			boardScenario: "Сценарий",
-			upgradeTeamBtn: "⬆ До v",
-			openChatBtn: ">_ Чат",
-			waitingChatBanner: "⏸ Ждёт подтверждения / ответа в чате",
-			openWaitingChatBtn: "⏸ В чат",
-			chatActiveBadge: "💬 Диалог активен",
-			reworkRoundBadge: "↻ Доработка #",
-			cloneCardBtn: "⧉",
-			cloneCardTitle: "Создать новую задачу на основе этой карточки",
-			colSessionReuseRole: "💬 сеанс роли",
-			colSessionFresh: "🆕 отд. сеанс",
-			colSessionReuseCard: "🔗 общ. сеанс",
-			colReadOnly: "RO",
-			colAutoAdvance: "⏭ авто",
-			colDoneReady: "✓ Этап готов",
-			advanceToBtn: "→",
-			advanceToReviewBtn: "→ На проверку",
-			rerunStageBtn: "↻ Повтор",
-			returnBacklogBtn: "↩ Входящие",
-			returnBacklogTitle: "Вернуть задачу во Входящие (бэклог)",
-			moveQuickPlaceholder: "⇄ Куда…",
-			statusPillAwaiting: "Ждёт решения",
-			statusPillRunning: "В работе",
-			statusPillChatRunning: "Сессия работает",
-			statusPillProblem: "Сбой / Блок",
-			statusPillStageDone: "Этап готов",
-			statusPillReview: "На проверке",
-			statusPillDone: "Готово",
-			statusPillReady: "К запуску",
-			statusPillBacklog: "Входящие",
-			continueAdoptBtn: "▶ Учесть чат →",
-			continueStageBtn: "▶ Продолжить:"
-		}
-	};
-	function isOpenableSessionId(id) {
-		const sid = String(id ?? "").trim();
-		return Boolean(sid && !sid.startsWith("team-studio-next-") && !sid.startsWith("team-studio-"));
-	}
-	function cardSessionId(item, run, waitingChat, activeChat) {
-		if (isOpenableSessionId(waitingChat?.sessionId)) return waitingChat.sessionId;
-		if (isOpenableSessionId(activeChat?.sessionId)) return activeChat.sessionId;
-		const execSessions = Array.isArray(run?.executionSessions) ? run.executionSessions : [];
-		for (let i = execSessions.length - 1; i >= 0; i -= 1) if (isOpenableSessionId(execSessions[i]?.sessionId)) return execSessions[i].sessionId;
-		if (isOpenableSessionId(item?.roleSessions?.primary)) return item.roleSessions.primary;
-		for (const sid of Object.values(item?.roleSessions ?? {}).reverse()) if (isOpenableSessionId(sid)) return sid;
-		if (isOpenableSessionId(item?.lastChatTurn?.sessionId)) return item.lastChatTurn.sessionId;
-		return "";
-	}
-	function category(item, run, hasPendingCommand = false, hasWaitingChat = false, hasActiveChat = false) {
-		if (!item.activeRunId && ["backlog", "ready"].includes(item.status)) return "all";
-		if (run?.status === "waiting_input" || hasPendingCommand || hasWaitingChat) return "awaiting";
-		if (hasActiveChat) return "working";
-		if ([
-			"failed",
-			"cancelled",
-			"recovery_required"
-		].includes(run?.status)) return "problems";
-		if (run?.status === "paused") return "awaiting";
-		if (["running", "pending"].includes(run?.status)) return "working";
-		if (run?.status === "succeeded") return "results";
-		if (item.status === "blocked") return "problems";
-		if (item.status === "running") return "working";
-		if (["review", "done"].includes(item.status)) return "results";
-		return "all";
-	}
-	/** Presentation only: action metadata is a hint, never authority or a grant. */
-	function createTaskBoard({ React, h, t, status, humanError }) {
-		const label = (key, fallback) => {
-			const value = t(key);
-			return value && value !== key ? value : fallback;
-		};
-		const reasonText = (reason) => label(`action_${reason}`, {
-			metadata_unavailable: "Actions unavailable. Refresh the board.",
-			stale_metadata: "This card changed. Refresh the board before moving it.",
-			move_forbidden: "The server does not allow moving this card to this column.",
-			action_forbidden: "This action is not currently available."
-		}[reason] ?? String(reason || "This action is not currently available."));
-		const errorText = (error) => humanError ? humanError(error) : error?.message || String(error);
-		return function TaskBoard({ items = [], runs = [], teamRevisions = [], workflowRevisions = [], actionsByItem = {}, pendingCommandRunIds = [], waitingChatByItem = {}, activeChatByItem = {}, busy = false, onMove, onStart, onContinue, onEdit, onClone, onInspect, onAccept, onUpgradeTeam, onOpenSession, selectedItemId }) {
-			const pending = React.useRef(/* @__PURE__ */ new Set());
-			const drag = React.useRef(null);
-			const pointerOrigin = React.useRef(null);
-			const latest = React.useRef(null);
-			const [draggedId, setDraggedId] = React.useState(null);
-			const [pendingIds, setPendingIds] = React.useState([]);
-			const [notice, setNotice] = React.useState("");
-			const [filter, setFilter] = React.useState("all");
-			const [query, setQuery] = React.useState("");
-			const [teamFilter, setTeamFilter] = React.useState("");
-			const [showService, setShowService] = React.useState(false);
-			const [hideEmpty, setHideEmpty] = React.useState(true);
-			const runFor = (item) => runs.find((run) => run.id === (item.activeRunId ?? item.history?.at(-1)));
-			const teamFor = (item) => teamRevisions.find((team) => team.id === item.teamRevisionId);
-			const teamName = (item) => teamFor(item)?.team?.name || runFor(item)?.snapshot?.team?.name || (!item.teamRevisionId ? label("awaitingTeam", boardText.en.awaitingTeam) : label("unnamedTeam", "Unnamed team"));
-			const historicalService = (item) => SERVICE_PREFIX.test(item.title ?? "") && !item.activeRunId && [
-				"review",
-				"done",
-				"blocked"
-			].includes(item.status) && [
-				"succeeded",
-				"failed",
-				"cancelled"
-			].includes(runFor(item)?.status);
-			const serviceCount = items.filter(historicalService).length;
-			const search = query.trim().toLocaleLowerCase();
-			const scope = items.filter((item) => (showService || !historicalService(item)) && (!teamFilter || (teamFilter === "__unassigned__" ? !item.teamRevisionId : item.teamRevisionId === teamFilter)) && (!search || [
-				item.title,
-				item.description,
-				teamName(item)
-			].join(" ").toLocaleLowerCase().includes(search)));
-			const groups = new Map(scope.map((item) => {
-				const run = runFor(item);
-				return [item.id, category(item, run, Boolean(run && pendingCommandRunIds.includes(run.id)), Boolean(waitingChatByItem?.[item.id]), Boolean(activeChatByItem?.[item.id]))];
-			}));
-			const visible = scope.filter((item) => filter === "all" || groups.get(item.id) === filter);
-			const teamsMap = new Map(items.map((item) => [item.teamRevisionId || "__unassigned__", teamName(item)]));
-			const latestByDraft = /* @__PURE__ */ new Map();
-			for (const rev of teamRevisions) {
-				if (!rev?.id) continue;
-				const key = rev.draftId || rev.id;
-				const prev = latestByDraft.get(key);
-				if (!prev || Number(rev.revision ?? 0) > Number(prev.revision ?? 0)) latestByDraft.set(key, rev);
-			}
-			for (const rev of latestByDraft.values()) if (Array.isArray(rev.team?.kanbanColumns) && rev.team.kanbanColumns.length > 0 && !teamsMap.has(rev.id)) teamsMap.set(rev.id, rev.team?.name || rev.id);
-			const teams = [...teamsMap.entries()];
-			const colMap = /* @__PURE__ */ new Map();
-			const collectColsFromTeam = (teamObj) => {
-				for (const col of teamObj?.kanbanColumns ?? []) {
-					const key = `col:${col.id}`;
-					if (!colMap.has(key)) {
-						const roleObj = col.role === "lead" ? teamObj.coordinator : (teamObj.roles ?? []).find((r) => r.name === col.role);
-						colMap.set(key, {
-							key,
-							...col,
-							roleTitle: roleObj?.title || ""
-						});
-					}
-				}
-			};
-			const filteredTeamRev = teamFilter && teamFilter !== "__unassigned__" ? teamRevisions.find((r) => r.id === teamFilter) : null;
-			if (filteredTeamRev) collectColsFromTeam(filteredTeamRev.team);
-			else {
-				for (const rev of latestByDraft.values()) collectColsFromTeam(rev.team);
-				for (const item of scope) {
-					const tRev = teamFor(item);
-					if (tRev) collectColsFromTeam(tRev.team);
-				}
-			}
-			for (const item of scope) if (typeof item.status === "string" && item.status.startsWith("col:") && !colMap.has(item.status)) {
-				const snapTeam = teamFor(item)?.team ?? runFor(item)?.snapshot?.team;
-				const found = (snapTeam?.kanbanColumns ?? []).find((c) => `col:${c.id}` === item.status);
-				if (found) {
-					const roleObj = found.role === "lead" ? snapTeam.coordinator : (snapTeam.roles ?? []).find((r) => r.name === found.role);
-					colMap.set(item.status, {
-						key: item.status,
-						...found,
-						roleTitle: roleObj?.title || ""
-					});
-				} else colMap.set(item.status, {
-					key: item.status,
-					id: item.status.slice(4),
-					title: item.status.slice(4),
-					role: ""
-				});
-			}
-			const hasKanbanCols = colMap.size > 0;
-			const allColumns = hasKanbanCols ? [
-				"backlog",
-				"ready",
-				...colMap.keys(),
-				"running",
-				"review",
-				"done",
-				"blocked"
-			] : COLUMNS;
-			const columnTitle = (colKey, fallbackTeam) => {
-				if (typeof colKey === "string" && colKey.startsWith("col:")) {
-					const cid = colKey.slice(4);
-					return (fallbackTeam?.kanbanColumns ?? []).find((c) => c.id === cid)?.title || colMap.get(colKey)?.title || cid;
-				}
-				return status(colKey);
-			};
-			const displayColumnFor = (item) => {
-				if (typeof item.status === "string" && item.status.startsWith("col:")) return item.status;
-				const run = runFor(item);
-				const hasActiveChat = Boolean(activeChatByItem?.[item.id]);
-				if (item.status === "running" && !hasActiveChat && run?.status === "recovery_required") return "blocked";
-				if (item.status === "blocked" && hasActiveChat) return "running";
-				return item.status;
-			};
-			const columns = allColumns.filter((column) => {
-				if (!hideEmpty || draggedId) return true;
-				if (visible.some((item) => displayColumnFor(item) === column)) return true;
-				if (hasKanbanCols) return column === "backlog" || colMap.has(column) || column === "done";
-				return visible.length === 0 && column === "backlog";
-			});
-			latest.current = {
-				items,
-				actionsByItem,
-				busy,
-				onMove
-			};
-			function metadata(item, source = actionsByItem) {
-				const value = source?.[item.id];
-				if (!value) return { reason: "metadata_unavailable" };
-				if (!Number.isSafeInteger(item.revision) || value.expectedRevision !== item.revision) return { reason: "stale_metadata" };
-				return { value };
-			}
-			function targets(item, source = actionsByItem) {
-				const { value } = metadata(item, source);
-				return value?.move?.allowed === true && Array.isArray(value.move.targets) ? value.move.targets.filter((target) => allColumns.includes(target) && target !== item.status) : [];
-			}
-			function stopDrag() {
-				drag.current = null;
-				pointerOrigin.current = null;
-				setDraggedId(null);
-			}
-			async function move(binding, target) {
-				const current = latest.current;
-				if (pending.current.has(binding.id) || current.busy) return;
-				const item = current.items.find((value) => value.id === binding.id);
-				if (!item || item.revision !== binding.expectedRevision) {
-					setNotice(reasonText("stale_metadata"));
-					return;
-				}
-				const meta = metadata(item, current.actionsByItem);
-				if (!targets(item, current.actionsByItem).includes(target) || typeof current.onMove !== "function") {
-					setNotice(reasonText(meta.reason || meta.value?.move?.reason || "move_forbidden"));
-					return;
-				}
-				pending.current.add(item.id);
-				setPendingIds([...pending.current]);
-				setNotice("");
-				try {
-					await current.onMove({
-						id: item.id,
-						expectedRevision: binding.expectedRevision,
-						status: target
-					});
-					setNotice(label("cardMoved", "Card moved."));
-				} catch (error) {
-					setNotice(errorText(error));
-				} finally {
-					pending.current.delete(item.id);
-					setPendingIds([...pending.current]);
-				}
-			}
-			function internalPayload(event) {
-				const transfer = event.dataTransfer;
-				if (!drag.current || !transfer || transfer.files?.length || !Array.from(transfer.types ?? []).includes(MIME)) return null;
-				try {
-					const value = JSON.parse(transfer.getData(MIME));
-					return value.id === drag.current.id && value.expectedRevision === drag.current.expectedRevision ? drag.current : null;
-				} catch {
-					return null;
-				}
-			}
-			const dragged = items.find((item) => item.id === draggedId);
-			const allowedColumns = dragged && !busy && !pending.current.has(dragged.id) ? targets(dragged) : [];
-			function card(item) {
-				const meta = metadata(item);
-				const allowed = targets(item);
-				const locked = busy || pendingIds.includes(item.id);
-				const moveReason = reasonText(meta.reason || meta.value?.move?.reason || "move_forbidden");
-				const canMove = !locked && allowed.length > 0 && typeof onMove === "function";
-				const runId = item.activeRunId ?? item.history?.at(-1);
-				const run = runs.find((value) => value.id === runId);
-				const team = teamRevisions.find((value) => value.id === item.teamRevisionId);
-				const latestTeamForDraft = team?.draftId ? teamRevisions.filter((value) => value.draftId === team.draftId).sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0))[0] : null;
-				const canUpgradeTeam = Boolean(!locked && !item.activeRunId && meta.value?.edit?.allowed === true && latestTeamForDraft && Number(latestTeamForDraft.revision) > Number(team?.revision ?? 0) && typeof onUpgradeTeam === "function");
-				const workflowRev = item.workflowRevisionId ? workflowRevisions.find((value) => value.id === item.workflowRevisionId) : null;
-				const binding = {
-					id: item.id,
-					expectedRevision: item.revision
-				};
-				const waitingChat = waitingChatByItem?.[item.id] ?? null;
-				const activeChat = activeChatByItem?.[item.id] ?? null;
-				const sessionId = cardSessionId(item, run, waitingChat, activeChat);
-				const hasPendingCommand = Boolean(run && pendingCommandRunIds.includes(run.id));
-				const awaiting = run?.status === "waiting_input" || hasPendingCommand || Boolean(waitingChat);
-				const awaitingPlan = run?.status === "waiting_input" && Object.values(run.nodes ?? {}).some((node) => node?.waitingInput?.kind === "team-plan");
-				const currentStages = (run?.snapshot?.workflow?.nodes ?? []).filter((node) => ["running", "waiting_input"].includes(run?.nodes?.[node.id]?.status)).map((node) => node.label).filter(Boolean);
-				const rawError = run?.error ? String(run.error) : "";
-				const readableError = rawError ? String(errorText(new Error(rawError))).split(/\r?\n/)[0].slice(0, 180) : "";
-				const runError = readableError && !/^[A-Z][A-Z_0-9]+(?::|$)/.test(readableError) ? readableError : rawError ? label("boardRunError", boardText.en.boardRunError) : "";
-				const historical = !team && run?.snapshot?.team?.name;
-				const isColStatus = typeof item.status === "string" && item.status.startsWith("col:");
-				const currentColMeta = isColStatus ? (team?.team?.kanbanColumns ?? []).find((c) => `col:${c.id}` === item.status) ?? colMap.get(item.status) ?? null : null;
-				const runMatchesCurrentCol = Boolean(run && (!isColStatus || run.snapshot?.workflow?.nodes?.some((n) => n.type === "role" && n.config?.columnId === item.status.slice(4))));
-				const redundantRunStatus = !item.activeRunId && run?.status === "succeeded" && ["review", "done"].includes(item.status);
-				const inspectLabel = awaitingPlan ? label("reviewTeamPlan", "Review team plan") : awaiting ? label("awaitingYou", "Awaiting you — inspect") : item.status === "review" || runMatchesCurrentCol && run?.status === "succeeded" ? label("inspectResult", boardText.en.inspectResult) : label("inspectExecution", boardText.en.inspectExecution);
-				const shouldInspect = isColStatus ? Boolean(run && (item.activeRunId || runMatchesCurrentCol)) : !!runId && (item.activeRunId || !["backlog", "ready"].includes(item.status) || meta.value?.start?.allowed !== true);
-				const inspectButton = (primary = false) => h("button", {
-					type: "button",
-					disabled: locked || !onInspect,
-					className: primary ? "primary task-card-primary" : void 0,
-					"data-task-inspect": item.id,
-					"aria-pressed": selectedItemId === item.id,
-					onClick: () => {
-						if (!locked && onInspect) onInspect(item, run);
-					}
-				}, inspectLabel);
-				const openSessionButton = () => sessionId && typeof onOpenSession === "function" ? h("button", {
-					type: "button",
-					className: "tsn-card-chip-btn",
-					"data-open-session": sessionId,
-					title: waitingChat?.question || waitingChat?.tool || "",
-					onClick: () => onOpenSession(sessionId)
-				}, waitingChat ? label("openWaitingChatBtn", boardText.en.openWaitingChatBtn) : label("openChatBtn", boardText.en.openChatBtn)) : null;
-				const cloneButton = () => typeof onClone === "function" ? h("button", {
-					type: "button",
-					disabled: locked,
-					className: "tsn-card-chip-btn",
-					"data-clone-item": item.id,
-					title: label("cloneCardTitle", boardText.en.cloneCardTitle),
-					onClick: () => {
-						if (!locked) onClone(item);
-					}
-				}, label("cloneCardBtn", boardText.en.cloneCardBtn)) : null;
-				const colLabel = columnTitle(item.status, team?.team ?? run?.snapshot?.team);
-				let cardTone = "idle";
-				let statusPillText = `📥 ${label("statusPillBacklog", boardText.en.statusPillBacklog)}`;
-				if (awaiting || run?.status === "paused") {
-					cardTone = "awaiting";
-					statusPillText = `⏸ ${label("statusPillAwaiting", boardText.en.statusPillAwaiting)}`;
-				} else if (Boolean(activeChat)) {
-					cardTone = "running";
-					statusPillText = `● ${isColStatus ? `${colLabel} · ${label("statusPillChatRunning", boardText.en.statusPillChatRunning)}` : label("statusPillChatRunning", boardText.en.statusPillChatRunning)}`;
-				} else if (run?.status === "recovery_required") {
-					cardTone = "problem";
-					statusPillText = `✕ ${isColStatus ? `${colLabel} · ${label("statusPillProblem", boardText.en.statusPillProblem)}` : label("statusPillProblem", boardText.en.statusPillProblem)}`;
-				} else if (Boolean(item.activeRunId) || ["running", "pending"].includes(run?.status) || item.status === "running") {
-					cardTone = "running";
-					statusPillText = `● ${isColStatus ? `${colLabel} · ${label("statusPillRunning", boardText.en.statusPillRunning)}` : label("statusPillRunning", boardText.en.statusPillRunning)}`;
-				} else if (item.status === "blocked" || Boolean(runError) && !["backlog", "ready"].includes(item.status)) {
-					cardTone = "problem";
-					statusPillText = `✕ ${isColStatus ? `${colLabel} · ${label("statusPillProblem", boardText.en.statusPillProblem)}` : label("statusPillProblem", boardText.en.statusPillProblem)}`;
-				} else if (isColStatus && runMatchesCurrentCol && run?.status === "succeeded") {
-					cardTone = "ok";
-					statusPillText = `✓ ${colLabel} · ${label("statusPillStageDone", boardText.en.statusPillStageDone)}`;
-				} else if (item.status === "review") {
-					cardTone = "review";
-					statusPillText = `👁 ${label("statusPillReview", boardText.en.statusPillReview)}`;
-				} else if (item.status === "done") {
-					cardTone = "done";
-					statusPillText = `✓ ${label("statusPillDone", boardText.en.statusPillDone)}`;
-				} else if (isColStatus) {
-					cardTone = "stage";
-					statusPillText = `📍 ${colLabel}`;
-				} else if (item.status === "ready") {
-					cardTone = "stage";
-					statusPillText = `▶ ${label("statusPillReady", boardText.en.statusPillReady)}`;
-				}
-				function action(name, callback, primary = false) {
-					const enabled = !locked && meta.value?.[name]?.allowed === true && typeof callback === "function";
-					const explanation = enabled ? "" : reasonText(meta.reason || meta.value?.[name]?.reason || "action_forbidden");
-					return h("button", {
-						type: "button",
-						disabled: !enabled,
-						title: explanation,
-						className: primary ? "primary task-card-primary" : void 0,
-						onClick: () => enabled && callback(item)
-					}, label(name, name));
-				}
-				function beginDrag(event, fromHandle = false) {
-					const control = (pointerOrigin.current ?? event.target)?.closest?.("button,input,select,textarea,a,summary,label,[role=\"button\"],[contenteditable=\"true\"]");
-					if (!canMove || pending.current.has(item.id) || latest.current.busy || !event.dataTransfer || !fromHandle && control && !control.classList?.contains("task-drag-handle")) {
-						event.preventDefault();
-						return;
-					}
-					event.stopPropagation?.();
-					drag.current = binding;
-					setDraggedId(item.id);
-					setNotice("");
-					event.dataTransfer.clearData();
-					event.dataTransfer.setData(MIME, JSON.stringify(binding));
-					event.dataTransfer.effectAllowed = "move";
-				}
-				return h("article", {
-					key: item.id,
-					draggable: canMove,
-					onPointerDown: (event) => {
-						pointerOrigin.current = event.target;
-					},
-					onDragStart: (event) => beginDrag(event),
-					onDragEnd: stopDrag,
-					onKeyDown: (event) => {
-						if (event.key === "Escape") stopDrag();
-					},
-					className: `task-card task-card--tone-${cardTone}${selectedItemId === item.id ? " task-card--selected" : ""}${pendingIds.includes(item.id) ? " task-card--pending" : ""}`,
-					"data-item-id": item.id,
-					"aria-busy": pendingIds.includes(item.id)
-				}, h("div", { className: "task-card-head" }, h("div", { className: "task-card-head-left" }, h("span", {
-					className: `task-status-pill is-${cardTone}`,
-					"data-card-status": cardTone
-				}, statusPillText), currentColMeta?.role && h("span", { className: "badge badge-info task-role-chip" }, `👤 ${currentColMeta.roleTitle || currentColMeta.role}`)), h("button", {
-					type: "button",
-					className: "task-drag-handle",
-					draggable: canMove,
-					disabled: !canMove,
-					title: canMove ? label("dragCardHelp", "Drag to an allowed column, or use the Move menu.") : moveReason,
-					"aria-label": `${label("dragCard", "Drag card")}: ${item.title}`,
-					onDragStart: (event) => beginDrag(event, true),
-					onDragEnd: stopDrag
-				}, "⠿")), h("h3", null, item.title), h("div", { className: "task-card-summary" }, h("span", { className: "task-card-team" }, team ? `${team.team?.name || label("unnamedTeam", "Unnamed team")} · ${label("publishedRevision", "Published v")}${team.revision}` : historical ? `${historical} · ${label("historicalVersion", boardText.en.historicalVersion)}` : !item.teamRevisionId ? item.pendingTeamDraftId ? label("awaitingTeamPublish", boardText.en.awaitingTeamPublish) : label("awaitingTeam", boardText.en.awaitingTeam) : label("teamUnavailable", "Published team unavailable")), item.workflowRevisionId && !isColStatus && h("span", {
-					className: "badge",
-					"data-card-workflow": item.workflowRevisionId
-				}, `${label("boardScenario", boardText.en.boardScenario)}: ${workflowRev?.workflow?.name || run?.snapshot?.workflow?.name || item.workflowRevisionId}`), (run?.git?.branch || item.worktreeState?.branch || item.git?.enabled) && h("span", {
-					className: "badge badge-ok",
-					"data-card-git-branch": run?.git?.branch || item.worktreeState?.branch || item.git?.branch || "worktree",
-					title: run?.git?.repoRoot || item.worktreeState?.repoRoot || item.git?.repoRoot || item.cwd || ""
-				}, `🌿 ${run?.git?.branch || item.worktreeState?.branch || item.git?.branch || "worktree"}${Number(run?.git?.commitsAhead ?? item.worktreeState?.commitsAhead ?? 0) > 0 ? ` +${run?.git?.commitsAhead ?? item.worktreeState?.commitsAhead}` : ""}`), h("span", { className: "badge" }, `${label("priority", "Priority")}: ${item.priority ?? "—"}`), item.reworkCount > 0 && h("span", { className: "badge badge-info" }, `${label("reworkRoundBadge", boardText.en.reworkRoundBadge)}${item.reworkCount}`), activeChat && h("span", { className: "badge badge-ok" }, label("chatActiveBadge", boardText.en.chatActiveBadge))), waitingChat && h("div", {
-					className: "tsn-triage-card warn",
-					style: {
-						marginTop: "6px",
-						padding: "7px 9px"
-					}
-				}, h("span", { className: "small" }, waitingChat.question || waitingChat.tool ? `${label("waitingChatBanner", boardText.en.waitingChatBanner)}: ${waitingChat.question || waitingChat.tool}` : label("waitingChatBanner", boardText.en.waitingChatBanner))), currentStages.length > 0 && h("p", { className: "task-card-stage small" }, currentStages.join(" · ").slice(0, 180)), runError && !activeChat && (item.activeRunId || !["backlog", "ready"].includes(item.status)) && h("p", { className: "task-card-error error small" }, runError), h("div", { className: "row task-card-actions" }, shouldInspect ? inspectButton(true) : !item.teamRevisionId && typeof onEdit === "function" ? h("button", {
-					type: "button",
-					disabled: locked || meta.value?.edit?.allowed !== true,
-					className: "primary task-card-primary",
-					onClick: () => !locked && meta.value?.edit?.allowed === true && onEdit(item)
-				}, label("assignTeam", boardText.en.assignTeam)) : action("start", onStart, true), !item.activeRunId && meta.value?.nextColumn && typeof onMove === "function" && h("button", {
-					type: "button",
-					disabled: locked,
-					className: "tsn-card-step-btn",
-					"data-advance-column": meta.value.nextColumn.status,
-					onClick: () => move(binding, meta.value.nextColumn.status)
-				}, meta.value.nextColumn.title ? `${label("advanceToBtn", boardText.en.advanceToBtn)} ${meta.value.nextColumn.title}` : label("advanceToReviewBtn", boardText.en.advanceToReviewBtn)), !locked && !activeChat && meta.value?.continueStage?.allowed === true && typeof onContinue === "function" && h("button", {
-					type: "button",
-					className: "tsn-card-step-btn",
-					...meta.value.continueStage.hasChatTurn ? { "data-continue-adopt": item.id } : { "data-continue-stage": item.id },
-					onClick: () => onContinue(item, { adoptChatTurn: Boolean(meta.value.continueStage.hasChatTurn) })
-				}, meta.value.continueStage.hasChatTurn ? `${label("continueAdoptBtn", boardText.en.continueAdoptBtn)} ${meta.value.continueStage.nextLabel || label("statusPillReview", boardText.en.statusPillReview)}` : `${label("continueStageBtn", boardText.en.continueStageBtn)} ${meta.value.continueStage.interruptedLabel}`), shouldInspect && !item.activeRunId && item.status === "blocked" && meta.value?.start?.allowed === true && action("start", onStart, false)), h("div", { className: "task-card-toolbar" }, openSessionButton(), !item.activeRunId && item.status !== "backlog" && allowed.includes("backlog") && typeof onMove === "function" && h("button", {
-					type: "button",
-					disabled: locked,
-					className: "tsn-card-chip-btn",
-					"data-return-backlog": item.id,
-					title: label("returnBacklogTitle", boardText.en.returnBacklogTitle),
-					onClick: () => move(binding, "backlog")
-				}, label("returnBacklogBtn", boardText.en.returnBacklogBtn)), isColStatus && !item.activeRunId && shouldInspect && meta.value?.start?.allowed === true && typeof onStart === "function" && h("button", {
-					type: "button",
-					disabled: locked,
-					className: "tsn-card-chip-btn",
-					"data-rerun-stage": item.id,
-					onClick: () => onStart(item)
-				}, label("rerunStageBtn", boardText.en.rerunStageBtn)), cloneButton(), canUpgradeTeam && h("button", {
-					type: "button",
-					disabled: locked,
-					className: "tsn-card-chip-btn",
-					"data-upgrade-team": latestTeamForDraft.id,
-					onClick: () => !locked && onUpgradeTeam(item, latestTeamForDraft)
-				}, `${label("upgradeTeamBtn", boardText.en.upgradeTeamBtn)}${latestTeamForDraft.revision}`), h("div", { className: "task-card-move" }, h("select", {
-					className: "tsn-card-move-select",
-					value: "",
-					"data-task-move": item.id,
-					disabled: !canMove,
-					"aria-label": `${label("move", "Move")}: ${item.title}`,
-					onChange: (event) => {
-						const target = event.target.value;
-						if (target) return move(binding, target);
-					}
-				}, h("option", { value: "" }, label("moveQuickPlaceholder", boardText.en.moveQuickPlaceholder)), ...allColumns.filter((column) => column !== item.status && (!column.startsWith("col:") || allowed.includes(column) || (team?.team?.kanbanColumns ?? []).some((c) => `col:${c.id}` === column))).map((column) => h("option", {
-					key: column,
-					value: column,
-					disabled: !allowed.includes(column)
-				}, `${columnTitle(column, team?.team ?? run?.snapshot?.team)}${allowed.includes(column) ? "" : ` — ${label("moveNotAllowed", "not allowed")}`}`))))), pendingIds.includes(item.id) && h("p", {
-					className: "small",
-					role: "status"
-				}, label("movingCard", "Saving move…")), h("details", { className: "task-card-secondary" }, h("summary", null, label("boardMore", boardText.en.boardMore)), redundantRunStatus && h("span", { className: "badge" }, `${label("run", "Run")}: ${status(run.status)}`), h("p", { className: "task-card-description small muted" }, String(item.description ?? "")), h("div", { className: "row" }, action("edit", onEdit), shouldInspect && meta.value?.start?.allowed === true && action("start", onStart), !shouldInspect && runId && inspectButton(), (meta.value?.accept?.allowed || item.status === "review") && action("accept", onAccept)), !canMove && !locked && h("p", { className: "small muted task-card-move-reason" }, moveReason), rawError && h("details", { className: "task-card-technical" }, h("summary", null, label("technicalDetails", boardText.en.technicalDetails)), h("pre", null, rawError))));
-			}
-			return h("div", { className: "task-board-wrap" }, h("div", { className: "task-board-toolbar" }, h("div", {
-				className: "task-board-filters",
-				role: "group",
-				"aria-label": label("board", "Task board")
-			}, ...FILTERS.map((key) => h("button", {
-				key,
-				type: "button",
-				className: "task-board-filter",
-				"data-board-filter": key,
-				"aria-pressed": filter === key,
-				onClick: () => {
-					stopDrag();
-					setFilter(key);
-				}
-			}, `${label(`board_${key}`, boardText.en[`board_${key}`])} · ${key === "all" ? scope.length : scope.filter((item) => groups.get(item.id) === key).length}`))), h("input", {
-				type: "search",
-				className: "task-board-search",
-				value: query,
-				placeholder: label("boardSearch", boardText.en.boardSearch),
-				"aria-label": label("boardSearch", boardText.en.boardSearch),
-				onChange: (event) => {
-					stopDrag();
-					setQuery(event.target.value);
-				}
-			}), h("select", {
-				className: "task-board-team-filter",
-				value: teamFilter,
-				"aria-label": label("boardTeamFilter", boardText.en.boardTeamFilter),
-				onChange: (event) => {
-					stopDrag();
-					setTeamFilter(event.target.value);
-				}
-			}, h("option", { value: "" }, label("boardAllTeams", boardText.en.boardAllTeams)), ...teams.map(([id, name]) => h("option", {
-				key: id,
-				value: id
-			}, name))), serviceCount > 0 && h("button", {
-				type: "button",
-				className: "task-board-service-toggle",
-				"aria-pressed": showService,
-				title: label("boardServiceRule", boardText.en.boardServiceRule),
-				onClick: () => {
-					stopDrag();
-					setShowService(!showService);
-				}
-			}, `${label(showService ? "boardHideService" : "boardShowService", showService ? boardText.en.boardHideService : boardText.en.boardShowService)} · ${serviceCount}`), serviceCount > 0 && !showService && h("p", { className: "small muted task-board-service-note" }, `${serviceCount} ${label("boardServiceHidden", boardText.en.boardServiceHidden)}. ${label("boardServiceRule", boardText.en.boardServiceRule)}`), h("label", { className: "check task-board-empty-toggle" }, h("input", {
-				type: "checkbox",
-				checked: hideEmpty,
-				onChange: (event) => setHideEmpty(event.target.checked)
-			}), label("boardHideEmpty", boardText.en.boardHideEmpty)), h("span", { className: "task-board-count" }, `${label("boardShown", boardText.en.boardShown)}: ${visible.length} / ${items.length}`)), visible.length === 0 && h("p", { className: "task-board-empty" }, label("boardNoMatches", boardText.en.boardNoMatches)), h("p", {
-				className: "task-board-notice",
-				role: "status",
-				"aria-live": "polite",
-				"aria-atomic": true
-			}, notice), h("div", {
-				className: "task-board board",
-				"aria-label": label("board", "Task board")
-			}, ...columns.map((column) => {
-				const allowed = allowedColumns.includes(column);
-				const contents = visible.filter((item) => displayColumnFor(item) === column);
-				const colMeta = colMap.get(column);
-				const sessionLabel = colMeta ? label(colMeta.sessionMode === "fresh" ? "colSessionFresh" : colMeta.sessionMode === "reuse_card" ? "colSessionReuseCard" : "colSessionReuseRole", boardText.en[colMeta.sessionMode === "fresh" ? "colSessionFresh" : colMeta.sessionMode === "reuse_card" ? "colSessionReuseCard" : "colSessionReuseRole"]) : "";
-				return h("section", {
-					key: column,
-					"data-column": column,
-					className: `task-column column${dragged ? allowed ? " task-column--allowed" : " task-column--forbidden" : ""}`,
-					onDragOver: (event) => {
-						if (!drag.current || event.dataTransfer?.files?.length || !Array.from(event.dataTransfer?.types ?? []).includes(MIME)) return;
-						event.preventDefault();
-						event.dataTransfer.dropEffect = allowed ? "move" : "none";
-					},
-					onDrop: (event) => {
-						event.preventDefault();
-						const binding = internalPayload(event);
-						stopDrag();
-						if (binding) return move(binding, column);
-					}
-				}, h("h3", null, `${colMeta ? colMeta.title : status(column)} · ${contents.length}`), colMeta && h("div", {
-					className: "row",
-					style: {
-						gap: "4px",
-						marginBottom: "6px"
-					},
-					"data-column-role-meta": colMeta.id
-				}, colMeta.role && h("span", { className: "badge badge-info" }, `👤 ${colMeta.roleTitle || colMeta.role}`), sessionLabel && h("span", { className: "badge" }, sessionLabel), colMeta.readOnly && h("span", { className: "badge" }, label("colReadOnly", boardText.en.colReadOnly)), colMeta.autoAdvance && h("span", { className: "badge badge-ok" }, label("colAutoAdvance", boardText.en.colAutoAdvance))), dragged && h("p", { className: "task-column-drop-hint small" }, allowed ? label("dropCardHere", "Drop here to move") : label("moveNotAllowed", "Move not allowed")), ...contents.map(card));
-			})));
-		};
-	}
-	//#endregion
-	//#region triage-advisor.js
-	/**
-	* Isomorphic Layer-0 AI Task Triage, Coordinator Mode Presets, and Role Templates
-	* for `@local/dsh-team-studio`. Zero Node-only imports so both Host and browser UI can share it.
-	*/
-	const COORDINATOR_MODES = [
-		"orchestrator",
-		"gatekeeper",
-		"none"
-	];
-	const ROLE_TOOL_LIST = [
-		"read",
-		"glob",
-		"grep",
-		"write",
-		"edit",
-		"pwsh"
-	];
-	Object.freeze({
-		analysis: 0,
-		"project-edit": 1,
-		"trusted-exec": 2
-	});
-	function allowedToolForPolicy(mode, tool) {
-		if (mode === "trusted-exec") return ROLE_TOOL_LIST.includes(tool);
-		if (mode === "project-edit") return [
-			"read",
-			"glob",
-			"grep",
-			"write",
-			"edit"
-		].includes(tool);
-		return [
-			"read",
-			"glob",
-			"grep"
-		].includes(tool);
-	}
-	const COORDINATOR_MODE_PRESETS = {
-		orchestrator: {
-			id: "orchestrator",
-			titleRu: "Активный оркестратор",
-			titleEn: "Active orchestrator",
-			badgeRu: "План + контроль + синтез",
-			badgeEn: "Plan + gates + synthesis",
-			descRu: "Сначала декомпозирует задачу, раздаёт адресные директивы ролям, при необходимости пропускает лишние этапы, проверяет гейты и собирает финальный отчёт.",
-			descEn: "Decomposes the task upfront, dispatches tailored role directives, validates stage gates and synthesizes the final result."
-		},
-		gatekeeper: {
-			id: "gatekeeper",
-			titleRu: "Приёмщик гейтов",
-			titleEn: "Gate reviewer",
-			badgeRu: "Проверка гейтов",
-			badgeEn: "Gate verification",
-			descRu: "Не тратит токены на старте, а включается на этапах с контролем лида и при авто-приёмке для вердикта accept / rework.",
-			descEn: "Runs only on lead-gated stages and auto-acceptance to issue an accept/rework verdict."
-		},
-		none: {
-			id: "none",
-			titleRu: "Без координатора",
-			titleEn: "No coordinator",
-			badgeRu: "Прямой конвейер",
-			badgeEn: "Direct pipeline",
-			descRu: "Роли работают напрямую по этапам конвейера без участия лида; результат уходит сразу на приёмку человеку или в Done.",
-			descEn: "Stage roles execute directly without a coordinator step; final output goes straight to human review or Done."
-		}
-	};
-	const COORDINATOR_PERSONA_PRESETS = [
-		{
-			id: "architect-lead",
-			labelRu: "Архитектор-оркестратор",
-			labelEn: "Architect orchestrator",
-			titleRu: "Тимлид-архитектор",
-			tools: [
-				"read",
-				"glob",
-				"grep"
-			],
-			promptRu: "Ты тимлид-оркестратор. На этапе планирования изучи задачу и проект, выдели ключевые файлы, риски и сформулируй чёткие задания для каждой роли. На этапе приёмки и синтеза проверь доказательства, сопоставь изменения с критериями и выдай объективный вердикт."
-		},
-		{
-			id: "strict-gate",
-			labelRu: "Строгий QA-приёмщик",
-			labelEn: "Strict QA gatekeeper",
-			titleRu: "Лид приёмки",
-			tools: [
-				"read",
-				"glob",
-				"grep",
-				"pwsh"
-			],
-			promptRu: "Ты строгий лид приёмки. Проверяй факты, реальные файлы и результаты тестов перед принятием. Если не хватает проверок или есть регрессии — отправляй на доработку (rework) с точным списком замечаний."
-		},
-		{
-			id: "council-synth",
-			labelRu: "Синтезатор мнений",
-			labelEn: "Council synthesizer",
-			titleRu: "Модератор совета",
-			tools: [
-				"read",
-				"glob",
-				"grep"
-			],
-			promptRu: "Ты модератор и синтезатор команды. Сравни аргументы аналитиков и ревьюеров, выяви противоречия, сформулируй единый план решения и оцени его полноту."
-		}
-	];
-	const ROLE_PRESETS = [
-		{
-			id: "analyst",
-			name: "analyst",
-			titleRu: "Аналитик",
-			titleEn: "Analyst",
-			tools: [
-				"read",
-				"glob",
-				"grep"
-			],
-			promptRu: "Изучи задачу и кодовую базу в режиме чтения. Найди релевантные файлы, ограничения и сформулируй пошаговый план реализации."
-		},
-		{
-			id: "developer",
-			name: "developer",
-			titleRu: "Разработчик",
-			titleEn: "Developer",
-			tools: [
-				"read",
-				"glob",
-				"grep",
-				"write",
-				"edit",
-				"pwsh"
-			],
-			promptRu: "Реализуй задачу аккуратно и минимально необходимыми изменениями. Запусти релевантные тесты/проверки и опиши итог с точными фактами."
-		},
-		{
-			id: "reviewer",
-			name: "reviewer",
-			titleRu: "Ревьюер",
-			titleEn: "Reviewer",
-			tools: [
-				"read",
-				"glob",
-				"grep"
-			],
-			promptRu: "Проведи независимое ревью результата на корректность, граничные случаи, безопасность и соответствие критериям приёмки. Не вноси правки сам."
-		},
-		{
-			id: "qa",
-			name: "qa",
-			titleRu: "QA-инженер",
-			titleEn: "QA engineer",
-			tools: [
-				"read",
-				"glob",
-				"grep",
-				"pwsh"
-			],
-			promptRu: "Проверь работоспособность решения, запусти тесты и сценарии воспроизведения, зафиксируй точный вывод команд без домыслов."
-		},
-		{
-			id: "architect",
-			name: "architect",
-			titleRu: "Архитектор",
-			titleEn: "Architect",
-			tools: [
-				"read",
-				"glob",
-				"grep"
-			],
-			promptRu: "Оцени архитектурные варианты, интерфейсы модулей и долгосрочные риски; предложи чистую структуру решения."
-		}
-	];
-	function buildTriageSignature({ title = "", task = "", criteria = "", cwd = "" } = {}) {
-		return JSON.stringify([
-			String(title ?? "").trim(),
-			String(task ?? "").trim(),
-			String(criteria ?? "").trim(),
-			String(cwd ?? "").trim()
-		]);
-	}
-	function normalizeTeamEntry(item) {
-		if (!item || typeof item !== "object") return null;
-		const team = item.team && typeof item.team === "object" ? item.team : null;
-		const name = String(team?.name ?? item.name ?? item.id ?? "").trim();
-		const id = String(item.id ?? "").trim();
-		if (!id || !name) return null;
-		return {
-			id,
-			draftId: String(item.draftId ?? "").trim(),
-			revision: Number(item.revision ?? 1),
-			name,
-			policyMode: String(team?.policy?.mode ?? item.policyMode ?? "analysis"),
-			coordinatorMode: COORDINATOR_MODES.includes(team?.coordinatorMode ?? item.coordinatorMode) ? team?.coordinatorMode ?? item.coordinatorMode : "gatekeeper",
-			coordinatorPrompt: String(team?.coordinator?.prompt ?? ""),
-			coordinatorTools: Array.isArray(team?.coordinator?.tools ?? item.coordinatorTools) ? [...team?.coordinator?.tools ?? item.coordinatorTools] : [],
-			roles: (Array.isArray(team?.roles ?? item.roles) ? team?.roles ?? item.roles : []).map((r) => {
-				const tools = Array.isArray(r?.tools) ? [...r.tools] : r?.hasWrite ? [
-					"read",
-					"glob",
-					"grep",
-					"write",
-					"edit"
-				] : [
-					"read",
-					"glob",
-					"grep"
-				];
-				return {
-					name: String(r?.name ?? "").trim(),
-					title: String(r?.title ?? "").trim(),
-					tools,
-					prompt: String(r?.prompt ?? "")
-				};
-			})
-		};
-	}
-	function isDiagnosticFixture(teamEntry, taskText) {
-		const hay = `${teamEntry.name}\n${teamEntry.draftId}\n${teamEntry.coordinatorPrompt}\n${teamEntry.roles.map((r) => r.prompt).join("\n")}`.toLowerCase();
-		if (!(teamEntry.draftId === "builtin-self-test" || /\[(?:e\d+\s*)?smoke\]|\[self-test\]|facts\.txt|6\s*\*\s*7|только чтение тестового файла|диагностический запуск/.test(hay))) return false;
-		return !/(smoke|self-test|facts\.txt|6\*7|диагностич)/i.test(taskText);
-	}
-	function isSmokeFixture(item) {
-		const norm = normalizeTeamEntry(item);
-		return norm ? isDiagnosticFixture(norm, "") : false;
-	}
-	//#endregion
 	//#region pipeline-recipes.js
 	/**
 	* Isomorphic declarative stage pipelines for `@local/dsh-team-studio`.
@@ -1365,16 +478,20 @@
 			id: "preset:quick",
 			builtin: true,
 			name: "Быстро: один исполнитель",
+			nameEn: "Quick: single executor",
 			description: "Один этап исполнения и приёмка по политике карточки (авто-лид или человек).",
+			descriptionEn: "Single execution stage followed by card acceptance policy (auto-lead or human review).",
 			stages: [{
 				id: "execute",
 				title: "Исполнение",
+				titleEn: "Execution",
 				mode: "single",
 				role: "executor",
 				roles: ["executor"],
 				readOnly: false,
 				criteriaVisibility: "inherit",
 				prompt: "Выполни задачу согласно описанию. Проверь результат и кратко опиши внесённые изменения.",
+				promptEn: "Complete the task according to the description. Verify the result and briefly summarize the changes made.",
 				when: { type: "always" },
 				gate: "none",
 				reworkToStageId: ""
@@ -1384,17 +501,21 @@
 			id: "preset:feature",
 			builtin: true,
 			name: "Фича: анализ → код → ревью",
+			nameEn: "Feature: analysis → code → review",
 			description: "Исследование без правки файлов, затем реализация и ревью с возвратом на доработку.",
+			descriptionEn: "Read-only exploration first, then implementation and independent review with rework loop.",
 			stages: [
 				{
 					id: "analysis",
 					title: "Анализ и план",
+					titleEn: "Analysis & plan",
 					mode: "single",
 					role: "analyst",
 					roles: ["analyst"],
 					readOnly: true,
 					criteriaVisibility: "inherit",
 					prompt: "Изучи задачу и кодовую базу (без изменения файлов). Сформулируй план реализации, затрагиваемые файлы и риски.",
+					promptEn: "Explore the task and codebase (read-only, no file edits). Formulate an implementation plan, affected files, and risks.",
 					when: { type: "always" },
 					gate: "none",
 					reworkToStageId: ""
@@ -1402,12 +523,14 @@
 				{
 					id: "implement",
 					title: "Реализация",
+					titleEn: "Implementation",
 					mode: "single",
 					role: "developer",
 					roles: ["developer"],
 					readOnly: false,
 					criteriaVisibility: "inherit",
 					prompt: "Реализуй задачу по плану предыдущего этапа, выполни релевантные проверки и зафиксируй результат.",
+					promptEn: "Implement the task following the previous stage plan, run relevant checks, and record the result.",
 					when: { type: "always" },
 					gate: "none",
 					reworkToStageId: ""
@@ -1415,12 +538,14 @@
 				{
 					id: "review",
 					title: "Ревью",
+					titleEn: "Review",
 					mode: "single",
 					role: "reviewer",
 					roles: ["reviewer"],
 					readOnly: true,
 					criteriaVisibility: "all",
 					prompt: "Проверь реализацию на ошибки, полноту, тесты и соответствие критериям. Выдели критичные замечания и итог.",
+					promptEn: "Review the implementation for bugs, completeness, tests, and criteria compliance. Highlight critical findings and the final verdict.",
 					when: { type: "always" },
 					gate: "lead",
 					reworkToStageId: "implement"
@@ -1431,34 +556,101 @@
 			id: "preset:council",
 			builtin: true,
 			name: "Совет ролей (параллельно → вердикт)",
+			nameEn: "Role council (parallel → verdict)",
 			description: "Несколько ролей независимо разбирают задачу в read-only, затем синтез и вердикт лида.",
+			descriptionEn: "Multiple roles analyze the task independently in read-only mode, followed by synthesis and lead verdict.",
 			stages: [{
 				id: "perspectives",
 				title: "Независимый разбор",
+				titleEn: "Independent perspectives",
 				mode: "parallel",
 				role: "analyst",
 				roles: ["analyst", "reviewer"],
 				readOnly: true,
 				criteriaVisibility: "all",
 				prompt: "Проведи независимый анализ задачи (только чтение): варианты решения, риски, ограничения и критерии проверки.",
+				promptEn: "Perform an independent read-only analysis of the task: solution options, risks, constraints, and verification criteria.",
 				when: { type: "always" },
 				gate: "none",
 				reworkToStageId: ""
 			}, {
 				id: "synthesis",
 				title: "Синтез и решение",
+				titleEn: "Synthesis & decision",
 				mode: "single",
 				role: "architect",
 				roles: ["architect"],
 				readOnly: true,
 				criteriaVisibility: "all",
 				prompt: "Сравни выводы участников, разреши противоречия и сформулируй итоговую рекомендацию.",
+				promptEn: "Compare participant findings, resolve contradictions, and formulate the final recommendation.",
 				when: { type: "always" },
 				gate: "lead",
 				reworkToStageId: "perspectives"
 			}]
 		}
 	];
+	const LEGACY_BUILTIN_META_EN = Object.freeze({
+		"builtin-coordination": {
+			name: "Свободная координация",
+			nameEn: "Free coordination",
+			description: "",
+			descriptionEn: ""
+		},
+		"builtin-development": {
+			name: "Разработка со спецификацией и ревью",
+			nameEn: "Spec-driven development & review",
+			description: "OpenSpec planning artifacts, human plan approval, implementation and independent review. Failure never counts as technical success.",
+			descriptionEn: "OpenSpec planning artifacts, human plan approval, implementation and independent review. Failure never counts as technical success."
+		}
+	});
+	function localizedPipelineName(pipelineOrRev, isRu = true) {
+		if (isRu) return pipelineOrRev?.workflow?.name ?? pipelineOrRev?.name ?? "";
+		const idOrDraft = String(pipelineOrRev?.draftId ?? pipelineOrRev?.id ?? "").trim();
+		const presetId = presetIdForDraftId(idOrDraft) ?? (idOrDraft.startsWith("preset:") ? idOrDraft : null);
+		const preset = presetId ? BUILTIN_PIPELINES.find((p) => p.id === presetId) : null;
+		const legacy = LEGACY_BUILTIN_META_EN[idOrDraft] ?? null;
+		const rawName = pipelineOrRev?.workflow !== void 0 ? pipelineOrRev.workflow?.name : pipelineOrRev?.name;
+		if (preset && (rawName === preset.name || rawName === void 0 && !pipelineOrRev?.workflow)) return preset.nameEn;
+		if (legacy && (rawName === legacy.name || rawName === void 0 && !pipelineOrRev?.workflow)) return legacy.nameEn;
+		return pipelineOrRev?.nameEn || (pipelineOrRev?.workflow !== void 0 ? pipelineOrRev.workflow?.name : pipelineOrRev?.name) || "";
+	}
+	function localizedPipelineDescription(pipelineOrRev, isRu = true) {
+		if (isRu) return pipelineOrRev?.workflow?.description ?? pipelineOrRev?.description ?? "";
+		const idOrDraft = String(pipelineOrRev?.draftId ?? pipelineOrRev?.id ?? "").trim();
+		const presetId = presetIdForDraftId(idOrDraft) ?? (idOrDraft.startsWith("preset:") ? idOrDraft : null);
+		const preset = presetId ? BUILTIN_PIPELINES.find((p) => p.id === presetId) : null;
+		const legacy = LEGACY_BUILTIN_META_EN[idOrDraft] ?? null;
+		const rawDesc = pipelineOrRev?.workflow !== void 0 ? pipelineOrRev.workflow?.description : pipelineOrRev?.description;
+		if (preset && (rawDesc === preset.description || rawDesc === void 0 && !pipelineOrRev?.workflow)) return preset.descriptionEn;
+		if (legacy && (rawDesc === legacy.description || rawDesc === void 0 && !pipelineOrRev?.workflow)) return legacy.descriptionEn;
+		return pipelineOrRev?.descriptionEn || (pipelineOrRev?.workflow !== void 0 ? pipelineOrRev.workflow?.description : pipelineOrRev?.description) || "";
+	}
+	const BUILTIN_STAGE_TITLES_EN = new Map([
+		...BUILTIN_PIPELINES.flatMap((p) => p.stages.map((s) => [`${s.id}:${s.title}`, s.titleEn])),
+		["work:Работа команды", "Team work"],
+		["plan:Спецификация и дизайн", "Spec & design"],
+		["implement:Реализация", "Implementation"],
+		["review:Независимое ревью", "Independent review"]
+	]);
+	const BUILTIN_STAGE_TITLES_BY_TEXT_EN = new Map([
+		...BUILTIN_PIPELINES.flatMap((p) => p.stages.map((s) => [s.title, s.titleEn])),
+		["Работа команды", "Team work"],
+		["Спецификация и дизайн", "Spec & design"],
+		["Независимое ревью", "Independent review"]
+	]);
+	function localizedStageTitle(stage, isRu = true) {
+		if (isRu) return stage?.title ?? "";
+		if (stage?.titleEn) return stage.titleEn;
+		return BUILTIN_STAGE_TITLES_EN.get(`${stage?.id ?? ""}:${stage?.title ?? ""}`) || BUILTIN_STAGE_TITLES_BY_TEXT_EN.get(stage?.title ?? "") || stage?.title || "";
+	}
+	const BUILTIN_STAGE_PROMPTS_EN = new Map(BUILTIN_PIPELINES.flatMap((p) => p.stages.map((s) => [`${s.id}:${s.prompt}`, s.promptEn])));
+	const BUILTIN_STAGE_PROMPTS_BY_TEXT_EN = new Map(BUILTIN_PIPELINES.flatMap((p) => p.stages.map((s) => [s.prompt, s.promptEn])));
+	function localizedStagePrompt(stage, isRu = true) {
+		if (isRu) return stage?.prompt ?? "";
+		if (stage?.promptEn) return stage.promptEn;
+		return BUILTIN_STAGE_PROMPTS_EN.get(`${stage?.id ?? ""}:${stage?.prompt ?? ""}`) || BUILTIN_STAGE_PROMPTS_BY_TEXT_EN.get(stage?.prompt ?? "") || stage?.prompt || "";
+	}
 	const clone = (value) => JSON.parse(JSON.stringify(value));
 	function sanitizeStageId(raw, fallback = "stage") {
 		return String(raw ?? "").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || fallback;
@@ -1505,6 +697,10 @@
 		const roles = rawRoles.length > 0 ? [...new Set(rawRoles)] : [primaryRole];
 		const gate = STAGE_GATES.includes(raw?.gate) ? raw.gate : "none";
 		const criteriaVisibility = CRITERIA_VISIBILITIES.includes(raw?.criteriaVisibility) ? raw.criteriaVisibility : "inherit";
+		const checkCommand = String(raw?.checkCommand ?? "").trim().slice(0, 1e3);
+		const rawCheckVal = raw?.checkTimeoutSeconds;
+		const parsedCheckTimeout = rawCheckVal !== void 0 && rawCheckVal !== null && rawCheckVal !== "" ? Number(rawCheckVal) : NaN;
+		const checkTimeoutSeconds = checkCommand ? Number.isFinite(parsedCheckTimeout) && parsedCheckTimeout > 0 ? Math.max(5, Math.min(3600, Math.trunc(parsedCheckTimeout))) : 300 : void 0;
 		return {
 			id,
 			title: String(raw?.title ?? "").trim().slice(0, 100) || `Этап ${index + 1}`,
@@ -1516,7 +712,11 @@
 			prompt: String(raw?.prompt ?? "").trim().slice(0, 4e3),
 			when: normalizeStageWhen(raw?.when),
 			gate,
-			reworkToStageId: String(raw?.reworkToStageId ?? "").trim().slice(0, 48)
+			reworkToStageId: String(raw?.reworkToStageId ?? "").trim().slice(0, 48),
+			...checkCommand ? {
+				checkCommand,
+				checkTimeoutSeconds
+			} : {}
 		};
 	}
 	function normalizeStages(rawStages) {
@@ -1692,7 +892,10 @@
 					label: `${stage.title}: сбор`,
 					x: 40 + col * 240,
 					y: 140,
-					config: {}
+					config: { ...stage.checkCommand ? {
+						checkCommand: stage.checkCommand,
+						checkTimeoutSeconds: stage.checkTimeoutSeconds ?? 300
+					} : {} }
 				});
 				connect(branchIds.map((id) => ({
 					id,
@@ -1715,6 +918,10 @@
 						role: roles[0],
 						prompt: stage.prompt || stage.title,
 						...stage.readOnly ? { readOnly: true } : {},
+						...stage.checkCommand ? {
+							checkCommand: stage.checkCommand,
+							checkTimeoutSeconds: stage.checkTimeoutSeconds ?? 300
+						} : {},
 						maxAttempts: 1
 					}
 				});
@@ -1751,7 +958,7 @@
 					y: 140,
 					config: {
 						role: "lead",
-						prompt: `Проверь результат этапа «${stage.title}» на полноту, качество и соответствие критериям приёмки. Верни JSON-объект { "pass": true/false, "result": "..." }.`,
+						prompt: `Проверь результат этапа «${stage.title}» на полноту, качество и соответствие критериям приёмки. Обязательно зафиксируй явный вердикт: вызови studio_stage_result({ pass: true|false, summary: "..." }), либо заверши ответ строкой VERDICT: PASS / VERDICT: REWORK, либо верни JSON { "pass": true/false, "result": "..." }.`,
 						readOnly: true,
 						maxAttempts: 1
 					}
@@ -1861,6 +1068,9 @@
 				if (targets.length > 0) {
 					targets.forEach((n) => consumed.add(n.id));
 					const roles = targets.map((n) => String(n.config?.role ?? "executor").trim() || "executor");
+					const joinNode = (outgoing.get(targets[0].id) ?? []).map((tId) => byId.get(tId)).find((n) => n?.type === "join");
+					const checkCmd = String(joinNode?.config?.checkCommand ?? targets[0]?.config?.checkCommand ?? "").trim();
+					const checkTimeout = Number(joinNode?.config?.checkTimeoutSeconds ?? targets[0]?.config?.checkTimeoutSeconds ?? 300);
 					stages.push({
 						id: sanitizeStageId(id.replace(/-split$/, ""), `stage-${stages.length + 1}`),
 						title: node.label || "Параллельный этап",
@@ -1872,7 +1082,11 @@
 						prompt: String(targets[0]?.config?.prompt ?? ""),
 						when: { type: "always" },
 						gate: "none",
-						reworkToStageId: ""
+						reworkToStageId: "",
+						...checkCmd ? {
+							checkCommand: checkCmd,
+							checkTimeoutSeconds: checkTimeout
+						} : {}
 					});
 					continue;
 				}
@@ -1898,7 +1112,11 @@
 					prompt: String(node.config?.prompt ?? ""),
 					when: { type: "always" },
 					gate: "none",
-					reworkToStageId: ""
+					reworkToStageId: "",
+					...node.type === "role" && node.config?.checkCommand ? {
+						checkCommand: String(node.config.checkCommand),
+						checkTimeoutSeconds: Number(node.config.checkTimeoutSeconds ?? 300)
+					} : {}
 				});
 			} else if (node.type === "approval") if (stages.length > 0 && stages[stages.length - 1].gate === "none") stages[stages.length - 1].gate = "human";
 			else stages.push({
@@ -1917,6 +1135,1906 @@
 		}
 		return normalizeStages(stages);
 	}
+	function inspectWorkflowStageCompatibility(workflow) {
+		if (Array.isArray(workflow?.stages) && workflow.stages.length > 0) return {
+			mode: "stages",
+			lossy: false,
+			reasons: [],
+			unsupportedNodeIds: []
+		};
+		const nodes = Array.isArray(workflow?.nodes) ? workflow.nodes : [];
+		const edges = Array.isArray(workflow?.edges) ? workflow.edges : [];
+		const byId = new Map(nodes.map((n) => [n.id, n]));
+		const outgoing = new Map(nodes.map((n) => [n.id, []]));
+		const incoming = new Map(nodes.map((n) => [n.id, []]));
+		for (const edge of edges) {
+			if (!byId.has(edge.source) || !byId.has(edge.target)) continue;
+			outgoing.get(edge.source).push(edge);
+			incoming.get(edge.target).push(edge);
+		}
+		const recognizedLeadGateNodes = /* @__PURE__ */ new Set();
+		const recognizedLeadGateEdges = /* @__PURE__ */ new Set();
+		for (const node of nodes) if (node.type === "role" && String(node.id).endsWith("-lead-gate") && node.config?.role === "lead") {
+			const outEdges = outgoing.get(node.id) ?? [];
+			if (outEdges.length === 1 && (outEdges[0].when ?? "always") === "always") {
+				const condNode = byId.get(outEdges[0].target);
+				if (condNode?.type === "condition" && condNode.config?.sourceNodeId === node.id) {
+					const condOut = outgoing.get(condNode.id) ?? [];
+					const passEdge = condOut.find((e) => e.when === "pass");
+					const failEdge = condOut.find((e) => e.when === "fail");
+					const failEnd = failEdge ? byId.get(failEdge.target) : null;
+					if (condOut.length === 2 && passEdge && failEdge && failEnd?.type === "end" && failEnd.config?.verdict === "failed" && (incoming.get(failEnd.id)?.length ?? 0) === 1) {
+						recognizedLeadGateNodes.add(node.id);
+						recognizedLeadGateNodes.add(condNode.id);
+						recognizedLeadGateNodes.add(failEnd.id);
+						recognizedLeadGateEdges.add(outEdges[0].id);
+						recognizedLeadGateEdges.add(passEdge.id);
+						recognizedLeadGateEdges.add(failEdge.id);
+					}
+				}
+			}
+		}
+		const reasons = [];
+		const unsupportedNodeIds = [];
+		const addReason = (code, nodeId = null) => {
+			if (!reasons.includes(code)) reasons.push(code);
+			if (nodeId && !unsupportedNodeIds.includes(nodeId)) unsupportedNodeIds.push(nodeId);
+		};
+		let plainEndCount = 0;
+		let stageCapableNodes = 0;
+		for (const node of nodes) {
+			if ([
+				"role",
+				"team",
+				"approval"
+			].includes(node.type)) stageCapableNodes += 1;
+			if ([
+				"artifact",
+				"subflow",
+				"team"
+			].includes(node.type)) addReason(`unsupported_node_type:${node.type}`, node.id);
+			if (node.type === "condition" && !recognizedLeadGateNodes.has(node.id)) addReason("unsupported_condition", node.id);
+			if (node.type === "end" && !recognizedLeadGateNodes.has(node.id)) {
+				plainEndCount += 1;
+				if (plainEndCount > 1 || node.config?.verdict === "failed" || Boolean(String(node.config?.message ?? "").trim())) addReason("custom_end", node.id);
+			}
+			if (node.type === "role") {
+				if ((node.config?.maxAttempts ?? 1) > 1 || (node.config?.requiredArtifacts?.length ?? 0) > 0) addReason("unsupported_node_config", node.id);
+			}
+			if (node.type === "parallel") {
+				const targets = (outgoing.get(node.id) ?? []).map((e) => byId.get(e.target)).filter(Boolean);
+				if (targets.length === 0 || targets.some((t) => t.type !== "role")) addReason("parallel_divergence", node.id);
+				else {
+					const firstPrompt = String(targets[0]?.config?.prompt ?? "");
+					const firstRo = Boolean(targets[0]?.config?.readOnly);
+					if (targets.some((t) => Boolean(String(t.config?.checkCommand ?? "").trim()) || String(t.config?.prompt ?? "") !== firstPrompt || Boolean(t.config?.readOnly) !== firstRo || (t.config?.maxAttempts ?? 1) > 1 || (t.config?.requiredArtifacts?.length ?? 0) > 0)) addReason("parallel_divergence", node.id);
+				}
+			}
+			const outEdges = outgoing.get(node.id) ?? [];
+			const inEdges = incoming.get(node.id) ?? [];
+			if (outEdges.length > 1 && node.type !== "parallel" && !recognizedLeadGateNodes.has(node.id)) addReason("branching_topology", node.id);
+			if (inEdges.length > 1 && node.type !== "join" && node.type !== "end") addReason("converging_topology", node.id);
+		}
+		for (const edge of edges) if ((edge.when ?? "always") !== "always" && !recognizedLeadGateEdges.has(edge.id)) addReason("conditional_edges", edge.source);
+		if (stageCapableNodes === 0) addReason("no_stages");
+		return {
+			mode: "dag",
+			lossy: reasons.length > 0,
+			reasons,
+			unsupportedNodeIds
+		};
+	}
+	//#endregion
+	//#region client-task-board.js
+	const COLUMNS = [
+		"backlog",
+		"ready",
+		"running",
+		"review",
+		"done",
+		"blocked"
+	];
+	const MIME = "application/x-dsh-task-card";
+	const COLUMN_MIME = "application/x-dsh-board-column";
+	const FILTERS = [
+		"all",
+		"working",
+		"awaiting",
+		"results",
+		"problems"
+	];
+	const SERVICE_PREFIX = /^\s*\[(?:self-test|помощник|e5 smoke)\]/i;
+	const boardText = {
+		en: {
+			board_all: "All",
+			board_working: "Working",
+			board_awaiting: "Awaiting me",
+			board_results: "Results",
+			board_problems: "Problems",
+			boardSearch: "Search tasks",
+			boardAllTeams: "All teams",
+			boardTeamFilter: "Team",
+			boardShowService: "Show completed service tasks",
+			boardHideService: "Hide completed service tasks",
+			boardServiceHidden: "completed service tasks hidden",
+			boardServiceRule: "Only completed service history with title prefixes [Self-test], [Помощник], [E5 smoke] is hidden. New tasks and active or pending decisions stay visible. Nothing is deleted.",
+			boardShown: "Shown",
+			boardHideEmpty: "Hide empty columns",
+			boardNoMatches: "No matching tasks. Change the filters to see more.",
+			boardMore: "Details and actions",
+			historicalVersion: "Historical version",
+			inspectExecution: "Inspect execution",
+			inspectResult: "Review result",
+			boardRunError: "Execution needs attention. Open the details.",
+			technicalDetails: "Technical details",
+			awaitingTeam: "⏳ Team not selected",
+			awaitingTeamPublish: "⏳ Awaiting team publication",
+			assignTeam: "Select team",
+			boardScenario: "Scenario",
+			upgradeTeamBtn: "⬆ Update to v",
+			openChatBtn: ">_ Chat",
+			waitingChatBanner: "⏸ Waiting for confirmation/reply in chat",
+			openWaitingChatBtn: "⏸ Reply",
+			chatActiveBadge: "💬 Chat active",
+			reworkRoundBadge: "↻ Rework #",
+			cloneCardBtn: "⧉",
+			cloneCardTitle: "Create a new task prefilled from this card",
+			colSessionReuseRole: "💬 role chat",
+			colSessionFresh: "🆕 new chat",
+			colSessionReuseCard: "🔗 shared chat",
+			colReadOnly: "RO",
+			colAutoAdvance: "⏭ auto",
+			colDoneReady: "✓ Stage ready",
+			advanceToBtn: "→",
+			advanceToReviewBtn: "→ Review",
+			rerunStageBtn: "↻ Re-run",
+			returnBacklogBtn: "↩ Inbox",
+			returnBacklogTitle: "Return task to Inbox (Backlog)",
+			moveQuickPlaceholder: "⇄ Move…",
+			statusPillAwaiting: "Awaiting reply",
+			statusPillRunning: "Running",
+			statusPillChatRunning: "Chat running",
+			statusPillProblem: "Attention",
+			statusPillStageDone: "Stage ready",
+			statusPillReview: "In review",
+			statusPillDone: "Done",
+			statusPillReady: "Queued",
+			statusPillBacklog: "Inbox",
+			continueAdoptBtn: "▶ Adopt chat →",
+			continueStageBtn: "▶ Continue:"
+		},
+		ru: {
+			board_all: "Все",
+			board_working: "В работе",
+			board_awaiting: "Ждут меня",
+			board_results: "Результаты",
+			board_problems: "Проблемы",
+			boardSearch: "Поиск задач",
+			boardAllTeams: "Все команды",
+			boardTeamFilter: "Команда",
+			boardShowService: "Показать завершённые служебные задачи",
+			boardHideService: "Скрыть завершённые служебные задачи",
+			boardServiceHidden: "завершённых служебных задач скрыто",
+			boardServiceRule: "Скрыта только завершённая служебная история с префиксами [Self-test], [Помощник], [E5 smoke]. Новые задачи, активные запуски и ожидающие решения остаются видимыми. Ничего не удаляется.",
+			boardShown: "Показано",
+			boardHideEmpty: "Скрыть пустые колонки",
+			boardNoMatches: "Нет подходящих задач. Измените фильтры.",
+			boardMore: "Детали и действия",
+			historicalVersion: "Историческая версия",
+			inspectExecution: "Ход работы",
+			inspectResult: "Результат",
+			boardRunError: "Выполнение требует внимания. Откройте детали.",
+			technicalDetails: "Технические детали",
+			awaitingTeam: "⏳ Команда не выбрана",
+			awaitingTeamPublish: "⏳ Ждёт публикации команды",
+			assignTeam: "Выбрать команду",
+			boardScenario: "Сценарий",
+			upgradeTeamBtn: "⬆ До v",
+			openChatBtn: ">_ Чат",
+			waitingChatBanner: "⏸ Ждёт подтверждения / ответа в чате",
+			openWaitingChatBtn: "⏸ В чат",
+			chatActiveBadge: "💬 Диалог активен",
+			reworkRoundBadge: "↻ Доработка #",
+			cloneCardBtn: "⧉",
+			cloneCardTitle: "Создать новую задачу на основе этой карточки",
+			colSessionReuseRole: "💬 сеанс роли",
+			colSessionFresh: "🆕 отд. сеанс",
+			colSessionReuseCard: "🔗 общ. сеанс",
+			colReadOnly: "RO",
+			colAutoAdvance: "⏭ авто",
+			colDoneReady: "✓ Этап готов",
+			advanceToBtn: "→",
+			advanceToReviewBtn: "→ На проверку",
+			rerunStageBtn: "↻ Повтор",
+			returnBacklogBtn: "↩ Входящие",
+			returnBacklogTitle: "Вернуть задачу во Входящие (бэклог)",
+			moveQuickPlaceholder: "⇄ Куда…",
+			statusPillAwaiting: "Ждёт решения",
+			statusPillRunning: "В работе",
+			statusPillChatRunning: "Сессия работает",
+			statusPillProblem: "Сбой / Блок",
+			statusPillStageDone: "Этап готов",
+			statusPillReview: "На проверке",
+			statusPillDone: "Готово",
+			statusPillReady: "К запуску",
+			statusPillBacklog: "Входящие",
+			continueAdoptBtn: "▶ Учесть чат →",
+			continueStageBtn: "▶ Продолжить:"
+		}
+	};
+	boardText.en = {
+		...boardText.en,
+		boardColumnsBtn: "⚙ Columns",
+		boardColumnsTitle: "Board columns",
+		boardColumnsScope: "View",
+		boardColumnsScopeDefault: "Default view (all teams)",
+		boardColumnsScopeTeam: "Team-specific view",
+		boardColumnSystem: "System",
+		boardColumnHiddenCount: "In hidden columns",
+		boardColumnShowHidden: "show",
+		boardColumnsHiddenHint: "Cards in hidden columns are kept, never deleted. Showing the columns reveals them.",
+		boardColumnsReset: "Reset to default",
+		boardColumnsPresetAll: "All columns",
+		boardColumnsPresetKanban: "Kanban focus",
+		boardColumnsPresetCompact: "Compact control",
+		boardColumnsCustomTitle: "Custom title",
+		boardColumnsDragHint: "Drag a column header to reorder. Cards in hidden columns are kept, not deleted.",
+		boardColumnUp: "Move column up",
+		boardColumnDown: "Move column down"
+	};
+	boardText.ru = {
+		...boardText.ru,
+		boardColumnsBtn: "⚙ Колонки",
+		boardColumnsTitle: "Колонки доски",
+		boardColumnsScope: "Вид",
+		boardColumnsScopeDefault: "Общий вид (все команды)",
+		boardColumnsScopeTeam: "Вид для этой команды",
+		boardColumnSystem: "Системная",
+		boardColumnHiddenCount: "В скрытых колонках",
+		boardColumnShowHidden: "показать",
+		boardColumnsHiddenHint: "Карточки в скрытых колонках сохраняются, а не удаляются. Показ колонок возвращает их на доску.",
+		boardColumnsReset: "Сбросить по умолчанию",
+		boardColumnsPresetAll: "Все колонки",
+		boardColumnsPresetKanban: "Фокус на ролевом канбане",
+		boardColumnsPresetCompact: "Компактный контроль",
+		boardColumnsCustomTitle: "Своё название",
+		boardColumnsDragHint: "Перетащите заголовок колонки, чтобы изменить порядок. Карточки в скрытых колонках сохраняются, а не удаляются.",
+		boardColumnUp: "Переместить колонку выше",
+		boardColumnDown: "Переместить колонку ниже",
+		boardArchiveBtn: "Архив",
+		boardArchiveDaysLabel: "Убирать «Готово»/«Блок» с доски через",
+		boardArchiveDaysSuffix: "дн. (0 — не убирать)",
+		boardArchiveDaysHint: "Карточки уходят в архив: история сохраняется, возврат кнопкой в «Архиве».",
+		boardRestoreBtn: "↩ Вернуть на доску",
+		boardArchivedBadge: "🗄 В архиве",
+		boardTimeNow: "сейчас",
+		boardTimeMinutes: "мин",
+		boardTimeHours: "ч",
+		boardTimeDays: "дн"
+	};
+	boardText.en = {
+		...boardText.en,
+		boardArchiveBtn: "Archive",
+		boardArchiveDaysLabel: "Archive done/blocked cards after",
+		boardArchiveDaysSuffix: "days (0 — keep forever)",
+		boardArchiveDaysHint: "Cards move to the archive: history is kept, restore from the Archive view.",
+		boardRestoreBtn: "↩ Restore to board",
+		boardArchivedBadge: "🗄 Archived",
+		boardArchiveCardBtn: "🗄 Archive",
+		boardArchiveCardTitle: "Move card off the board to Archive (restorable)",
+		boardDeleteCardBtn: "🗑 Delete",
+		boardDeleteCardTitle: "Permanently delete this card and its run history",
+		boardDeleteCardConfirm: "Permanently delete this task and all its run history? This cannot be undone.",
+		boardTimeNow: "now",
+		boardTimeMinutes: "m",
+		boardTimeHours: "h",
+		boardTimeDays: "d",
+		boardNoTasksYet: "No tasks yet. Click \"New task\" above or send a task from chat.",
+		priorityLabel: "Priority",
+		cwdBusyHint: "Folder is busy with another write task — enable Git worktree or wait until it finishes.",
+		recoveryCardHint: "Interrupted run requires recovery — open to resume or stop and free folder.",
+		quickAddPlaceholder: "Quick add to Inbox…",
+		quickAddSubmit: "Add",
+		acceptCardBtn: "✓ Accept result",
+		acceptCardTitle: "Accept execution result and move to Done",
+		boardBulkArchiveDone: "Archive Done",
+		boardClearArchiveBtn: "Clear archive",
+		boardClearArchiveConfirm: "Permanently delete all archived cards and their run history? This cannot be undone.",
+		cancelItemBtn: "Cancel task",
+		cancelItemTitle: "Cancel active run or move task to Blocked",
+		cancelItemConfirm: "Cancel this task? Active execution will be stopped and the task moved to Blocked.",
+		boardSortLabel: "Sort",
+		boardSortTime: "By time",
+		boardSortPriority: "By priority",
+		boardSortActivity: "By activity",
+		boardResetFilters: "Reset filters",
+		boardCompactBtn: "Compact",
+		colAutoStart: "▶ Auto-start",
+		archiveInspectBtn: "Open history",
+		undoArchiveBanner: "Archived:",
+		undoBtn: "Undo",
+		confirmTitle: "Confirm action"
+	};
+	boardText.ru = {
+		...boardText.ru,
+		boardArchiveCardBtn: "🗄 В архив",
+		boardArchiveCardTitle: "Убрать карточку с доски в архив (можно вернуть)",
+		boardDeleteCardBtn: "🗑 Удалить",
+		boardDeleteCardTitle: "Удалить карточку и всю её историю запусков навсегда",
+		boardDeleteCardConfirm: "Удалить задачу и всю её историю запусков навсегда? Это действие нельзя отменить.",
+		boardNoTasksYet: "Задач пока нет. Нажмите «Новая задача» выше или отправьте задачу из чата.",
+		priorityLabel: "Приоритет",
+		cwdBusyHint: "Папка занята другой пишущей задачей — включите Git-ветку (worktree) или дождитесь завершения.",
+		recoveryCardHint: "Запуск прерван и требует восстановления — откройте карточку, чтобы продолжить или остановить.",
+		quickAddPlaceholder: "Быстро добавить задачу во «Входящие»…",
+		quickAddSubmit: "Добавить",
+		acceptCardBtn: "✓ Принять результат",
+		acceptCardTitle: "Принять результат выполнения и перенести в Готово",
+		boardBulkArchiveDone: "В архив готовые",
+		boardClearArchiveBtn: "Очистить архив",
+		boardClearArchiveConfirm: "Удалить все архивные карточки и их историю навсегда? Это действие нельзя отменить.",
+		cancelItemBtn: "Отменить задачу",
+		cancelItemTitle: "Остановить активный запуск или перенести задачу в Заблокировано",
+		cancelItemConfirm: "Отменить задачу? Активный запуск будет остановлен, а карточка перенесена в «Блок».",
+		boardSortLabel: "Сортировка",
+		boardSortTime: "По времени",
+		boardSortPriority: "По приоритету",
+		boardSortActivity: "По активности",
+		boardResetFilters: "Сбросить фильтры",
+		boardCompactBtn: "Компактно",
+		colAutoStart: "▶ Автозапуск",
+		archiveInspectBtn: "Открыть историю",
+		undoArchiveBanner: "Убрано в архив:",
+		undoBtn: "Отменить",
+		confirmTitle: "Подтверждение"
+	};
+	/** Time the card entered its current column; drives card labels, within-column sorting and the archive sweep. */
+	function cardTimeOf(item) {
+		const value = item?.statusChangedAt ?? item?.updatedAt ?? item?.createdAt;
+		return Number.isFinite(value) ? value : 0;
+	}
+	/** Compact relative age: "now", "7 m", "3 h", "12 d", then a locale date for older cards. */
+	function relativeBoardTime(at, label) {
+		const diff = Math.max(0, Date.now() - at);
+		if (diff < 6e4) return label("boardTimeNow", "now");
+		if (diff < 36e5) return `${Math.floor(diff / 6e4)} ${label("boardTimeMinutes", "m")}`;
+		if (diff < 864e5) return `${Math.floor(diff / 36e5)} ${label("boardTimeHours", "h")}`;
+		if (diff < 30 * 864e5) return `${Math.floor(diff / 864e5)} ${label("boardTimeDays", "d")}`;
+		try {
+			return new Date(at).toLocaleDateString();
+		} catch {
+			return String(at);
+		}
+	}
+	/** Merge a saved column order into the currently known columns: stale keys drop, new keys append in default order. */
+	function mergeBoardColumnOrder(defaultColumns, columnOrder) {
+		const base = [...defaultColumns];
+		if (!Array.isArray(columnOrder) || columnOrder.length === 0) return base;
+		const known = new Set(base);
+		const ordered = [];
+		for (const key of columnOrder) if (known.has(key) && !ordered.includes(key)) ordered.push(key);
+		for (const key of base) if (!ordered.includes(key)) ordered.push(key);
+		return ordered;
+	}
+	function isOpenableSessionId(id) {
+		const sid = String(id ?? "").trim();
+		return Boolean(sid && !sid.startsWith("team-studio-next-") && !sid.startsWith("team-studio-"));
+	}
+	function cardSessionId(item, run, waitingChat, activeChat) {
+		if (isOpenableSessionId(waitingChat?.sessionId)) return waitingChat.sessionId;
+		if (isOpenableSessionId(activeChat?.sessionId)) return activeChat.sessionId;
+		const execSessions = Array.isArray(run?.executionSessions) ? run.executionSessions : [];
+		for (let i = execSessions.length - 1; i >= 0; i -= 1) if (isOpenableSessionId(execSessions[i]?.sessionId)) return execSessions[i].sessionId;
+		if (isOpenableSessionId(item?.roleSessions?.primary)) return item.roleSessions.primary;
+		for (const sid of Object.values(item?.roleSessions ?? {}).reverse()) if (isOpenableSessionId(sid)) return sid;
+		if (isOpenableSessionId(item?.lastChatTurn?.sessionId)) return item.lastChatTurn.sessionId;
+		return "";
+	}
+	function category(item, run, hasPendingCommand = false, hasWaitingChat = false, hasActiveChat = false) {
+		if (!item.activeRunId && ["backlog", "ready"].includes(item.status)) return "all";
+		if (run?.status === "waiting_input" || hasPendingCommand || hasWaitingChat) return "awaiting";
+		if (hasActiveChat) return "working";
+		if ([
+			"failed",
+			"cancelled",
+			"recovery_required"
+		].includes(run?.status)) return "problems";
+		if (run?.status === "paused") return "awaiting";
+		if (["running", "pending"].includes(run?.status)) return "working";
+		if (run?.status === "succeeded") return "results";
+		if (item.status === "blocked") return "problems";
+		if (item.status === "running") return "working";
+		if (["review", "done"].includes(item.status)) return "results";
+		return "all";
+	}
+	const BOARD_PREFS_KEY = "teamStudio.boardPrefs";
+	function readBoardPrefs() {
+		try {
+			const raw = globalThis.window?.localStorage?.getItem(BOARD_PREFS_KEY);
+			if (!raw) return {};
+			const parsed = JSON.parse(raw);
+			return parsed && typeof parsed === "object" ? parsed : {};
+		} catch {
+			return {};
+		}
+	}
+	function writeBoardPrefs(next) {
+		try {
+			globalThis.window?.localStorage?.setItem(BOARD_PREFS_KEY, JSON.stringify(next));
+		} catch {}
+	}
+	function formatDurationCompact(ms) {
+		if (!Number.isFinite(ms) || ms < 0) return "";
+		const totalSec = Math.round(ms / 1e3);
+		if (totalSec < 1) return "<1s";
+		if (totalSec < 60) return `${totalSec}s`;
+		const mins = Math.floor(totalSec / 60);
+		const secs = totalSec % 60;
+		if (mins < 60) return secs > 0 ? `${mins}m ${secs}s` : `${mins}m`;
+		const hrs = Math.floor(mins / 60);
+		const remMins = mins % 60;
+		return remMins > 0 ? `${hrs}h ${remMins}m` : `${hrs}h`;
+	}
+	/** Presentation only: action metadata is a hint, never authority or a grant. */
+	function createTaskBoard({ React, h, t, status, humanError }) {
+		const label = (key, fallback) => {
+			const value = t(key);
+			return value && value !== key ? value : fallback;
+		};
+		const reasonText = (reason) => label(`action_${reason}`, {
+			metadata_unavailable: "Actions unavailable. Refresh the board.",
+			stale_metadata: "This card changed. Refresh the board before moving it.",
+			move_forbidden: "The server does not allow moving this card to this column.",
+			action_forbidden: "This action is not currently available."
+		}[reason] ?? String(reason || "This action is not currently available."));
+		const errorText = (error) => humanError ? humanError(error) : error?.message || String(error);
+		return function TaskBoard({ items = [], runs = [], teamRevisions = [], workflowRevisions = [], actionsByItem = {}, pendingCommandRunIds = [], waitingChatByItem = {}, activeChatByItem = {}, busy = false, boardLayouts = {}, boardSettings = {}, archivedCount: propArchivedCount, onMove, onStart, onContinue, onEdit, onClone, onInspect, onAccept, onUpgradeTeam, onOpenSession, onSaveLayout, onSaveSettings, onArchiveItem, onDeleteItem, onRestoreArchive, onArchiveChange, onQuickAdd, onBulkArchiveDone, onClearArchive, onCancelItem, onConfirm, undoArchiveInfo, onUndoArchive, selectedItemId }) {
+			const initialPrefs = React.useRef(readBoardPrefs());
+			const pending = React.useRef(/* @__PURE__ */ new Set());
+			const drag = React.useRef(null);
+			const pointerOrigin = React.useRef(null);
+			const latest = React.useRef(null);
+			const [draggedId, setDraggedId] = React.useState(null);
+			const [pendingIds, setPendingIds] = React.useState([]);
+			const [notice, setNotice] = React.useState("");
+			const [filter, setFilter] = React.useState(FILTERS.includes(initialPrefs.current.filter) ? initialPrefs.current.filter : "all");
+			const [query, setQuery] = React.useState("");
+			const [teamFilter, setTeamFilter] = React.useState(typeof initialPrefs.current.teamFilter === "string" ? initialPrefs.current.teamFilter : "");
+			const [showService, setShowService] = React.useState(Boolean(initialPrefs.current.showService));
+			const [hideEmpty, setHideEmpty] = React.useState(initialPrefs.current.hideEmpty !== void 0 ? Boolean(initialPrefs.current.hideEmpty) : true);
+			const [sort, setSort] = React.useState([
+				"time",
+				"priority",
+				"activity"
+			].includes(initialPrefs.current.sort) ? initialPrefs.current.sort : "time");
+			const [compact, setCompact] = React.useState(Boolean(initialPrefs.current.compact));
+			const [quickTitle, setQuickTitle] = React.useState("");
+			const [quickBusy, setQuickBusy] = React.useState(false);
+			const [showLayoutPanel, setShowLayoutPanel] = React.useState(false);
+			const [draggedColumn, setDraggedColumn] = React.useState(null);
+			const [customTitleDraft, setCustomTitleDraft] = React.useState({});
+			const [showArchive, setShowArchive] = React.useState(false);
+			const [archiveDaysDraft, setArchiveDaysDraft] = React.useState("");
+			const skipBlurCommit = React.useRef(/* @__PURE__ */ new Set());
+			const columnDrag = React.useRef(null);
+			React.useEffect?.(() => {
+				writeBoardPrefs({
+					filter,
+					teamFilter,
+					showService,
+					hideEmpty,
+					sort,
+					compact
+				});
+			}, [
+				filter,
+				teamFilter,
+				showService,
+				hideEmpty,
+				sort,
+				compact
+			]);
+			async function askConfirm(message, title = label("confirmTitle", boardText.en.confirmTitle)) {
+				if (typeof onConfirm === "function") return Boolean(await onConfirm({
+					title,
+					message
+				}));
+				const fn = typeof window !== "undefined" && typeof window?.confirm === "function" ? window.confirm : typeof globalThis.window?.confirm === "function" ? globalThis.window.confirm : null;
+				return fn ? Boolean(fn(message)) : false;
+			}
+			const fireConfirm = (fn) => () => {
+				const p = fn();
+				if ((typeof document === "undefined" || typeof document?.createElement !== "function") && (typeof window !== "undefined" ? typeof window?.confirm === "function" : typeof globalThis.window?.confirm === "function")) return p;
+			};
+			const runFor = (item) => runs.find((run) => run.id === (item.activeRunId ?? item.history?.at(-1)));
+			const teamFor = (item) => teamRevisions.find((team) => team.id === item.teamRevisionId);
+			const teamName = (item) => teamFor(item)?.team?.name || runFor(item)?.snapshot?.team?.name || (!item.teamRevisionId ? label("awaitingTeam", boardText.en.awaitingTeam) : label("unnamedTeam", "Unnamed team"));
+			const historicalService = (item) => SERVICE_PREFIX.test(item.title ?? "") && !item.activeRunId && [
+				"review",
+				"done",
+				"blocked"
+			].includes(item.status) && [
+				"succeeded",
+				"failed",
+				"cancelled"
+			].includes(runFor(item)?.status);
+			const serviceCount = items.filter(historicalService).length;
+			const search = query.trim().toLocaleLowerCase();
+			const archivedCount = Number.isInteger(propArchivedCount) ? Math.max(propArchivedCount, items.filter((item) => item.archivedAt).length) : items.filter((item) => item.archivedAt).length;
+			const effectiveShowArchive = showArchive && archivedCount > 0;
+			const scope = items.filter((item) => {
+				if (!(effectiveShowArchive ? Boolean(item.archivedAt) : !item.archivedAt)) return false;
+				if (!showService && historicalService(item)) return false;
+				if (teamFilter && (teamFilter === "__unassigned__" ? Boolean(item.teamRevisionId) : item.teamRevisionId !== teamFilter)) return false;
+				if (!search) return true;
+				const run = runFor(item);
+				const tRev = teamFor(item);
+				const colId = typeof item.status === "string" && item.status.startsWith("col:") ? item.status.slice(4) : "";
+				const colMeta = colId ? (tRev?.team?.kanbanColumns ?? []).find((c) => c.id === colId) : null;
+				const colRoleObj = colMeta ? colMeta.role === "lead" ? tRev?.team?.coordinator : (tRev?.team?.roles ?? []).find((r) => r.name === colMeta.role) : null;
+				const wfRev = item.workflowRevisionId ? workflowRevisions.find((w) => w.id === item.workflowRevisionId) : null;
+				return [
+					item.id,
+					item.title,
+					item.description,
+					item.criteria,
+					item.cwd,
+					teamName(item),
+					colMeta?.role,
+					colRoleObj?.title,
+					run?.git?.branch,
+					item.worktreeState?.branch,
+					item.git?.branch,
+					wfRev?.workflow?.name
+				].filter(Boolean).join(" ").toLocaleLowerCase().includes(search);
+			});
+			const groups = new Map(scope.map((item) => {
+				const run = runFor(item);
+				return [item.id, category(item, run, Boolean(run && pendingCommandRunIds.includes(run.id)), Boolean(waitingChatByItem?.[item.id]), Boolean(activeChatByItem?.[item.id]))];
+			}));
+			const visible = scope.filter((item) => filter === "all" || groups.get(item.id) === filter);
+			const doneCount = items.filter((item) => !item.archivedAt && !item.activeRunId && item.status === "done").length;
+			const teamsMap = new Map(items.map((item) => [item.teamRevisionId || "__unassigned__", teamName(item)]));
+			const latestByDraft = /* @__PURE__ */ new Map();
+			for (const rev of teamRevisions) {
+				if (!rev?.id) continue;
+				const key = rev.draftId || rev.id;
+				const prev = latestByDraft.get(key);
+				if (!prev || Number(rev.revision ?? 0) > Number(prev.revision ?? 0)) latestByDraft.set(key, rev);
+			}
+			for (const rev of latestByDraft.values()) if (!teamsMap.has(rev.id)) teamsMap.set(rev.id, rev.team?.name || rev.id);
+			const teams = [...teamsMap.entries()];
+			const teamGroups = [];
+			{
+				const byDraft = /* @__PURE__ */ new Map();
+				for (const [id, name] of teams) {
+					if (id === "__unassigned__") continue;
+					const rev = teamRevisions.find((r) => r.id === id);
+					const draftKey = rev?.draftId || id;
+					const groupLabel = rev?.team?.name || name;
+					if (!byDraft.has(draftKey)) byDraft.set(draftKey, {
+						key: draftKey,
+						label: groupLabel,
+						options: []
+					});
+					byDraft.get(draftKey).options.push({
+						id,
+						label: rev ? `${rev.team?.name || name} · v${rev.revision}` : name,
+						rev: Number(rev?.revision ?? 0)
+					});
+				}
+				for (const grp of byDraft.values()) {
+					grp.options.sort((a, b) => b.rev - a.rev);
+					teamGroups.push(grp);
+				}
+			}
+			const filteredTeamRev = teamFilter && teamFilter !== "__unassigned__" ? teamRevisions.find((r) => r.id === teamFilter) : null;
+			const colMap = /* @__PURE__ */ new Map();
+			const teamsToCollect = [];
+			const seenTeamKeys = /* @__PURE__ */ new Set();
+			const pushTeamForCols = (rev, teamObj) => {
+				if (!teamObj || !Array.isArray(teamObj.kanbanColumns) || teamObj.kanbanColumns.length === 0) return;
+				const scopeKey = rev?.draftId || rev?.id || teamObj.name || "team";
+				if (seenTeamKeys.has(scopeKey)) return;
+				seenTeamKeys.add(scopeKey);
+				teamsToCollect.push({
+					scopeKey,
+					teamName: teamObj.name || "",
+					teamObj
+				});
+			};
+			if (filteredTeamRev) pushTeamForCols(filteredTeamRev, filteredTeamRev.team);
+			else {
+				for (const rev of latestByDraft.values()) pushTeamForCols(rev, rev.team);
+				for (const item of scope) {
+					const tRev = teamFor(item);
+					if (tRev) pushTeamForCols(tRev, tRev.team);
+				}
+			}
+			const colIdOwners = /* @__PURE__ */ new Map();
+			for (const entry of teamsToCollect) for (const col of entry.teamObj.kanbanColumns) {
+				if (!colIdOwners.has(col.id)) colIdOwners.set(col.id, /* @__PURE__ */ new Set());
+				colIdOwners.get(col.id).add(entry.scopeKey);
+			}
+			for (const entry of teamsToCollect) {
+				const { scopeKey, teamName: tLabel, teamObj } = entry;
+				for (const col of teamObj.kanbanColumns) {
+					const colliding = !filteredTeamRev && (colIdOwners.get(col.id)?.size ?? 0) > 1;
+					const key = colliding ? `col:${scopeKey}:${col.id}` : `col:${col.id}`;
+					if (!colMap.has(key)) {
+						const roleObj = col.role === "lead" ? teamObj.coordinator : (teamObj.roles ?? []).find((r) => r.name === col.role);
+						colMap.set(key, {
+							key,
+							apiStatus: `col:${col.id}`,
+							...colliding ? {
+								scopedTeamKey: scopeKey,
+								teamName: tLabel
+							} : {},
+							...col,
+							roleTitle: roleObj?.title || ""
+						});
+					}
+				}
+			}
+			for (const item of scope) if (typeof item.status === "string" && item.status.startsWith("col:")) {
+				const tRev = teamFor(item);
+				const tKey = tRev?.draftId || tRev?.id || "";
+				const cid = item.status.slice(4);
+				const scopedKey = tKey && colMap.has(`col:${tKey}:${cid}`) ? `col:${tKey}:${cid}` : item.status;
+				if (!colMap.has(scopedKey)) {
+					const snapTeam = tRev?.team ?? runFor(item)?.snapshot?.team;
+					const found = (snapTeam?.kanbanColumns ?? []).find((c) => `col:${c.id}` === item.status);
+					if (found) {
+						const roleObj = found.role === "lead" ? snapTeam.coordinator : (snapTeam.roles ?? []).find((r) => r.name === found.role);
+						colMap.set(scopedKey, {
+							key: scopedKey,
+							apiStatus: item.status,
+							...found,
+							roleTitle: roleObj?.title || ""
+						});
+					} else colMap.set(scopedKey, {
+						key: scopedKey,
+						apiStatus: item.status,
+						id: cid,
+						title: cid,
+						role: ""
+					});
+				}
+			}
+			const apiStatusForColumn = (colKey) => colMap.get(colKey)?.apiStatus ?? colKey;
+			const defaultColumns = colMap.size > 0 ? [
+				"backlog",
+				"ready",
+				...colMap.keys(),
+				"running",
+				"review",
+				"done",
+				"blocked"
+			] : COLUMNS;
+			const layoutScope = filteredTeamRev?.draftId ? `team:${filteredTeamRev.draftId}` : "default";
+			const defaultLayout = boardLayouts?.default ?? null;
+			const scopeLayout = layoutScope === "default" ? null : boardLayouts?.[layoutScope] ?? null;
+			const layoutColumnOrder = scopeLayout?.columnOrder ?? defaultLayout?.columnOrder;
+			const layoutHiddenColumns = scopeLayout?.hiddenColumns ?? defaultLayout?.hiddenColumns;
+			const layoutCustomTitles = {
+				...defaultLayout?.customTitles ?? {},
+				...scopeLayout?.customTitles ?? {}
+			};
+			const layoutHideEmpty = scopeLayout?.hideEmpty ?? defaultLayout?.hideEmpty;
+			const canEditLayout = typeof onSaveLayout === "function" && !busy;
+			const allColumns = mergeBoardColumnOrder(defaultColumns, layoutColumnOrder);
+			const hiddenSet = new Set((Array.isArray(layoutHiddenColumns) ? layoutHiddenColumns : []).filter((key) => allColumns.includes(key)));
+			const effectiveHideEmpty = typeof layoutHideEmpty === "boolean" ? layoutHideEmpty : hideEmpty;
+			const columnTitle = (colKey, fallbackTeam) => {
+				const custom = layoutCustomTitles[colKey];
+				if (typeof custom === "string" && custom.trim()) return custom;
+				if (typeof colKey === "string" && colKey.startsWith("col:")) {
+					const colEntry = colMap.get(colKey);
+					const cid = colEntry?.id || colKey.slice(4);
+					const base = (fallbackTeam?.kanbanColumns ?? []).find((c) => c.id === cid)?.title || colEntry?.title || cid;
+					return !fallbackTeam && colEntry?.teamName ? `${base} (${colEntry.teamName})` : base;
+				}
+				return status(colKey);
+			};
+			const displayColumnFor = (item) => {
+				if (typeof item.status === "string" && item.status.startsWith("col:")) {
+					const tRev = teamFor(item);
+					const tKey = tRev?.draftId || tRev?.id || "";
+					const cid = item.status.slice(4);
+					if (tKey && colMap.has(`col:${tKey}:${cid}`)) return `col:${tKey}:${cid}`;
+					return item.status;
+				}
+				const run = runFor(item);
+				const hasActiveChat = Boolean(activeChatByItem?.[item.id]);
+				if (item.status === "running" && !hasActiveChat && run?.status === "recovery_required") return "blocked";
+				if (item.status === "blocked" && hasActiveChat) return "running";
+				return item.status;
+			};
+			const hiddenCardCount = visible.filter((item) => hiddenSet.has(displayColumnFor(item))).length;
+			const currentLayoutData = () => ({
+				columnOrder: [...allColumns],
+				hiddenColumns: [...hiddenSet],
+				customTitles: { ...layoutCustomTitles },
+				hideEmpty: effectiveHideEmpty
+			});
+			async function persistLayout(next) {
+				if (typeof onSaveLayout !== "function") return;
+				let payload = null;
+				if (next !== null && next !== void 0) {
+					const clean = {};
+					if (Array.isArray(next.columnOrder) && next.columnOrder.length) clean.columnOrder = [...new Set(next.columnOrder)];
+					if (Array.isArray(next.hiddenColumns) && (next.hiddenColumns.length > 0 || layoutScope !== "default")) clean.hiddenColumns = [...new Set(next.hiddenColumns)];
+					const titles = Object.fromEntries(Object.entries(next.customTitles ?? {}).filter(([, value]) => typeof value === "string" && value.trim()).map(([key, value]) => [key, value.trim().slice(0, 60)]));
+					if (Object.keys(titles).length) clean.customTitles = titles;
+					if (typeof next.hideEmpty === "boolean") clean.hideEmpty = next.hideEmpty;
+					payload = Object.keys(clean).length ? clean : null;
+				}
+				const expectedRevision = (layoutScope === "default" ? defaultLayout : scopeLayout)?.revision;
+				try {
+					await onSaveLayout({
+						scope: layoutScope,
+						layout: payload,
+						...expectedRevision !== void 0 ? { expectedRevision } : {}
+					});
+				} catch (error) {
+					setNotice(errorText(error));
+				}
+			}
+			async function reorderColumn(dragged, target) {
+				if (!canEditLayout || dragged === target) return;
+				const order = allColumns.filter((column) => column !== dragged);
+				const index = order.indexOf(target);
+				order.splice(index < 0 ? order.length : index, 0, dragged);
+				await persistLayout({
+					...currentLayoutData(),
+					columnOrder: order
+				});
+			}
+			function beginColumnDrag(event, column) {
+				if (!canEditLayout || !event.dataTransfer) {
+					event.preventDefault?.();
+					return;
+				}
+				event.stopPropagation?.();
+				columnDrag.current = column;
+				setDraggedColumn(column);
+				setNotice("");
+				event.dataTransfer.clearData();
+				event.dataTransfer.setData(COLUMN_MIME, JSON.stringify({ column }));
+				event.dataTransfer.effectAllowed = "move";
+			}
+			function stopColumnDrag() {
+				columnDrag.current = null;
+				setDraggedColumn(null);
+			}
+			function columnInternalPayload(event) {
+				const transfer = event.dataTransfer;
+				if (!columnDrag.current || !transfer || transfer.files?.length || !Array.from(transfer.types ?? []).includes(COLUMN_MIME)) return null;
+				return columnDrag.current;
+			}
+			const columns = allColumns.filter((column) => !hiddenSet.has(column)).filter((column) => {
+				const unhiddenByTeamScope = layoutScope !== "default" && Array.isArray(defaultLayout?.hiddenColumns) && defaultLayout.hiddenColumns.includes(column) && Array.isArray(scopeLayout?.hiddenColumns) && !scopeLayout.hiddenColumns.includes(column);
+				if (!effectiveHideEmpty || draggedId || unhiddenByTeamScope) return true;
+				if (visible.some((item) => displayColumnFor(item) === column)) return true;
+				return column === "backlog" && !effectiveShowArchive;
+			});
+			latest.current = {
+				items,
+				actionsByItem,
+				busy,
+				onMove
+			};
+			function metadata(item, source = actionsByItem) {
+				const value = source?.[item.id];
+				if (!value) return { reason: "metadata_unavailable" };
+				if (!Number.isSafeInteger(item.revision) || value.expectedRevision !== item.revision) return { reason: "stale_metadata" };
+				return { value };
+			}
+			function targets(item, source = actionsByItem) {
+				const { value } = metadata(item, source);
+				if (value?.move?.allowed !== true || !Array.isArray(value.move.targets)) return [];
+				const itemCol = displayColumnFor(item);
+				const itemTeamKey = teamFor(item)?.draftId || teamFor(item)?.id || "";
+				const rawTargets = new Set(value.move.targets);
+				return allColumns.filter((colKey) => {
+					if (colKey === itemCol || colKey === item.status) return false;
+					const meta = colMap.get(colKey);
+					if (meta?.scopedTeamKey && itemTeamKey && meta.scopedTeamKey !== itemTeamKey) return false;
+					return rawTargets.has(apiStatusForColumn(colKey));
+				});
+			}
+			function stopDrag() {
+				drag.current = null;
+				pointerOrigin.current = null;
+				setDraggedId(null);
+			}
+			async function move(binding, target) {
+				const current = latest.current;
+				if (pending.current.has(binding.id) || current.busy) return;
+				const item = current.items.find((value) => value.id === binding.id);
+				if (!item || item.revision !== binding.expectedRevision) {
+					setNotice(reasonText("stale_metadata"));
+					return;
+				}
+				const meta = metadata(item, current.actionsByItem);
+				const apiTarget = apiStatusForColumn(target);
+				const rawAllowed = meta.value?.move?.allowed === true && Array.isArray(meta.value?.move?.targets) ? meta.value.move.targets : [];
+				if (!targets(item, current.actionsByItem).includes(target) && !rawAllowed.includes(apiTarget) || typeof current.onMove !== "function") {
+					setNotice(reasonText(meta.reason || meta.value?.move?.reason || "move_forbidden"));
+					return;
+				}
+				pending.current.add(item.id);
+				setPendingIds([...pending.current]);
+				setNotice("");
+				try {
+					await current.onMove({
+						id: item.id,
+						expectedRevision: binding.expectedRevision,
+						status: apiTarget
+					});
+					setNotice(label("cardMoved", "Card moved."));
+				} catch (error) {
+					setNotice(errorText(error));
+				} finally {
+					pending.current.delete(item.id);
+					setPendingIds([...pending.current]);
+				}
+			}
+			function internalPayload(event) {
+				const transfer = event.dataTransfer;
+				if (!drag.current || !transfer || transfer.files?.length || !Array.from(transfer.types ?? []).includes(MIME)) return null;
+				try {
+					const value = JSON.parse(transfer.getData(MIME));
+					return value.id === drag.current.id && value.expectedRevision === drag.current.expectedRevision ? drag.current : null;
+				} catch {
+					return null;
+				}
+			}
+			const dragged = items.find((item) => item.id === draggedId);
+			const allowedColumns = dragged && !busy && !pending.current.has(dragged.id) ? targets(dragged) : [];
+			function card(item) {
+				if (item.archivedAt) {
+					const time = cardTimeOf(item);
+					return h("article", {
+						key: item.id,
+						className: "task-card task-card--archived",
+						"data-item-id": item.id,
+						"data-archived": "true",
+						"aria-busy": pendingIds.includes(item.id)
+					}, h("div", { className: "task-card-head" }, h("div", { className: "task-card-head-left" }, h("span", { className: "task-status-pill" }, label("boardArchivedBadge", boardText.en.boardArchivedBadge)))), h("h3", null, item.title), h("div", { className: "task-card-summary" }, h("span", { className: "task-card-team" }, teamName(item)), h("span", {
+						className: "badge",
+						"data-card-time": String(time),
+						title: new Date(time).toLocaleString()
+					}, `🕒 ${relativeBoardTime(time, label)}`)), h("div", { className: "row task-card-actions" }, typeof onInspect === "function" && h("button", {
+						type: "button",
+						disabled: busy || pendingIds.includes(item.id),
+						"data-archive-inspect": item.id,
+						onClick: () => onInspect(item, runFor(item))
+					}, label("archiveInspectBtn", boardText.en.archiveInspectBtn)), typeof onRestoreArchive === "function" && h("button", {
+						type: "button",
+						disabled: busy || pendingIds.includes(item.id),
+						"data-restore-archive": item.id,
+						onClick: () => onRestoreArchive(item)
+					}, label("boardRestoreBtn", boardText.en.boardRestoreBtn)), typeof onDeleteItem === "function" && h("button", {
+						type: "button",
+						className: "danger",
+						disabled: busy || pendingIds.includes(item.id),
+						"data-delete-item": item.id,
+						title: label("boardDeleteCardTitle", boardText.en.boardDeleteCardTitle),
+						onClick: fireConfirm(async () => {
+							if (await askConfirm(label("boardDeleteCardConfirm", boardText.en.boardDeleteCardConfirm), label("boardDeleteCardBtn", boardText.en.boardDeleteCardBtn))) return onDeleteItem(item);
+						})
+					}, label("boardDeleteCardBtn", boardText.en.boardDeleteCardBtn))));
+				}
+				const meta = metadata(item);
+				const allowed = targets(item);
+				const locked = busy || pendingIds.includes(item.id);
+				const moveReason = reasonText(meta.reason || meta.value?.move?.reason || "move_forbidden");
+				const canMove = !locked && allowed.length > 0 && typeof onMove === "function";
+				const runId = item.activeRunId ?? item.history?.at(-1);
+				const run = runs.find((value) => value.id === runId);
+				const team = teamRevisions.find((value) => value.id === item.teamRevisionId);
+				const latestTeamForDraft = team?.draftId ? teamRevisions.filter((value) => value.draftId === team.draftId).sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0))[0] : null;
+				const canUpgradeTeam = Boolean(!locked && !item.activeRunId && meta.value?.edit?.allowed === true && latestTeamForDraft && Number(latestTeamForDraft.revision) > Number(team?.revision ?? 0) && typeof onUpgradeTeam === "function");
+				const workflowRev = item.workflowRevisionId ? workflowRevisions.find((value) => value.id === item.workflowRevisionId) : null;
+				const binding = {
+					id: item.id,
+					expectedRevision: item.revision
+				};
+				const waitingChat = waitingChatByItem?.[item.id] ?? null;
+				const activeChat = activeChatByItem?.[item.id] ?? null;
+				const sessionId = cardSessionId(item, run, waitingChat, activeChat);
+				const hasPendingCommand = Boolean(run && pendingCommandRunIds.includes(run.id));
+				const awaiting = run?.status === "waiting_input" || hasPendingCommand || Boolean(waitingChat);
+				const awaitingPlan = run?.status === "waiting_input" && Object.values(run.nodes ?? {}).some((node) => node?.waitingInput?.kind === "team-plan");
+				const isRuLocale = label("lead", "Coordinator") === "Координатор";
+				const currentStages = (run?.snapshot?.workflow?.nodes ?? []).filter((node) => ["running", "waiting_input"].includes(run?.nodes?.[node.id]?.status)).map((node) => localizedStageTitle({
+					id: node.id,
+					title: node.label
+				}, isRuLocale)).filter(Boolean);
+				const rawError = run?.error ? String(run.error) : "";
+				const readableError = (rawError ? String(errorText(new Error(rawError))).split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? "" : "").slice(0, 180);
+				const runError = readableError && !/^[A-Z][A-Z_0-9]+(?::|$)/.test(readableError) ? readableError : rawError ? label("boardRunError", boardText.en.boardRunError) : "";
+				const historical = !team && run?.snapshot?.team?.name;
+				const isColStatus = typeof item.status === "string" && item.status.startsWith("col:");
+				const currentColMeta = isColStatus ? (team?.team?.kanbanColumns ?? []).find((c) => `col:${c.id}` === item.status) ?? colMap.get(item.status) ?? null : null;
+				const runMatchesCurrentCol = Boolean(run && (!isColStatus || run.snapshot?.workflow?.nodes?.some((n) => n.type === "role" && n.config?.columnId === item.status.slice(4))));
+				const redundantRunStatus = !item.activeRunId && run?.status === "succeeded" && ["review", "done"].includes(item.status);
+				const inspectLabel = awaitingPlan ? label("reviewTeamPlan", "Review team plan") : awaiting ? label("awaitingYou", "Awaiting you — inspect") : item.status === "review" || runMatchesCurrentCol && run?.status === "succeeded" ? label("inspectResult", boardText.en.inspectResult) : label("inspectExecution", boardText.en.inspectExecution);
+				const shouldInspect = isColStatus ? Boolean(run && (item.activeRunId || runMatchesCurrentCol)) : !!runId && (item.activeRunId || !["backlog", "ready"].includes(item.status) || meta.value?.start?.allowed !== true);
+				const inspectButton = (primary = false) => h("button", {
+					type: "button",
+					disabled: locked || !onInspect,
+					className: primary ? "primary task-card-primary" : void 0,
+					"data-task-inspect": item.id,
+					"aria-pressed": selectedItemId === item.id,
+					onClick: () => {
+						if (!locked && onInspect) onInspect(item, run);
+					}
+				}, inspectLabel);
+				const openSessionButton = () => sessionId && typeof onOpenSession === "function" ? h("button", {
+					type: "button",
+					className: "tsn-card-chip-btn",
+					"data-open-session": sessionId,
+					title: waitingChat?.question || waitingChat?.tool || "",
+					onClick: () => onOpenSession(sessionId)
+				}, waitingChat ? label("openWaitingChatBtn", boardText.en.openWaitingChatBtn) : label("openChatBtn", boardText.en.openChatBtn)) : null;
+				const cloneButton = () => typeof onClone === "function" ? h("button", {
+					type: "button",
+					disabled: locked,
+					className: "tsn-card-chip-btn",
+					"data-clone-item": item.id,
+					title: label("cloneCardTitle", boardText.en.cloneCardTitle),
+					onClick: () => {
+						if (!locked) onClone(item);
+					}
+				}, label("cloneCardBtn", boardText.en.cloneCardBtn)) : null;
+				const colLabel = columnTitle(item.status, team?.team ?? run?.snapshot?.team);
+				let cardTone = "idle";
+				let statusPillText = `📥 ${label("statusPillBacklog", boardText.en.statusPillBacklog)}`;
+				if (awaiting || run?.status === "paused") {
+					cardTone = "awaiting";
+					statusPillText = `⏸ ${label("statusPillAwaiting", boardText.en.statusPillAwaiting)}`;
+				} else if (Boolean(activeChat)) {
+					cardTone = "running";
+					statusPillText = `● ${isColStatus ? `${colLabel} · ${label("statusPillChatRunning", boardText.en.statusPillChatRunning)}` : label("statusPillChatRunning", boardText.en.statusPillChatRunning)}`;
+				} else if (run?.status === "recovery_required") {
+					cardTone = "problem";
+					statusPillText = `✕ ${isColStatus ? `${colLabel} · ${label("statusPillProblem", boardText.en.statusPillProblem)}` : label("statusPillProblem", boardText.en.statusPillProblem)}`;
+				} else if (Boolean(item.activeRunId) || ["running", "pending"].includes(run?.status) || item.status === "running") {
+					cardTone = "running";
+					statusPillText = `● ${isColStatus ? `${colLabel} · ${label("statusPillRunning", boardText.en.statusPillRunning)}` : label("statusPillRunning", boardText.en.statusPillRunning)}`;
+				} else if (item.status === "blocked" || Boolean(runError) && !["backlog", "ready"].includes(item.status)) {
+					cardTone = "problem";
+					statusPillText = `✕ ${isColStatus ? `${colLabel} · ${label("statusPillProblem", boardText.en.statusPillProblem)}` : label("statusPillProblem", boardText.en.statusPillProblem)}`;
+				} else if (isColStatus && runMatchesCurrentCol && run?.status === "succeeded") {
+					cardTone = "ok";
+					statusPillText = `✓ ${colLabel} · ${label("statusPillStageDone", boardText.en.statusPillStageDone)}`;
+				} else if (item.status === "review") {
+					cardTone = "review";
+					statusPillText = `👁 ${label("statusPillReview", boardText.en.statusPillReview)}`;
+				} else if (item.status === "done") {
+					cardTone = "done";
+					statusPillText = `✓ ${label("statusPillDone", boardText.en.statusPillDone)}`;
+				} else if (isColStatus) {
+					cardTone = "stage";
+					statusPillText = `📍 ${colLabel}`;
+				} else if (item.status === "ready") {
+					cardTone = "stage";
+					statusPillText = `▶ ${label("statusPillReady", boardText.en.statusPillReady)}`;
+				}
+				function action(name, callback, primary = false) {
+					const enabled = !locked && meta.value?.[name]?.allowed === true && typeof callback === "function";
+					const explanation = enabled ? "" : reasonText(meta.reason || meta.value?.[name]?.reason || "action_forbidden");
+					return h("button", {
+						type: "button",
+						disabled: !enabled,
+						title: explanation,
+						className: primary ? "primary task-card-primary" : void 0,
+						onClick: () => enabled && callback(item)
+					}, label(name, name));
+				}
+				function beginDrag(event, fromHandle = false) {
+					const control = (pointerOrigin.current ?? event.target)?.closest?.("button,input,select,textarea,a,summary,label,[role=\"button\"],[contenteditable=\"true\"]");
+					if (!canMove || pending.current.has(item.id) || latest.current.busy || !event.dataTransfer || !fromHandle && control && !control.classList?.contains("task-drag-handle")) {
+						event.preventDefault();
+						return;
+					}
+					event.stopPropagation?.();
+					drag.current = binding;
+					setDraggedId(item.id);
+					setNotice("");
+					event.dataTransfer.clearData();
+					event.dataTransfer.setData(MIME, JSON.stringify(binding));
+					event.dataTransfer.effectAllowed = "move";
+				}
+				return h("article", {
+					key: item.id,
+					draggable: canMove,
+					onPointerDown: (event) => {
+						pointerOrigin.current = event.target;
+					},
+					onDragStart: (event) => beginDrag(event),
+					onDragEnd: stopDrag,
+					onKeyDown: (event) => {
+						if (event.key === "Escape") stopDrag();
+					},
+					className: `task-card task-card--tone-${cardTone}${selectedItemId === item.id ? " task-card--selected" : ""}${pendingIds.includes(item.id) ? " task-card--pending" : ""}`,
+					"data-item-id": item.id,
+					"aria-busy": pendingIds.includes(item.id)
+				}, h("div", { className: "task-card-head" }, h("div", { className: "task-card-head-left" }, h("span", {
+					className: `task-status-pill is-${cardTone}`,
+					"data-card-status": cardTone
+				}, statusPillText), currentColMeta?.role && h("span", { className: "badge badge-info task-role-chip" }, `👤 ${currentColMeta.roleTitle || currentColMeta.role}`)), h("button", {
+					type: "button",
+					className: "task-drag-handle",
+					draggable: canMove,
+					disabled: !canMove,
+					title: canMove ? label("dragCardHelp", "Drag to an allowed column, or use the Move menu.") : moveReason,
+					"aria-label": `${label("dragCard", "Drag card")}: ${item.title}`,
+					onDragStart: (event) => beginDrag(event, true),
+					onDragEnd: stopDrag
+				}, "⠿")), h("h3", null, item.title), h("div", { className: "task-card-summary" }, h("span", { className: "task-card-team" }, team ? `${team.team?.name || label("unnamedTeam", "Unnamed team")} · ${label("publishedRevision", "Published v")}${team.revision}` : historical ? `${historical} · ${label("historicalVersion", boardText.en.historicalVersion)}` : !item.teamRevisionId ? item.pendingTeamDraftId ? label("awaitingTeamPublish", boardText.en.awaitingTeamPublish) : label("awaitingTeam", boardText.en.awaitingTeam) : label("teamUnavailable", "Published team unavailable")), item.workflowRevisionId && !isColStatus && h("span", {
+					className: "badge",
+					"data-card-workflow": item.workflowRevisionId
+				}, `${label("boardScenario", boardText.en.boardScenario)}: ${localizedPipelineName(workflowRev ?? {
+					id: item.workflowRevisionId,
+					name: run?.snapshot?.workflow?.name
+				}, isRuLocale) || run?.snapshot?.workflow?.name || item.workflowRevisionId}`), (run?.git?.branch || item.worktreeState?.branch || item.git?.enabled) && h("span", {
+					className: "badge badge-ok",
+					"data-card-git-branch": run?.git?.branch || item.worktreeState?.branch || item.git?.branch || "worktree",
+					title: (() => {
+						const br = run?.git?.branch || item.worktreeState?.branch || item.git?.branch || "worktree";
+						const repo = run?.git?.repoRoot || item.worktreeState?.repoRoot || item.git?.repoRoot || item.cwd || "";
+						return repo ? `${br} · ${repo}` : br;
+					})()
+				}, h("span", { className: "tsn-truncate" }, `🌿 ${run?.git?.branch || item.worktreeState?.branch || item.git?.branch || "worktree"}`), Number(run?.git?.commitsAhead ?? item.worktreeState?.commitsAhead ?? 0) > 0 && h("span", { style: { flexShrink: 0 } }, `+${run?.git?.commitsAhead ?? item.worktreeState?.commitsAhead}`)), h("span", { className: "badge" }, `${label("priorityLabel", boardText.en.priorityLabel)}: ${item.priority ?? "—"}`), (() => {
+					const time = cardTimeOf(item);
+					return h("span", {
+						className: "badge",
+						"data-card-time": String(time),
+						title: new Date(time).toLocaleString()
+					}, `🕒 ${relativeBoardTime(time, label)}`);
+				})(), run?.createdAt && (() => {
+					const d = formatDurationCompact((run.updatedAt ?? Date.now()) - run.createdAt);
+					return d ? h("span", {
+						className: "badge",
+						"data-card-duration": d
+					}, `⏱ ${d}`) : null;
+				})(), Number(run?.budget?.totalTokens ?? 0) > 0 && h("span", {
+					className: "badge",
+					"data-card-tokens": String(run.budget.totalTokens)
+				}, `🪙 ${run.budget.totalTokens}`), item.reworkCount > 0 && h("span", { className: "badge badge-info" }, `${label("reworkRoundBadge", boardText.en.reworkRoundBadge)}${item.reworkCount}`), activeChat && h("span", { className: "badge badge-ok" }, label("chatActiveBadge", boardText.en.chatActiveBadge))), waitingChat && h("div", {
+					className: "tsn-triage-card warn",
+					style: {
+						marginTop: "6px",
+						padding: "7px 9px"
+					}
+				}, h("span", { className: "small" }, waitingChat.question || waitingChat.tool ? `${label("waitingChatBanner", boardText.en.waitingChatBanner)}: ${waitingChat.question || waitingChat.tool}` : label("waitingChatBanner", boardText.en.waitingChatBanner))), currentStages.length > 0 && h("p", { className: "task-card-stage small" }, currentStages.join(" · ").slice(0, 180)), runError && !activeChat && (item.activeRunId || !["backlog", "ready"].includes(item.status)) && h("p", { className: "task-card-error error small" }, runError), !locked && run?.status === "recovery_required" && !activeChat && h("div", {
+					className: "tsn-triage-card warn small",
+					"data-card-recovery-hint": item.id,
+					style: {
+						marginTop: "6px",
+						padding: "6px 8px"
+					}
+				}, label("recoveryCardHint", boardText.en.recoveryCardHint)), !locked && meta.value?.start?.allowed === false && String(meta.value?.start?.reason ?? "").includes("CWD_WRITE_CONFLICT") && h("div", {
+					className: "tsn-triage-card warn small",
+					"data-card-cwd-conflict": item.id,
+					style: {
+						marginTop: "6px",
+						padding: "6px 8px"
+					}
+				}, `⚠ ${label("cwdBusyHint", boardText.en.cwdBusyHint)}`), h("div", { className: "row task-card-actions" }, shouldInspect ? inspectButton(true) : !item.teamRevisionId && typeof onEdit === "function" ? h("button", {
+					type: "button",
+					disabled: locked || meta.value?.edit?.allowed !== true,
+					className: "primary task-card-primary",
+					onClick: () => !locked && meta.value?.edit?.allowed === true && onEdit(item)
+				}, label("assignTeam", boardText.en.assignTeam)) : action("start", onStart, true), item.status === "review" && !item.activeRunId && typeof onAccept === "function" && h("button", {
+					type: "button",
+					className: "tsn-card-step-btn",
+					"data-card-accept": item.id,
+					disabled: locked || meta.value?.accept?.allowed !== true,
+					title: meta.value?.accept?.allowed === true ? label("acceptCardTitle", boardText.en.acceptCardTitle) : reasonText(meta.reason || meta.value?.accept?.reason || "action_forbidden"),
+					onClick: () => {
+						if (!locked && meta.value?.accept?.allowed === true) onAccept(item);
+					}
+				}, label("acceptCardBtn", boardText.en.acceptCardBtn)), !item.activeRunId && meta.value?.nextColumn && typeof onMove === "function" && h("button", {
+					type: "button",
+					disabled: locked,
+					className: "tsn-card-step-btn",
+					"data-advance-column": meta.value.nextColumn.status,
+					onClick: () => move(binding, meta.value.nextColumn.status)
+				}, meta.value.nextColumn.title ? `${label("advanceToBtn", boardText.en.advanceToBtn)} ${meta.value.nextColumn.title}` : label("advanceToReviewBtn", boardText.en.advanceToReviewBtn)), !locked && !activeChat && !(run?.status === "recovery_required" && (String(run?.error ?? "").includes("UNCERTAIN_EFFECT") || Object.values(run?.nodes ?? {}).some((node) => String(node?.error ?? "").includes("UNCERTAIN_EFFECT")))) && meta.value?.continueStage?.allowed === true && typeof onContinue === "function" && h("button", {
+					type: "button",
+					className: "tsn-card-step-btn",
+					...meta.value.continueStage.hasChatTurn ? { "data-continue-adopt": item.id } : { "data-continue-stage": item.id },
+					onClick: () => onContinue(item, { adoptChatTurn: Boolean(meta.value.continueStage.hasChatTurn) })
+				}, meta.value.continueStage.hasChatTurn ? `${label("continueAdoptBtn", boardText.en.continueAdoptBtn)} ${localizedStageTitle({
+					id: meta.value.continueStage.nextNodeId,
+					title: meta.value.continueStage.nextLabel
+				}, isRuLocale) || label("statusPillReview", boardText.en.statusPillReview)}` : `${label("continueStageBtn", boardText.en.continueStageBtn)} ${localizedStageTitle({
+					id: meta.value.continueStage.interruptedNodeId,
+					title: meta.value.continueStage.interruptedLabel
+				}, isRuLocale)}`), shouldInspect && !item.activeRunId && item.status === "blocked" && meta.value?.start?.allowed === true && action("start", onStart, false), !item.archivedAt && !["done", "blocked"].includes(item.status) && typeof onCancelItem === "function" && h("button", {
+					type: "button",
+					className: "tsn-card-chip-btn danger",
+					disabled: locked,
+					"data-cancel-item": item.id,
+					title: label("cancelItemTitle", boardText.en.cancelItemTitle),
+					onClick: fireConfirm(async () => {
+						if (locked) return;
+						if (await askConfirm(label("cancelItemConfirm", boardText.en.cancelItemConfirm), label("cancelItemBtn", boardText.en.cancelItemBtn))) return await onCancelItem(item);
+					})
+				}, label("cancelItemBtn", boardText.en.cancelItemBtn))), h("div", { className: "task-card-toolbar" }, openSessionButton(), !item.activeRunId && item.status !== "backlog" && allowed.includes("backlog") && typeof onMove === "function" && h("button", {
+					type: "button",
+					disabled: locked,
+					className: "tsn-card-chip-btn",
+					"data-return-backlog": item.id,
+					title: label("returnBacklogTitle", boardText.en.returnBacklogTitle),
+					onClick: () => move(binding, "backlog")
+				}, label("returnBacklogBtn", boardText.en.returnBacklogBtn)), isColStatus && !item.activeRunId && shouldInspect && meta.value?.start?.allowed === true && typeof onStart === "function" && h("button", {
+					type: "button",
+					disabled: locked,
+					className: "tsn-card-chip-btn",
+					"data-rerun-stage": item.id,
+					onClick: () => onStart(item)
+				}, label("rerunStageBtn", boardText.en.rerunStageBtn)), cloneButton(), canUpgradeTeam && h("button", {
+					type: "button",
+					disabled: locked,
+					className: "tsn-card-chip-btn",
+					"data-upgrade-team": latestTeamForDraft.id,
+					onClick: () => !locked && onUpgradeTeam(item, latestTeamForDraft)
+				}, `${label("upgradeTeamBtn", boardText.en.upgradeTeamBtn)}${latestTeamForDraft.revision}`), h("div", { className: "task-card-move" }, h("select", {
+					className: "tsn-card-move-select",
+					value: "",
+					"data-task-move": item.id,
+					disabled: !canMove,
+					"aria-label": `${label("move", "Move")}: ${item.title}`,
+					onChange: (event) => {
+						const target = event.target.value;
+						if (target) return move(binding, target);
+					}
+				}, h("option", { value: "" }, label("moveQuickPlaceholder", boardText.en.moveQuickPlaceholder)), ...allColumns.filter((column) => {
+					const apiCol = apiStatusForColumn(column);
+					if (column === displayColumnFor(item) || apiCol === item.status) return false;
+					const colEntry = colMap.get(column);
+					const itemTeamKey = team?.draftId || team?.id || "";
+					if (colEntry?.scopedTeamKey && itemTeamKey && colEntry.scopedTeamKey !== itemTeamKey) return false;
+					if (!column.startsWith("col:")) return true;
+					return allowed.includes(column) || allowed.includes(apiCol) || (team?.team?.kanbanColumns ?? []).some((c) => `col:${c.id}` === apiCol);
+				}).map((column) => {
+					const isColTarget = column.startsWith("col:");
+					const colEntry = isColTarget ? (team?.team?.kanbanColumns ?? []).find((c) => `col:${c.id}` === apiStatusForColumn(column)) ?? colMap.get(column) : null;
+					const isAllowed = allowed.includes(column) || allowed.includes(apiStatusForColumn(column));
+					const autoTag = isColTarget && colEntry && colEntry.autoStart !== false ? ` (${label("colAutoStart", boardText.en.colAutoStart)})` : "";
+					return h("option", {
+						key: column,
+						value: column,
+						disabled: !isAllowed
+					}, `${columnTitle(column, team?.team ?? run?.snapshot?.team)}${autoTag}${isAllowed ? "" : ` — ${label("moveNotAllowed", "not allowed")}`}`);
+				})))), pendingIds.includes(item.id) && h("p", {
+					className: "small",
+					role: "status"
+				}, label("movingCard", "Saving move…")), h("details", { className: "task-card-secondary" }, h("summary", null, label("boardMore", boardText.en.boardMore)), redundantRunStatus && h("span", { className: "badge" }, `${label("run", "Run")}: ${status(run.status)}`), h("p", { className: "task-card-description small muted" }, String(item.description ?? "")), h("div", { className: "row" }, action("edit", onEdit), shouldInspect && meta.value?.start?.allowed === true && action("start", onStart), !shouldInspect && runId && inspectButton(), item.status !== "review" && meta.value?.accept?.allowed && action("accept", onAccept), typeof onArchiveItem === "function" && h("button", {
+					type: "button",
+					disabled: locked || Boolean(item.activeRunId),
+					"data-archive-item": item.id,
+					title: item.activeRunId ? reasonText("ITEM_HAS_ACTIVE_RUN") : label("boardArchiveCardTitle", boardText.en.boardArchiveCardTitle),
+					onClick: () => {
+						if (!locked && !item.activeRunId) onArchiveItem(item);
+					}
+				}, label("boardArchiveCardBtn", boardText.en.boardArchiveCardBtn)), typeof onDeleteItem === "function" && h("button", {
+					type: "button",
+					className: "danger",
+					disabled: locked || Boolean(item.activeRunId),
+					"data-delete-item": item.id,
+					title: item.activeRunId ? reasonText("ITEM_HAS_ACTIVE_RUN") : label("boardDeleteCardTitle", boardText.en.boardDeleteCardTitle),
+					onClick: fireConfirm(async () => {
+						if (locked || item.activeRunId) return;
+						if (await askConfirm(label("boardDeleteCardConfirm", boardText.en.boardDeleteCardConfirm), label("boardDeleteCardBtn", boardText.en.boardDeleteCardBtn))) return onDeleteItem(item);
+					})
+				}, label("boardDeleteCardBtn", boardText.en.boardDeleteCardBtn))), !canMove && !locked && h("p", { className: "small muted task-card-move-reason" }, moveReason), rawError && h("details", { className: "task-card-technical" }, h("summary", null, label("technicalDetails", boardText.en.technicalDetails)), h("pre", null, rawError))));
+			}
+			const hasActiveFilters = Boolean(search || teamFilter || filter !== "all" || sort !== "time" || effectiveShowArchive || serviceCount > 0 && !showService);
+			const resetAllFilters = () => {
+				stopDrag();
+				stopColumnDrag();
+				setFilter("all");
+				setQuery("");
+				setTeamFilter("");
+				setSort("time");
+				setShowService(false);
+				setShowArchive(false);
+				onArchiveChange?.(false);
+			};
+			const sortCardPair = (a, b) => {
+				if (sort === "priority") {
+					const dp = Number(b.priority ?? 5) - Number(a.priority ?? 5);
+					if (dp !== 0) return dp;
+					return cardTimeOf(b) - cardTimeOf(a);
+				}
+				if (sort === "activity") {
+					const ta = Math.max(Number(a.updatedAt ?? 0), Number(runFor(a)?.updatedAt ?? 0));
+					const tb = Math.max(Number(b.updatedAt ?? 0), Number(runFor(b)?.updatedAt ?? 0));
+					if (tb !== ta) return tb - ta;
+					return cardTimeOf(b) - cardTimeOf(a);
+				}
+				return cardTimeOf(b) - cardTimeOf(a);
+			};
+			return h("div", { className: "task-board-wrap" }, h("div", { className: "task-board-toolbar" }, h("div", {
+				className: "task-board-filters",
+				role: "group",
+				"aria-label": label("board", "Task board")
+			}, ...FILTERS.map((key) => h("button", {
+				key,
+				type: "button",
+				className: "task-board-filter",
+				"data-board-filter": key,
+				"aria-pressed": filter === key,
+				onClick: () => {
+					stopDrag();
+					setFilter(key);
+				}
+			}, `${label(`board_${key}`, boardText.en[`board_${key}`])} · ${key === "all" ? scope.length : scope.filter((item) => groups.get(item.id) === key).length}`))), h("div", { className: "task-board-controls" }, h("input", {
+				type: "search",
+				className: "task-board-search",
+				"data-board-search": "true",
+				value: query,
+				placeholder: label("boardSearch", boardText.en.boardSearch),
+				"aria-label": label("boardSearch", boardText.en.boardSearch),
+				onChange: (event) => {
+					stopDrag();
+					setQuery(event.target.value);
+				}
+			}), h("select", {
+				className: "task-board-team-filter",
+				value: teamFilter,
+				"aria-label": label("boardTeamFilter", boardText.en.boardTeamFilter),
+				onChange: (event) => {
+					stopDrag();
+					setTeamFilter(event.target.value);
+				}
+			}, h("option", { value: "" }, label("boardAllTeams", boardText.en.boardAllTeams)), teams.some(([id]) => id === "__unassigned__") && h("option", {
+				key: "__unassigned__",
+				value: "__unassigned__"
+			}, label("awaitingTeam", boardText.en.awaitingTeam)), ...teamGroups.map((grp) => grp.options.length > 1 ? h("optgroup", {
+				key: grp.key,
+				label: grp.label
+			}, ...grp.options.map((opt) => h("option", {
+				key: opt.id,
+				value: opt.id
+			}, opt.label))) : h("option", {
+				key: grp.options[0].id,
+				value: grp.options[0].id
+			}, grp.options[0].label))), h("select", {
+				className: "task-board-sort",
+				"data-board-sort": "true",
+				value: sort,
+				"aria-label": label("boardSortLabel", boardText.en.boardSortLabel),
+				onChange: (event) => {
+					stopDrag();
+					setSort(event.target.value);
+				}
+			}, h("option", { value: "time" }, label("boardSortTime", boardText.en.boardSortTime)), h("option", { value: "priority" }, label("boardSortPriority", boardText.en.boardSortPriority)), h("option", { value: "activity" }, label("boardSortActivity", boardText.en.boardSortActivity))), h("button", {
+				type: "button",
+				className: "task-board-compact-toggle",
+				"data-board-compact": "true",
+				"aria-pressed": compact,
+				onClick: () => setCompact(!compact)
+			}, label("boardCompactBtn", boardText.en.boardCompactBtn)), serviceCount > 0 && h("button", {
+				type: "button",
+				className: "task-board-service-toggle",
+				"aria-pressed": showService,
+				title: label("boardServiceRule", boardText.en.boardServiceRule),
+				onClick: () => {
+					stopDrag();
+					setShowService(!showService);
+				}
+			}, `${label(showService ? "boardHideService" : "boardShowService", showService ? boardText.en.boardHideService : boardText.en.boardShowService)} · ${serviceCount}`), h("label", { className: "check task-board-empty-toggle" }, h("input", {
+				type: "checkbox",
+				checked: effectiveHideEmpty,
+				onChange: (event) => {
+					setHideEmpty(event.target.checked);
+					if (canEditLayout) persistLayout({
+						...currentLayoutData(),
+						hideEmpty: event.target.checked
+					});
+				}
+			}), label("boardHideEmpty", boardText.en.boardHideEmpty)), hiddenCardCount > 0 && h("button", {
+				type: "button",
+				className: "task-board-hidden-toggle",
+				"data-hidden-cards": String(hiddenCardCount),
+				title: label("boardColumnsHiddenHint", boardText.en.boardColumnsHiddenHint),
+				onClick: () => persistLayout({
+					...currentLayoutData(),
+					hiddenColumns: []
+				})
+			}, `${label("boardColumnHiddenCount", boardText.en.boardColumnHiddenCount)}: ${hiddenCardCount} — ${label("boardColumnShowHidden", boardText.en.boardColumnShowHidden)}`), h("button", {
+				type: "button",
+				className: "task-board-columns-btn",
+				"aria-pressed": showLayoutPanel,
+				"data-board-columns-toggle": "true",
+				onClick: () => {
+					stopDrag();
+					stopColumnDrag();
+					setShowLayoutPanel(!showLayoutPanel);
+				}
+			}, label("boardColumnsBtn", boardText.en.boardColumnsBtn)), doneCount > 0 && !effectiveShowArchive && typeof onBulkArchiveDone === "function" && h("button", {
+				type: "button",
+				className: "task-board-bulk-archive",
+				"data-bulk-archive-done": "true",
+				"data-archive-done": "true",
+				disabled: busy,
+				onClick: () => void onBulkArchiveDone().catch((error) => setNotice(errorText(error)))
+			}, `${label("boardBulkArchiveDone", boardText.en.boardBulkArchiveDone)} · ${doneCount}`), (archivedCount > 0 || effectiveShowArchive) && h("button", {
+				type: "button",
+				className: "task-board-archive-toggle",
+				"aria-pressed": effectiveShowArchive,
+				"data-archive-toggle": "true",
+				onClick: () => {
+					stopDrag();
+					stopColumnDrag();
+					const nextArch = !effectiveShowArchive;
+					setShowArchive(nextArch);
+					onArchiveChange?.(nextArch);
+				}
+			}, `${label("boardArchiveBtn", boardText.en.boardArchiveBtn)} · ${archivedCount}`), effectiveShowArchive && archivedCount > 0 && typeof onClearArchive === "function" && h("button", {
+				type: "button",
+				className: "danger task-board-clear-archive",
+				"data-clear-archive": "true",
+				disabled: busy,
+				onClick: fireConfirm(async () => {
+					if (await askConfirm(label("boardClearArchiveConfirm", boardText.en.boardClearArchiveConfirm), label("boardClearArchiveBtn", boardText.en.boardClearArchiveBtn))) try {
+						await onClearArchive();
+					} catch (error) {
+						setNotice(errorText(error));
+					}
+				})
+			}, label("boardClearArchiveBtn", boardText.en.boardClearArchiveBtn)), hasActiveFilters && h("button", {
+				type: "button",
+				className: "task-board-reset-filters",
+				"data-board-reset-filters": "true",
+				onClick: resetAllFilters
+			}, label("boardResetFilters", boardText.en.boardResetFilters)), h("span", { className: "task-board-count" }, `${label("boardShown", boardText.en.boardShown)}: ${visible.length} / ${items.length}`)), serviceCount > 0 && !showService && h("p", { className: "small muted task-board-service-note" }, `${serviceCount} ${label("boardServiceHidden", boardText.en.boardServiceHidden)}. ${label("boardServiceRule", boardText.en.boardServiceRule)}`)), typeof onQuickAdd === "function" && !effectiveShowArchive && h("form", {
+				className: "tsn-quick-add-form",
+				"data-quick-add-form": "true",
+				onSubmit: async (event) => {
+					event.preventDefault();
+					const title = quickTitle.trim();
+					if (!title || busy || quickBusy) return;
+					setQuickBusy(true);
+					setNotice("");
+					try {
+						await onQuickAdd({ title });
+						setQuickTitle("");
+					} catch (error) {
+						setNotice(errorText(error));
+					} finally {
+						setQuickBusy(false);
+					}
+				}
+			}, h("input", {
+				type: "text",
+				className: "tsn-quick-add-input",
+				"data-quick-add-input": "true",
+				value: quickTitle,
+				disabled: busy || quickBusy,
+				placeholder: label("quickAddPlaceholder", boardText.en.quickAddPlaceholder),
+				"aria-label": label("quickAddPlaceholder", boardText.en.quickAddPlaceholder),
+				onChange: (event) => setQuickTitle(event.target.value)
+			}), h("button", {
+				type: "submit",
+				className: "tsn-quick-add-submit",
+				"data-quick-add-submit": "true",
+				disabled: busy || quickBusy || !quickTitle.trim()
+			}, label("quickAddSubmit", boardText.en.quickAddSubmit))), undoArchiveInfo?.ids?.length > 0 && typeof onUndoArchive === "function" && h("div", {
+				className: "tsn-undo-toast",
+				"data-undo-toast": "true",
+				role: "status",
+				"aria-live": "polite"
+			}, h("span", null, `${label("undoArchiveBanner", boardText.en.undoArchiveBanner)} ${undoArchiveInfo.label || undoArchiveInfo.ids.length}`), h("button", {
+				type: "button",
+				className: "tsn-pill-btn",
+				"data-undo-archive": "true",
+				disabled: busy,
+				onClick: () => void onUndoArchive()
+			}, label("undoBtn", boardText.en.undoBtn))), visible.length === 0 && h("p", { className: "task-board-empty" }, items.length === 0 || !hasActiveFilters ? label("boardNoTasksYet", boardText.en.boardNoTasksYet) : label("boardNoMatches", boardText.en.boardNoMatches)), h("p", {
+				className: "task-board-notice",
+				role: "status",
+				"aria-live": "polite",
+				"aria-atomic": true
+			}, notice), showLayoutPanel && h("section", {
+				className: "card stack task-board-columns-panel",
+				"data-board-columns-panel": "true",
+				"aria-label": label("boardColumnsTitle", boardText.en.boardColumnsTitle)
+			}, h("div", { className: "row between" }, h("strong", null, label("boardColumnsTitle", boardText.en.boardColumnsTitle)), h("div", { className: "row" }, h("button", {
+				type: "button",
+				disabled: !canEditLayout,
+				className: "tsn-pill-btn",
+				"data-layout-preset": "all",
+				onClick: () => persistLayout({
+					...currentLayoutData(),
+					hiddenColumns: []
+				})
+			}, label("boardColumnsPresetAll", boardText.en.boardColumnsPresetAll)), h("button", {
+				type: "button",
+				disabled: !canEditLayout,
+				className: "tsn-pill-btn",
+				"data-layout-preset": "kanban",
+				onClick: () => persistLayout({
+					...currentLayoutData(),
+					hiddenColumns: ["ready", "running"]
+				})
+			}, label("boardColumnsPresetKanban", boardText.en.boardColumnsPresetKanban)), h("button", {
+				type: "button",
+				disabled: !canEditLayout,
+				className: "tsn-pill-btn",
+				"data-layout-preset": "compact",
+				onClick: () => persistLayout({
+					...currentLayoutData(),
+					hiddenColumns: [
+						"ready",
+						...colMap.keys(),
+						"blocked"
+					]
+				})
+			}, label("boardColumnsPresetCompact", boardText.en.boardColumnsPresetCompact)), h("button", {
+				type: "button",
+				disabled: !canEditLayout,
+				className: "tsn-pill-btn danger",
+				"data-layout-reset": "true",
+				onClick: () => persistLayout(null)
+			}, label("boardColumnsReset", boardText.en.boardColumnsReset)))), h("p", {
+				className: "small muted",
+				style: { margin: 0 }
+			}, `${label("boardColumnsScope", boardText.en.boardColumnsScope)}: ${layoutScope === "default" ? label("boardColumnsScopeDefault", boardText.en.boardColumnsScopeDefault) : label("boardColumnsScopeTeam", boardText.en.boardColumnsScopeTeam)} · ${label("boardColumnsDragHint", boardText.en.boardColumnsDragHint)}`), (() => {
+				const canEditSettings = typeof onSaveSettings === "function" && !busy;
+				const commitArchiveDays = () => {
+					if (skipBlurCommit.current.delete("archiveDays")) return;
+					if (!canEditSettings || archiveDaysDraft === "") return;
+					const days = Math.max(0, Math.min(365, Math.trunc(Number(archiveDaysDraft) || 0)));
+					setArchiveDaysDraft("");
+					onSaveSettings(days > 0 ? { archiveAfterDays: days } : {}).catch((error) => setNotice(errorText(error)));
+				};
+				return h("div", {
+					className: "row",
+					"data-archive-settings": "true",
+					style: {
+						gap: "8px",
+						alignItems: "center",
+						flexWrap: "wrap"
+					}
+				}, h("span", {
+					className: "small",
+					style: { fontWeight: 600 }
+				}, label("boardArchiveDaysLabel", boardText.en.boardArchiveDaysLabel)), h("input", {
+					type: "number",
+					min: 0,
+					max: 365,
+					className: "tsn-archive-days-input",
+					"data-archive-days": "true",
+					disabled: !canEditSettings,
+					value: String(archiveDaysDraft === "" ? boardSettings?.archiveAfterDays ?? 0 : archiveDaysDraft),
+					onChange: (event) => setArchiveDaysDraft(event.target.value === "" ? "" : Math.max(0, Math.min(365, Number(event.target.value) || 0))),
+					onBlur: commitArchiveDays,
+					onKeyDown: (event) => {
+						if (event.key === "Enter") {
+							commitArchiveDays();
+							skipBlurCommit.current.add("archiveDays");
+							event.currentTarget.blur?.();
+						} else if (event.key === "Escape") {
+							event.preventDefault();
+							skipBlurCommit.current.add("archiveDays");
+							setArchiveDaysDraft("");
+							event.currentTarget.blur?.();
+						}
+					}
+				}), h("span", { className: "small muted" }, label("boardArchiveDaysSuffix", boardText.en.boardArchiveDaysSuffix)), h("span", { className: "small muted" }, label("boardArchiveDaysHint", boardText.en.boardArchiveDaysHint)));
+			})(), h("div", {
+				className: "stack",
+				style: { gap: "6px" }
+			}, ...allColumns.map((column, idx) => {
+				const meta = colMap.get(column);
+				const count = visible.filter((item) => displayColumnFor(item) === column).length;
+				const isHidden = hiddenSet.has(column);
+				const commitTitle = () => {
+					if (skipBlurCommit.current.delete(`col:${column}`)) return;
+					if (!Object.prototype.hasOwnProperty.call(customTitleDraft, column)) return;
+					const draft = String(customTitleDraft[column] ?? "");
+					const titles = { ...layoutCustomTitles };
+					if (draft.trim()) titles[column] = draft.trim().slice(0, 60);
+					else delete titles[column];
+					setCustomTitleDraft((current) => {
+						const next = { ...current };
+						delete next[column];
+						return next;
+					});
+					persistLayout({
+						...currentLayoutData(),
+						customTitles: titles
+					});
+				};
+				return h("div", {
+					key: column,
+					"data-layout-col-row": column,
+					className: "task-board-col-row",
+					style: { opacity: isHidden ? .55 : 1 }
+				}, h("div", {
+					className: "row",
+					style: {
+						minWidth: 0,
+						flex: "1 1 auto",
+						flexWrap: "wrap"
+					}
+				}, h("label", {
+					className: "check",
+					style: {
+						margin: 0,
+						gap: "6px"
+					}
+				}, h("input", {
+					type: "checkbox",
+					"data-layout-col-visible": column,
+					checked: !isHidden,
+					disabled: !canEditLayout,
+					onChange: (event) => {
+						const checked = event.target.checked;
+						persistLayout({
+							...currentLayoutData(),
+							hiddenColumns: checked ? [...hiddenSet].filter((key) => key !== column) : [...hiddenSet, column]
+						});
+					}
+				}), h("span", { style: { fontWeight: 600 } }, `${idx + 1}. ${columnTitle(column)}`)), meta && h("span", { className: "badge badge-info" }, `👤 ${meta.roleTitle || meta.role}`), !meta && h("span", { className: "badge" }, label("boardColumnSystem", boardText.en.boardColumnSystem)), h("span", { className: "badge" }, String(count))), h("div", { className: "row" }, h("input", {
+					type: "text",
+					className: "tsn-col-title-input",
+					"data-layout-col-title": column,
+					value: String(customTitleDraft[column] ?? layoutCustomTitles[column] ?? ""),
+					placeholder: label("boardColumnsCustomTitle", boardText.en.boardColumnsCustomTitle),
+					disabled: !canEditLayout,
+					maxLength: 60,
+					onChange: (event) => setCustomTitleDraft((current) => ({
+						...current,
+						[column]: event.target.value
+					})),
+					onBlur: commitTitle,
+					onKeyDown: (event) => {
+						if (event.key === "Enter") {
+							commitTitle();
+							skipBlurCommit.current.add(`col:${column}`);
+							event.currentTarget.blur?.();
+						} else if (event.key === "Escape") {
+							event.preventDefault();
+							skipBlurCommit.current.add(`col:${column}`);
+							setCustomTitleDraft((current) => {
+								const next = { ...current };
+								delete next[column];
+								return next;
+							});
+							event.currentTarget.blur?.();
+						}
+					}
+				}), h("button", {
+					type: "button",
+					disabled: !canEditLayout || idx === 0,
+					className: "tsn-pill-btn",
+					"aria-label": label("boardColumnUp", boardText.en.boardColumnUp),
+					"data-layout-col-up": column,
+					onClick: () => {
+						if (idx === 0) return;
+						const order = [...allColumns];
+						[order[idx - 1], order[idx]] = [order[idx], order[idx - 1]];
+						persistLayout({
+							...currentLayoutData(),
+							columnOrder: order
+						});
+					}
+				}, "↑"), h("button", {
+					type: "button",
+					disabled: !canEditLayout || idx === allColumns.length - 1,
+					className: "tsn-pill-btn",
+					"aria-label": label("boardColumnDown", boardText.en.boardColumnDown),
+					"data-layout-col-down": column,
+					onClick: () => {
+						if (idx === allColumns.length - 1) return;
+						const order = [...allColumns];
+						[order[idx], order[idx + 1]] = [order[idx + 1], order[idx]];
+						persistLayout({
+							...currentLayoutData(),
+							columnOrder: order
+						});
+					}
+				}, "↓")));
+			}))), h("div", {
+				className: `task-board board${compact ? " task-board--compact" : ""}`,
+				"aria-label": label("board", "Task board")
+			}, ...columns.map((column) => {
+				const allowed = allowedColumns.includes(column);
+				const contents = visible.filter((item) => displayColumnFor(item) === column).sort(sortCardPair);
+				const colMeta = colMap.get(column);
+				const sessionLabel = colMeta ? label(colMeta.sessionMode === "fresh" ? "colSessionFresh" : colMeta.sessionMode === "reuse_card" ? "colSessionReuseCard" : "colSessionReuseRole", boardText.en[colMeta.sessionMode === "fresh" ? "colSessionFresh" : colMeta.sessionMode === "reuse_card" ? "colSessionReuseCard" : "colSessionReuseRole"]) : "";
+				return h("section", {
+					key: column,
+					"data-column": column,
+					className: `task-column column${dragged ? allowed ? " task-column--allowed" : " task-column--forbidden" : ""}${draggedColumn && draggedColumn !== column ? " task-column--reorder-target" : ""}`,
+					onDragOver: (event) => {
+						if (columnDrag.current) {
+							if (event.dataTransfer?.files?.length || !Array.from(event.dataTransfer?.types ?? []).includes(COLUMN_MIME)) return;
+							event.preventDefault();
+							event.dataTransfer.dropEffect = "move";
+							return;
+						}
+						if (!drag.current || event.dataTransfer?.files?.length || !Array.from(event.dataTransfer?.types ?? []).includes(MIME)) return;
+						event.preventDefault();
+						event.dataTransfer.dropEffect = allowed ? "move" : "none";
+					},
+					onDrop: (event) => {
+						const draggedCol = columnInternalPayload(event);
+						if (draggedCol) {
+							event.preventDefault();
+							stopColumnDrag();
+							reorderColumn(draggedCol, column);
+							return;
+						}
+						event.preventDefault();
+						const binding = internalPayload(event);
+						stopDrag();
+						if (binding) return move(binding, column);
+					}
+				}, h("h3", {
+					draggable: canEditLayout,
+					className: `task-column-title${canEditLayout ? " task-column-title--draggable" : ""}`,
+					"data-column-title": column,
+					title: canEditLayout ? label("boardColumnsDragHint", boardText.en.boardColumnsDragHint) : void 0,
+					onDragStart: (event) => beginColumnDrag(event, column),
+					onDragEnd: stopColumnDrag
+				}, `${columnTitle(column)} · ${contents.length}`), colMeta && h("div", {
+					className: "row",
+					style: {
+						gap: "4px",
+						marginBottom: "6px"
+					},
+					"data-column-role-meta": colMeta.id
+				}, colMeta.role && h("span", { className: "badge badge-info" }, `👤 ${colMeta.roleTitle || colMeta.role}`), sessionLabel && h("span", { className: "badge" }, sessionLabel), colMeta.autoStart !== false && h("span", {
+					className: "badge badge-ok",
+					"data-col-autostart": colMeta.id
+				}, label("colAutoStart", boardText.en.colAutoStart)), colMeta.readOnly && h("span", { className: "badge" }, label("colReadOnly", boardText.en.colReadOnly)), colMeta.autoAdvance && h("span", { className: "badge badge-ok" }, label("colAutoAdvance", boardText.en.colAutoAdvance))), dragged && h("p", { className: "task-column-drop-hint small" }, allowed ? label("dropCardHere", "Drop here to move") : label("moveNotAllowed", "Move not allowed")), ...contents.map(card));
+			})));
+		};
+	}
+	//#endregion
+	//#region triage-advisor.js
+	/**
+	* Isomorphic Layer-0 AI Task Triage, Coordinator Mode Presets, and Role Templates
+	* for `@local/dsh-team-studio`. Zero Node-only imports so both Host and browser UI can share it.
+	*/
+	const COORDINATOR_MODES = [
+		"orchestrator",
+		"gatekeeper",
+		"none"
+	];
+	const ROLE_TOOL_LIST = [
+		"read",
+		"glob",
+		"grep",
+		"write",
+		"edit",
+		"pwsh"
+	];
+	Object.freeze({
+		analysis: 0,
+		"project-edit": 1,
+		"trusted-exec": 2
+	});
+	function allowedToolForPolicy(mode, tool) {
+		if (mode === "trusted-exec") return ROLE_TOOL_LIST.includes(tool);
+		if (mode === "project-edit") return [
+			"read",
+			"glob",
+			"grep",
+			"write",
+			"edit"
+		].includes(tool);
+		return [
+			"read",
+			"glob",
+			"grep"
+		].includes(tool);
+	}
+	const COORDINATOR_MODE_PRESETS = {
+		orchestrator: {
+			id: "orchestrator",
+			titleRu: "Активный оркестратор",
+			titleEn: "Active orchestrator",
+			badgeRu: "План + контроль + синтез",
+			badgeEn: "Plan + gates + synthesis",
+			descRu: "Сначала декомпозирует задачу, раздаёт адресные директивы ролям, при необходимости пропускает лишние этапы, проверяет гейты и собирает финальный отчёт.",
+			descEn: "Decomposes the task upfront, dispatches tailored role directives, validates stage gates and synthesizes the final result."
+		},
+		gatekeeper: {
+			id: "gatekeeper",
+			titleRu: "Приёмщик гейтов",
+			titleEn: "Gate reviewer",
+			badgeRu: "Проверка гейтов",
+			badgeEn: "Gate verification",
+			descRu: "Не тратит токены на старте, а включается на этапах с контролем лида и при авто-приёмке для вердикта accept / rework.",
+			descEn: "Runs only on lead-gated stages and auto-acceptance to issue an accept/rework verdict."
+		},
+		none: {
+			id: "none",
+			titleRu: "Без координатора",
+			titleEn: "No coordinator",
+			badgeRu: "Прямой конвейер",
+			badgeEn: "Direct pipeline",
+			descRu: "Роли работают напрямую по этапам конвейера без участия лида; результат уходит сразу на приёмку человеку или в Done.",
+			descEn: "Stage roles execute directly without a coordinator step; final output goes straight to human review or Done."
+		}
+	};
+	const COORDINATOR_PERSONA_PRESETS = [
+		{
+			id: "architect-lead",
+			labelRu: "Архитектор-оркестратор",
+			labelEn: "Architect orchestrator",
+			titleRu: "Тимлид-архитектор",
+			tools: [
+				"read",
+				"glob",
+				"grep"
+			],
+			promptRu: "Ты тимлид-оркестратор. На этапе планирования изучи задачу и проект, выдели ключевые файлы, риски и сформулируй чёткие задания для каждой роли. На этапе приёмки и синтеза проверь доказательства, сопоставь изменения с критериями и выдай объективный вердикт.",
+			promptEn: "You are an orchestrator lead. During planning, inspect the task and project, identify key files and risks, and assign clear directives to each role. During acceptance and synthesis, verify evidence against the acceptance criteria and issue an objective verdict."
+		},
+		{
+			id: "strict-gate",
+			labelRu: "Строгий QA-приёмщик",
+			labelEn: "Strict QA gatekeeper",
+			titleRu: "Лид приёмки",
+			tools: [
+				"read",
+				"glob",
+				"grep",
+				"pwsh"
+			],
+			promptRu: "Ты строгий лид приёмки. Проверяй факты, реальные файлы и результаты тестов перед принятием. Если не хватает проверок или есть регрессии — отправляй на доработку (rework) с точным списком замечаний.",
+			promptEn: "You are a strict QA gatekeeper. Verify real files, facts, and test outputs before accepting. If checks are missing or regressions appear, send back for rework with an exact list of findings."
+		},
+		{
+			id: "council-synth",
+			labelRu: "Синтезатор мнений",
+			labelEn: "Council synthesizer",
+			titleRu: "Модератор совета",
+			tools: [
+				"read",
+				"glob",
+				"grep"
+			],
+			promptRu: "Ты модератор и синтезатор команды. Сравни аргументы аналитиков и ревьюеров, выяви противоречия, сформулируй единый план решения и оцени его полноту.",
+			promptEn: "You are the team moderator and synthesizer. Compare findings from analysts and reviewers, resolve contradictions, formulate a unified solution plan, and evaluate its completeness."
+		}
+	];
+	const ROLE_PRESETS = [
+		{
+			id: "analyst",
+			name: "analyst",
+			titleRu: "Аналитик",
+			titleEn: "Analyst",
+			tools: [
+				"read",
+				"glob",
+				"grep"
+			],
+			promptRu: "Изучи задачу и кодовую базу в режиме чтения. Найди релевантные файлы, ограничения и сформулируй пошаговый план реализации.",
+			promptEn: "Explore the task and codebase in read-only mode. Identify relevant files and constraints, and produce a step-by-step implementation plan."
+		},
+		{
+			id: "developer",
+			name: "developer",
+			titleRu: "Разработчик",
+			titleEn: "Developer",
+			tools: [
+				"read",
+				"glob",
+				"grep",
+				"write",
+				"edit",
+				"pwsh"
+			],
+			promptRu: "Реализуй задачу аккуратно и минимально необходимыми изменениями. Запусти релевантные тесты/проверки и опиши итог с точными фактами.",
+			promptEn: "Implement the task with clean, minimal changes. Run relevant tests/checks and report the outcome with exact evidence."
+		},
+		{
+			id: "reviewer",
+			name: "reviewer",
+			titleRu: "Ревьюер",
+			titleEn: "Reviewer",
+			tools: [
+				"read",
+				"glob",
+				"grep"
+			],
+			promptRu: "Проведи независимое ревью результата на корректность, граничные случаи, безопасность и соответствие критериям приёмки. Не вноси правки сам.",
+			promptEn: "Perform an independent review for correctness, edge cases, security, and acceptance criteria compliance. Do not edit files yourself."
+		},
+		{
+			id: "qa",
+			name: "qa",
+			titleRu: "QA-инженер",
+			titleEn: "QA engineer",
+			tools: [
+				"read",
+				"glob",
+				"grep",
+				"pwsh"
+			],
+			promptRu: "Проверь работоспособность решения, запусти тесты и сценарии воспроизведения, зафиксируй точный вывод команд без домыслов.",
+			promptEn: "Verify the solution works, run tests and reproduction scenarios, and record exact command outputs without guesswork."
+		},
+		{
+			id: "architect",
+			name: "architect",
+			titleRu: "Архитектор",
+			titleEn: "Architect",
+			tools: [
+				"read",
+				"glob",
+				"grep"
+			],
+			promptRu: "Оцени архитектурные варианты, интерфейсы модулей и долгосрочные риски; предложи чистую структуру решения.",
+			promptEn: "Evaluate architectural options, module interfaces, and long-term risks; propose a clean solution structure."
+		}
+	];
+	function buildTriageSignature({ title = "", task = "", criteria = "", cwd = "" } = {}) {
+		return JSON.stringify([
+			String(title ?? "").trim(),
+			String(task ?? "").trim(),
+			String(criteria ?? "").trim(),
+			String(cwd ?? "").trim()
+		]);
+	}
+	function normalizeTeamEntry(item) {
+		if (!item || typeof item !== "object") return null;
+		const team = item.team && typeof item.team === "object" ? item.team : null;
+		const name = String(team?.name ?? item.name ?? item.id ?? "").trim();
+		const id = String(item.id ?? "").trim();
+		if (!id || !name) return null;
+		return {
+			id,
+			draftId: String(item.draftId ?? "").trim(),
+			revision: Number(item.revision ?? 1),
+			name,
+			policyMode: String(team?.policy?.mode ?? item.policyMode ?? "analysis"),
+			coordinatorMode: COORDINATOR_MODES.includes(team?.coordinatorMode ?? item.coordinatorMode) ? team?.coordinatorMode ?? item.coordinatorMode : "gatekeeper",
+			coordinatorPrompt: String(team?.coordinator?.prompt ?? ""),
+			coordinatorTools: Array.isArray(team?.coordinator?.tools ?? item.coordinatorTools) ? [...team?.coordinator?.tools ?? item.coordinatorTools] : [],
+			roles: (Array.isArray(team?.roles ?? item.roles) ? team?.roles ?? item.roles : []).map((r) => {
+				const tools = Array.isArray(r?.tools) ? [...r.tools] : r?.hasWrite ? [
+					"read",
+					"glob",
+					"grep",
+					"write",
+					"edit"
+				] : [
+					"read",
+					"glob",
+					"grep"
+				];
+				return {
+					name: String(r?.name ?? "").trim(),
+					title: String(r?.title ?? "").trim(),
+					tools,
+					prompt: String(r?.prompt ?? "")
+				};
+			})
+		};
+	}
+	function isDiagnosticFixture(teamEntry, taskText) {
+		const hay = `${teamEntry.name}\n${teamEntry.draftId}\n${teamEntry.coordinatorPrompt}\n${teamEntry.roles.map((r) => r.prompt).join("\n")}`.toLowerCase();
+		if (!(teamEntry.draftId === "builtin-self-test" || /\[(?:e\d+\s*)?smoke\]|\[self-test\]|facts\.txt|6\s*\*\s*7|только чтение тестового файла|диагностический запуск/.test(hay))) return false;
+		return !/(smoke|self-test|facts\.txt|6\*7|диагностич)/i.test(taskText);
+	}
+	function isSmokeFixture(item) {
+		const norm = normalizeTeamEntry(item);
+		return norm ? isDiagnosticFixture(norm, "") : false;
+	}
 	//#endregion
 	//#region client-team-editor.js
 	const teamEditorText = {
@@ -1928,6 +3046,7 @@
 			participants: "Participants",
 			selectedParticipant: "Selected participant",
 			noTools: "No project tools",
+			unsavedNewDraft: "New unsaved draft",
 			savedUnpublished: "Draft saved · not published",
 			matchesPublished: "Matches latest publication",
 			changesSincePublished: "Changes since latest publication",
@@ -1940,10 +3059,12 @@
 			nameChanged: "Name",
 			otherChanged: "Other settings",
 			publicationHelp: "Save & publish in 1 click so this team becomes available to tasks and AI triage.",
+			publishSavedOnlyHelp: "Publishes the last saved draft without saving newer edits — use Save & publish instead.",
 			permissionsHelp: "Team policy limits each participant’s tools. Broadening policy does not auto-enable tools; narrowing removes forbidden tools.",
 			inheritedTools: "Tools copied from the selected participant; review Rights before publishing.",
 			legacyTokensHelp: "Tokens per model response (maxTokens), not the total run budget.",
-			quotaHelp: "Explicit total run budget. Empty means no budget specified; no default is inserted.",
+			quotaHelp: "Shared input+output token budget enforced live by the server across turns and pipeline stages; exceeding it settles as budget_exceeded. Leave empty for no total cap.",
+			teamWipHelp: "Concurrent active runs allowed per team (FIFO queue when full). Enforced uniformly on Studio board, chat dock, and external Task Board.",
 			latestPublication: "Latest publication",
 			technicalDetails: "Technical details",
 			saveDraft: "Save draft",
@@ -1956,7 +3077,7 @@
 			policyAndQuota: "Policy ceiling & run budget",
 			unsetQuota: "not set",
 			coordModeLabel: "Coordinator mode",
-			coordDisabledBanner: "Coordinator disabled — pipeline stages execute directly without lead steps.",
+			coordDisabledBanner: "Coordinator disabled (none) — pipeline stages execute directly without lead planning, gates, or synthesis.",
 			coordPersonaLabel: "Coordinator presets:",
 			roleTitle: "Display title (optional)",
 			memberTools: "Participant tools",
@@ -1977,8 +3098,10 @@
 			defaultPipelineAuto: "Not pinned (chosen per task / card)",
 			openPipelinesBtn: "Scenarios ↗",
 			applyModelAllBtn: "Apply this model to entire team",
-			brokenAccountWarn: "Roles using deepseek-account often fail with [TRANSPORT] on corporate networks:",
+			brokenAccountWarn: "Roles using deepseek-account often fail with [TRANSPORT]:",
 			switchAccountRolesBtn: "⚡ Switch deepseek-account roles to",
+			noModelsWarn: "No LLM models are configured in this profile yet. Configure a provider and model in Harness Settings before saving or publishing a team.",
+			noModelsOption: "No models configured…",
 			kanbanTitle: "Role-bound Kanban columns (status → role)",
 			kanbanHint: "Moving a card into a column automatically activates its pinned role — reusing the role session, starting a fresh session, or sharing one card session.",
 			kanbanOffBadge: "Standard columns",
@@ -1996,7 +3119,25 @@
 			kanbanReadOnly: "Read-only",
 			kanbanAutoAdvance: "Auto-advance on success",
 			kanbanColPrompt: "Role instructions for this status (optional)",
-			kanbanChanged: "Kanban columns"
+			kanbanChanged: "Kanban columns",
+			agentPresetLabel: "Role preset (skills & instructions)",
+			agentPresetStandard: "Standard (no role preset)",
+			agentPresetHint: "Optional per role: applies the selected agent preset (skills, MCPs, read-only guards) in the unified server session driver and scopes shared card sessions by preset.",
+			agentPresetMissing: "not installed",
+			new1cTeamBtn: "+ 1C team",
+			restoreRevisionBtn: "↩ Restore draft from revision",
+			restoreRevisionConfirm: "Replace current draft with this published revision?",
+			archiveRevisionBtn: "Archive revision",
+			unarchiveRevisionBtn: "Unarchive revision",
+			prePublishCheckBtn: "Pre-publish check",
+			prePublishOk: "✓ Ready to publish: roles, models, policy, and columns passed validation.",
+			kanbanOverwriteConfirm: "Replace existing role kanban columns?",
+			colMoveUpLabel: "Move column up",
+			colMoveDownLabel: "Move column down",
+			colRemoveLabel: "Remove column",
+			capabilityHintRead: "Read/search only — files and commands blocked.",
+			capabilityHintEdit: "Read + project file edit — shell commands disabled.",
+			capabilityHintExec: "File edit + host commands (each command needs explicit approval)."
 		},
 		ru: {
 			composition: "Состав",
@@ -2006,6 +3147,7 @@
 			participants: "Участники",
 			selectedParticipant: "Выбранный участник",
 			noTools: "Без инструментов проекта",
+			unsavedNewDraft: "Новый несохранённый черновик",
 			savedUnpublished: "Черновик сохранён · не опубликован",
 			matchesPublished: "Совпадает с последней публикацией",
 			changesSincePublished: "Изменения с последней публикации",
@@ -2018,10 +3160,12 @@
 			nameChanged: "Название",
 			otherChanged: "Другие настройки",
 			publicationHelp: "Нажмите «Сохранить и опубликовать», чтобы версия сразу стала доступна задачам и диспетчеру.",
+			publishSavedOnlyHelp: "Публикует уже сохранённый черновик без новых правок — для правок используйте «Сохранить и опубликовать».",
 			permissionsHelp: "Политика команды ограничивает инструменты участников. Расширение политики не включает инструменты автоматически; сужение убирает запрещённые инструменты.",
 			inheritedTools: "Инструменты скопированы у выбранного участника; проверьте права перед публикацией.",
 			legacyTokensHelp: "Токены на один ответ модели (maxTokens), а не бюджет всего запуска.",
-			quotaHelp: "Явный бюджет токенов всего запуска. Пустое поле — бюджет не задан; значение по умолчанию не подставляется.",
+			quotaHelp: "Общий бюджет входных и выходных токенов, контролируемый сервером между ходами и этапами; при превышении запуск завершается как budget_exceeded. Пусто — без общего лимита.",
+			teamWipHelp: "Максимум одновременных запусков на команду (очередь FIFO). Действует едино на доске Studio, в чате и на внешней доске задач.",
 			latestPublication: "Последняя публикация",
 			technicalDetails: "Технические сведения",
 			saveDraft: "Сохранить черновик",
@@ -2034,7 +3178,7 @@
 			policyAndQuota: "Политика безопасности и квота запуска",
 			unsetQuota: "не задан",
 			coordModeLabel: "Режим координатора",
-			coordDisabledBanner: "Координатор отключён — этапы конвейера выполняются ролями напрямую без шага лида.",
+			coordDisabledBanner: "Координатор отключён (none) — этапы конвейера выполняются напрямую без планирования, гейтов и синтеза лида.",
 			coordPersonaLabel: "Профили координатора:",
 			roleTitle: "Отображаемое название (необязательно)",
 			memberTools: "Инструменты участника",
@@ -2055,8 +3199,10 @@
 			defaultPipelineAuto: "Не задан (выбирается на карточке / задаче)",
 			openPipelinesBtn: "Сценарии ↗",
 			applyModelAllBtn: "Применить эту модель ко всей команде",
-			brokenAccountWarn: "У части участников выбран провайдер deepseek-account (в корп. сети падает с ошибкой транспорта [TRANSPORT]):",
+			brokenAccountWarn: "У части участников выбран провайдер deepseek-account (часто падает с ошибкой транспорта [TRANSPORT]):",
 			switchAccountRolesBtn: "⚡ Переключить их на",
+			noModelsWarn: "В этом профиле пока не настроены модели LLM. Подключите провайдера и модель в настройках Harness перед сохранением или публикацией команды.",
+			noModelsOption: "Модели не настроены…",
 			kanbanTitle: "Канбан-статусы по ролям (колонка → роль)",
 			kanbanHint: "При переводе карточки в колонку автоматически активируется закреплённая за ней роль — в сеансе роли, отдельным сеансом или в общем чате карточки.",
 			kanbanOffBadge: "Стандартные колонки",
@@ -2074,7 +3220,25 @@
 			kanbanReadOnly: "Только чтение",
 			kanbanAutoAdvance: "Автопереход дальше",
 			kanbanColPrompt: "Инструкция для роли в этом статусе (необязательно)",
-			kanbanChanged: "Канбан-колонки"
+			kanbanChanged: "Канбан-колонки",
+			agentPresetLabel: "Пресет роли (скиллы и инструкции)",
+			agentPresetStandard: "Стандартный (без пресета)",
+			agentPresetHint: "Настраивается отдельно для каждой роли: подключает скиллы, MCP и read-only ограничения выбранного пресета в едином серверном драйвере сессий и изолирует общую сессию по пресету.",
+			agentPresetMissing: "не установлен",
+			new1cTeamBtn: "+ 1С-команда",
+			restoreRevisionBtn: "↩ Восстановить черновик из ревизии",
+			restoreRevisionConfirm: "Заменить текущий черновик выбранной опубликованной ревизией?",
+			archiveRevisionBtn: "Архивировать ревизию",
+			unarchiveRevisionBtn: "Разархивировать ревизию",
+			prePublishCheckBtn: "Проверить перед публикацией",
+			prePublishOk: "✓ Готово к публикации: роли, модели, политика и колонки прошли проверку.",
+			kanbanOverwriteConfirm: "Заменить текущие ролевые канбан-колонки?",
+			colMoveUpLabel: "Переместить колонку выше",
+			colMoveDownLabel: "Переместить колонку ниже",
+			colRemoveLabel: "Удалить колонку",
+			capabilityHintRead: "Только чтение/поиск — правка файлов и команды заблокированы.",
+			capabilityHintEdit: "Чтение и правка файлов проекта — запуск команд отключён.",
+			capabilityHintExec: "Правка файлов и команды хоста (каждая команда требует явного подтверждения)."
 		}
 	};
 	const TOOLS = [
@@ -2093,12 +3257,13 @@
 		const composition = (value) => ({
 			coordinatorMode: value.coordinatorMode ?? "gatekeeper",
 			defaultPipelineId: value.defaultPipelineId ?? "",
-			members: members(value).map(({ name, title, provider, model, reasoningEffort }) => ({
+			members: members(value).map(({ name, title, provider, model, reasoningEffort, agentPreset }) => ({
 				name,
 				title,
 				provider,
 				model,
-				reasoningEffort
+				reasoningEffort,
+				agentPreset: agentPreset ?? ""
 			}))
 		});
 		const rights = (value) => ({
@@ -2140,6 +3305,103 @@
 		if (!changes.length && canonical(team) !== canonical(published)) changes.push("otherChanged");
 		return changes;
 	}
+	function build1cTeamTemplate(data, { isRu = true } = {}) {
+		const models = Array.isArray(data?.models) ? data.models : [];
+		const flatRoutes = [];
+		for (const p of models) for (const m of p?.models ?? []) flatRoutes.push({
+			provider: p.id,
+			model: m.id
+		});
+		const preferred = flatRoutes.find((r) => r.provider === "grandtrade" && r.model === "yandex-deepseek-flash") ?? flatRoutes.find((r) => r.provider !== "deepseek-account") ?? flatRoutes[0] ?? {
+			provider: "",
+			model: ""
+		};
+		const routeOnly = {
+			provider: preferred.provider,
+			model: preferred.model
+		};
+		const presetIds = new Set((Array.isArray(data?.agentPresets) ? data.agentPresets : []).map((p) => String(p?.id ?? "").trim()).filter(Boolean));
+		const pickPreset = (id) => presetIds.has(id) ? { agentPreset: id } : {};
+		return {
+			name: isRu ? "Команда 1С (ГрандТрейд)" : "1C Team (GrandTrade)",
+			coordinatorMode: "gatekeeper",
+			defaultPipelineId: "preset:feature",
+			coordinator: {
+				name: "lead",
+				title: isRu ? "Координатор 1С" : "1C Coordinator",
+				...routeOnly,
+				...pickPreset("gt-1c-lead-analyst"),
+				tools: [
+					"read",
+					"glob",
+					"grep"
+				],
+				prompt: "Координируй этапы 1С-задачи, проверяй полноту требований, соответствие критериям приёмки и выноси итоговый вердикт card_verdict."
+			},
+			roles: [
+				{
+					name: "analyst",
+					title: isRu ? "Аналитик 1С" : "1C Analyst",
+					...routeOnly,
+					...pickPreset("gt-1c-analyst"),
+					tools: [
+						"read",
+						"glob",
+						"grep"
+					],
+					prompt: "Изучи постановку (Яндекс Трекер/Вики), проверь объекты метаданных в onec-lite и ИТС, подготовь детальный план доработки."
+				},
+				{
+					name: "developer",
+					title: isRu ? "Разработчик 1С" : "1C Developer",
+					...routeOnly,
+					...pickPreset("gt-1c-developer"),
+					tools: [
+						"read",
+						"glob",
+						"grep",
+						"write",
+						"edit"
+					],
+					prompt: "Реализуй доработку по плану, проверь BSL-код через check_bsl и соблюдай стандарты 1С/БСП."
+				},
+				{
+					name: "reviewer",
+					title: isRu ? "Ревьюер 1С" : "1C Reviewer",
+					...routeOnly,
+					...pickPreset("gt-1c-lead-dev"),
+					tools: [
+						"read",
+						"glob",
+						"grep"
+					],
+					prompt: "Проверь код по стандартам v8std, BSL LS и критериям приёмки; укажи критичные замечания или подтверди готовность."
+				},
+				{
+					name: "qa",
+					title: isRu ? "QA 1С" : "1C QA",
+					...routeOnly,
+					...pickPreset("gt-1c-qa"),
+					tools: [
+						"read",
+						"glob",
+						"grep"
+					],
+					prompt: "Составь сценарии проверки, проверь граничные случаи и зафиксируй результаты тестирования."
+				}
+			],
+			limits: {
+				maxSteps: 60,
+				timeoutSeconds: 900,
+				maxMessages: 40,
+				maxParallel: 3,
+				maxAttempts: 2,
+				maxTokens: 16384,
+				maxTotalTokens: 5e5
+			},
+			policy: { mode: "project-edit" }
+		};
+	}
 	function createTeamEditor({ React, h, t, call, helpers }) {
 		const { routes, clone, field, area, choose, button } = helpers;
 		const isRu = () => t("lead") === "Координатор";
@@ -2148,13 +3410,35 @@
 			if (translated !== key && translated != null) return translated;
 			return (isRu() ? teamEditorText.ru[key] : teamEditorText.en[key]) ?? teamEditorText.en[key] ?? key;
 		};
-		return function TeamEditor({ data, record, setRecord, dirty, setDirty, busy, work, reload, onSaved, onPublished, linkedTask, onOpenPipelines }) {
+		return function TeamEditor({ data, record, setRecord, dirty, setDirty, busy, work, reload, onSaved, onPublished, linkedTask, onOpenPipelines, error = "" }) {
 			const [selection, setSelection] = React.useState({
 				id: record.id,
 				index: -1
 			});
 			const [snapshotId, setSnapshotId] = React.useState("");
+			const [preCheckReport, setPreCheckReport] = React.useState(null);
 			const operation = React.useRef(false);
+			const saveErrorRef = typeof React.useRef === "function" ? React.useRef(null) : { current: null };
+			if (typeof React.useEffect === "function") React.useEffect(() => {
+				if (error && saveErrorRef.current?.focus) saveErrorRef.current.focus();
+			}, [error]);
+			const confirmChoice = async (message, title = text("saveAndPublish")) => {
+				if (typeof helpers.confirmAction === "function") return Boolean(await helpers.confirmAction({
+					title,
+					message
+				}));
+				const fn = typeof window !== "undefined" && typeof window?.confirm === "function" ? window.confirm : typeof globalThis.window?.confirm === "function" ? globalThis.window.confirm : null;
+				return fn ? Boolean(fn(message)) : false;
+			};
+			const fireConfirm = (fn, syncGuard = false) => () => {
+				const p = fn();
+				const hasNative = (typeof document === "undefined" || typeof document?.createElement !== "function") && (typeof window !== "undefined" ? typeof window?.confirm === "function" : typeof globalThis.window?.confirm === "function");
+				if (syncGuard || hasNative) return p;
+			};
+			const confirmTrusted = async () => {
+				if (team.policy.mode !== "trusted-exec") return true;
+				return confirmChoice(t("trustConfirm"), t("publish"));
+			};
 			const team = record.team;
 			const coordMode = COORDINATOR_MODES.includes(team.coordinatorMode) ? team.coordinatorMode : "gatekeeper";
 			const rawIndex = selection.id === record.id && selection.index < team.roles.length ? selection.index : coordMode === "none" ? 0 : -1;
@@ -2162,11 +3446,13 @@
 			const member = index === -1 ? team.coordinator : team.roles[index] ?? team.roles[0];
 			const available = routes(data);
 			const route = available.find((value) => value.provider === member.provider && value.model === member.model);
+			const presetList = Array.isArray(data?.agentPresets) ? data.agentPresets : [];
+			const presetById = new Map(presetList.map((p) => [String(p.id), p]));
 			const published = (data.teamRevisions ?? []).filter((value) => value.draftId === record.id).sort((a, b) => b.revision - a.revision);
 			const latest = published[0];
 			const snapshot = published.find((value) => value.id === snapshotId) ?? latest;
 			const changes = teamEditorChanges(team, latest?.team);
-			const stateText = dirty ? t("unsaved") : !latest || changes.length ? text("savedUnpublished") : text("matchesPublished");
+			const stateText = !record.id ? text("unsavedNewDraft") : dirty ? t("unsaved") : !latest || changes.length ? text("savedUnpublished") : text("matchesPublished");
 			const patch = (values) => {
 				if (busy || operation.current) return;
 				setRecord({
@@ -2210,7 +3496,7 @@
 				patch({ coordinator: {
 					...team.coordinator,
 					title: isRu() ? persona.titleRu : persona.labelEn,
-					prompt: persona.promptRu,
+					prompt: isRu() ? persona.promptRu : persona.promptEn ?? persona.promptRu,
 					tools: filteredTools.length ? filteredTools : team.coordinator.tools
 				} });
 				select(-1);
@@ -2234,7 +3520,7 @@
 					title: isRu() ? preset.titleRu : preset.titleEn,
 					...baseRoute,
 					tools: preset.tools.filter((tool) => allowed(team.policy.mode, tool)),
-					prompt: preset.promptRu
+					prompt: isRu() ? preset.promptRu : preset.promptEn ?? preset.promptRu
 				};
 				patch({ roles: [...team.roles, newRole] });
 				select(team.roles.length);
@@ -2244,10 +3530,20 @@
 				let n = team.roles.length + 1;
 				while (team.roles.some((role) => role.name === `worker-${n}`)) n++;
 				const source = clone(member);
+				const baseRoute = available.find((value) => value.provider === source.provider && value.model === source.model) ? {
+					provider: source.provider,
+					model: source.model,
+					...source.reasoningEffort ? { reasoningEffort: source.reasoningEffort } : {}
+				} : {
+					provider: team.coordinator.provider,
+					model: team.coordinator.model
+				};
 				patch({ roles: [...team.roles, {
-					...source,
 					name: `worker-${n}`,
-					tools: (source.tools ?? []).filter((tool) => allowed(team.policy.mode, tool))
+					title: isRu() ? `Исполнитель ${n}` : `Worker ${n}`,
+					...baseRoute,
+					tools: (source.tools ?? []).filter((tool) => allowed(team.policy.mode, tool)),
+					prompt: isRu() ? "Выполни свою часть задачи и зафиксируй конкретный результат." : "Complete your assigned part of the task and report clear results."
 				}] });
 				select(team.roles.length);
 			};
@@ -2275,7 +3571,7 @@
 				},
 				...BUILTIN_PIPELINES.map((p) => ({
 					value: p.id,
-					label: p.name
+					label: localizedPipelineName(p, isRu())
 				})),
 				...customWorkflowChoices
 			];
@@ -2355,7 +3651,10 @@
 					"aria-pressed": index === i,
 					"data-member-index": i,
 					onClick: () => select(i)
-				}, h("div", { className: "row between" }, h("div", { className: "row" }, h("strong", null, displayHeading), h("span", { className: `badge${i === -1 ? " badge-info" : roleTools.includes("pwsh") || roleTools.includes("write") ? " badge-ok" : ""}` }, scopeLabel)), h("span", { className: "badge" }, modelLabel)), h("div", { className: "tsn-tool-pills" }, ...TOOLS.map((tool) => {
+				}, h("div", { className: "row between" }, h("div", { className: "row" }, h("strong", null, displayHeading), h("span", { className: `badge${i === -1 ? " badge-info" : roleTools.includes("pwsh") || roleTools.includes("write") ? " badge-ok" : ""}` }, scopeLabel), role.agentPreset && role.agentPreset !== "standard" && h("span", {
+					className: "badge badge-info",
+					"data-role-preset-badge": role.agentPreset
+				}, `🧩 ${presetById.get(role.agentPreset)?.name ?? role.agentPreset}`)), h("span", { className: "badge" }, modelLabel)), h("div", { className: "tsn-tool-pills" }, ...TOOLS.map((tool) => {
 					const has = roleTools.includes(tool);
 					return h("span", {
 						key: tool,
@@ -2433,7 +3732,7 @@
 				};
 				delete next.reasoningEffort;
 				replaceMember(next);
-			}), route?.reasoning?.efforts?.length > 0 && choose(t("effort"), member.reasoningEffort ?? "", route.reasoning.efforts.map((effort) => ({
+			}, available.length === 0 ? text("noModelsOption") : void 0), route?.reasoning?.efforts?.length > 0 && choose(t("effort"), member.reasoningEffort ?? "", route.reasoning.efforts.map((effort) => ({
 				value: effort.id,
 				label: effort.name ?? effort.id
 			})), (value) => {
@@ -2461,7 +3760,40 @@
 				disabled: busy || [team.coordinator, ...team.roles].every((r) => r.provider === member.provider && r.model === member.model),
 				className: "tsn-pill-btn",
 				"data-apply-model-all": "true"
-			})), h("div", {
+			})), (() => {
+				const curPreset = member.agentPreset && member.agentPreset !== "standard" ? member.agentPreset : "";
+				const presetChoices = [
+					{
+						value: "",
+						label: text("agentPresetStandard")
+					},
+					...presetList.filter((p) => p?.id && p.id !== "standard").map((p) => ({
+						value: p.id,
+						label: p.name && p.name !== p.id ? `${p.name} (${p.id})` : p.id
+					})),
+					...curPreset && !presetById.has(curPreset) ? [{
+						value: curPreset,
+						label: `${curPreset} (${text("agentPresetMissing")})`
+					}] : []
+				];
+				return h("div", {
+					className: "stack",
+					style: { gap: "4px" }
+				}, h("label", null, text("agentPresetLabel"), h("select", {
+					"data-role-preset-select": "true",
+					value: curPreset,
+					onChange: (event) => {
+						const val = String(event.target.value ?? "").trim();
+						const next = { ...member };
+						if (!val || val === "standard") delete next.agentPreset;
+						else next.agentPreset = val;
+						replaceMember(next);
+					}
+				}, ...presetChoices.map((choice) => h("option", {
+					key: choice.value,
+					value: choice.value
+				}, choice.label)))), h("span", { className: "small muted" }, text("agentPresetHint")));
+			})(), h("div", {
 				className: "stack",
 				style: { gap: "6px" }
 			}, h("div", { className: "row between" }, h("span", { className: "small muted" }, text("memberTools")), h("span", { className: "small muted" }, text("memberToolsHint"))), h("div", { className: "tsn-tool-pills" }, ...TOOLS.map((tool) => {
@@ -2522,7 +3854,11 @@
 			}), h("p", {
 				className: "small muted",
 				style: { margin: 0 }
-			}, text("permissionsHelp")), team.policy.mode !== "analysis" && h("p", {
+			}, text("permissionsHelp")), h("div", {
+				className: "badge",
+				"data-policy-capability-hint": team.policy.mode,
+				style: { alignSelf: "flex-start" }
+			}, team.policy.mode === "trusted-exec" ? text("capabilityHintExec") : team.policy.mode === "project-edit" ? text("capabilityHintEdit") : text("capabilityHintRead")), team.policy.mode !== "analysis" && h("p", {
 				className: team.policy.mode === "trusted-exec" ? "error small" : "muted small",
 				style: { margin: 0 }
 			}, t("policyWarning")), h("div", { className: "limits" }, h("label", null, t("maxTotalTokens"), h("input", {
@@ -2563,7 +3899,13 @@
 			} }), {
 				type: "number",
 				min: 1
-			})))), h("details", null, h("summary", { className: "small muted" }, text("advancedLimits")), h("div", {
+			})))), h("p", {
+				className: "small muted",
+				style: { margin: 0 }
+			}, text("quotaHelp")), h("p", {
+				className: "small muted",
+				style: { margin: 0 }
+			}, text("teamWipHelp")), h("details", null, h("summary", { className: "small muted" }, text("advancedLimits")), h("div", {
 				className: "limits",
 				style: { marginTop: "8px" }
 			}, ...[
@@ -2596,6 +3938,10 @@
 					opacity: .9
 				}
 			}, linkedTask.description), linkedTask.criteria && h("div", { className: "small muted" }, `${text("linkedTaskCriteriaLabel")}: ${linkedTask.criteria}`), !linkedTask.boundTeamRevisionId && h("div", { className: "small muted" }, text("linkedTaskPendingHint")));
+			const noModelsBanner = available.length === 0 && h("section", {
+				className: "card tsn-triage-card warn",
+				"data-no-models-warning": "true"
+			}, h("span", { className: "small" }, `⚠ ${text("noModelsWarn")}`));
 			const deepseekAccountMembers = [team.coordinator, ...team.roles].filter((r) => r.provider === "deepseek-account");
 			const workingFallback = team.coordinator.provider !== "deepseek-account" && available.find((a) => a.provider === team.coordinator.provider && a.model === team.coordinator.model) || available.find((a) => a.provider !== "deepseek-account") || null;
 			const brokenAccountBanner = deepseekAccountMembers.length > 0 && workingFallback && h("section", {
@@ -2674,6 +4020,7 @@
 					}
 					return nextRoles[0]?.name || "lead";
 				};
+				const ru = isRu();
 				const analystRole = ensureRole([
 					"analyst",
 					"researcher",
@@ -2687,7 +4034,7 @@
 						"glob",
 						"grep"
 					],
-					promptRu: "Исследуй задачу и кодовую базу (без правки файлов). Выдели ключевые модули, пути к файлам и план реализации."
+					promptRu: ru ? "Исследуй задачу и кодовую базу (без правки файлов). Выдели ключевые модули, пути к файлам и план реализации." : "Explore the task and codebase (read-only). Identify key modules, file paths, and an implementation plan."
 				});
 				const devRole = ensureRole([
 					"developer",
@@ -2705,7 +4052,7 @@
 						"write",
 						"edit"
 					],
-					promptRu: "Реализуй задачу по согласованному плану, опираясь на результаты анализа. Опиши изменённые файлы."
+					promptRu: ru ? "Реализуй задачу по согласованному плану, опираясь на результаты анализа. Опиши изменённые файлы." : "Implement the task following the agreed plan and analysis findings. Summarize all modified files."
 				});
 				const testRole = ensureRole([
 					"tester",
@@ -2721,7 +4068,7 @@
 						"grep",
 						"pwsh"
 					],
-					promptRu: "Проверь работу решения, прогони тесты и граничные случаи, зафиксируй реальные результаты проверок."
+					promptRu: ru ? "Проверь работу решения, прогони тесты и граничные случаи, зафиксируй реальные результаты проверок." : "Verify the solution, run tests and edge cases, and record actual verification results."
 				});
 				const revRole = ensureRole([
 					"reviewer",
@@ -2736,53 +4083,52 @@
 						"glob",
 						"grep"
 					],
-					promptRu: "Проведи финальное ревью кода и тестов на соответствие критериям приёмки."
+					promptRu: ru ? "Проведи финальное ревью кода и тестов на соответствие критериям приёмки." : "Perform a final code and test review against acceptance criteria."
 				});
-				const presetCols = [
-					{
-						id: "analysis",
-						title: isRu() ? "Анализ" : "Analysis",
-						role: analystRole,
-						readOnly: true,
-						autoStart: true,
-						sessionMode: "reuse_role",
-						autoAdvance: false,
-						prompt: "Проведи анализ задачи и кодовой базы (только чтение). Зафиксируй найденные модули, риски и план изменений."
-					},
-					{
-						id: "develop",
-						title: isRu() ? "Разработка" : "Development",
-						role: devRole,
-						readOnly: false,
-						autoStart: true,
-						sessionMode: "reuse_role",
-						autoAdvance: false,
-						prompt: "Реализуй изменения согласно постановке и выводам анализа. Опиши внесённые правки."
-					},
-					{
-						id: "testing",
-						title: isRu() ? "Тестирование" : "Testing",
-						role: testRole,
-						readOnly: false,
-						autoStart: true,
-						sessionMode: "fresh",
-						autoAdvance: false,
-						prompt: "Проверь работу решения и граничные случаи (отдельным независимым сеансом). Зафиксируй результаты проверок."
-					},
-					{
-						id: "code-review",
-						title: isRu() ? "Ревью" : "Review",
-						role: revRole,
-						readOnly: true,
-						autoStart: true,
-						sessionMode: "reuse_role",
-						autoAdvance: false,
-						prompt: "Проведи финальное код-ревью изменений по критериям приёмки (только чтение)."
-					}
-				];
 				patch({
 					roles: nextRoles,
-					kanbanColumns: presetCols
+					kanbanColumns: [
+						{
+							id: "analysis",
+							title: ru ? "Анализ" : "Analysis",
+							role: analystRole,
+							readOnly: true,
+							autoStart: true,
+							sessionMode: "reuse_role",
+							autoAdvance: false,
+							prompt: ru ? "Проведи анализ задачи и кодовой базы (только чтение). Зафиксируй найденные модули, риски и план изменений." : "Analyze the task and codebase (read-only). Record key modules, risks, and proposed changes."
+						},
+						{
+							id: "develop",
+							title: ru ? "Разработка" : "Development",
+							role: devRole,
+							readOnly: false,
+							autoStart: true,
+							sessionMode: "reuse_role",
+							autoAdvance: false,
+							prompt: ru ? "Реализуй изменения согласно постановке и выводам анализа. Опиши внесённые правки." : "Implement changes per the task description and analysis findings. Summarize edits."
+						},
+						{
+							id: "testing",
+							title: ru ? "Тестирование" : "Testing",
+							role: testRole,
+							readOnly: false,
+							autoStart: true,
+							sessionMode: "fresh",
+							autoAdvance: false,
+							prompt: ru ? "Проверь работу решения и граничные случаи (отдельным независимым сеансом). Зафиксируй результаты проверок." : "Verify the solution and edge cases in an independent fresh session. Report check outputs."
+						},
+						{
+							id: "code-review",
+							title: ru ? "Ревью" : "Review",
+							role: revRole,
+							readOnly: true,
+							autoStart: true,
+							sessionMode: "reuse_role",
+							autoAdvance: false,
+							prompt: ru ? "Проведи финальное код-ревью изменений по критериям приёмки (только чтение)." : "Perform final read-only code review against acceptance criteria."
+						}
+					]
 				});
 			};
 			const addKanbanColumn = () => {
@@ -2814,7 +4160,10 @@
 				className: "card stack",
 				"data-kanban-columns-editor": "true",
 				"aria-label": text("kanbanTitle")
-			}, h("div", { className: "row between" }, h("div", { className: "row" }, h("strong", null, text("kanbanTitle")), h("span", { className: `badge ${kanbanCols.length > 0 ? "badge-ok" : ""}` }, kanbanCols.length > 0 ? `${text("kanbanActiveBadge")} ${kanbanCols.length}` : text("kanbanOffBadge"))), h("div", { className: "row" }, button(text("kanbanPreset4Btn"), apply4StageKanbanPreset, {
+			}, h("div", { className: "row between" }, h("div", { className: "row" }, h("strong", null, text("kanbanTitle")), h("span", { className: `badge ${kanbanCols.length > 0 ? "badge-ok" : ""}` }, kanbanCols.length > 0 ? `${text("kanbanActiveBadge")} ${kanbanCols.length}` : text("kanbanOffBadge"))), h("div", { className: "row" }, button(text("kanbanPreset4Btn"), fireConfirm(async () => {
+				if (kanbanCols.length > 0 && !await confirmChoice(text("kanbanOverwriteConfirm"), text("kanbanTitle"))) return;
+				apply4StageKanbanPreset();
+			}, kanbanCols.length === 0), {
 				disabled: busy,
 				className: "tsn-pill-btn",
 				"data-kanban-preset-4": "true"
@@ -2822,9 +4171,13 @@
 				disabled: busy || kanbanCols.length >= 12,
 				className: "tsn-pill-btn",
 				"data-kanban-add-col": "true"
-			}), kanbanCols.length > 0 && button(text("kanbanClearBtn"), () => updateKanbanCols([]), {
+			}), kanbanCols.length > 0 && button(text("kanbanClearBtn"), fireConfirm(async () => {
+				if (!await confirmChoice(text("kanbanOverwriteConfirm"), text("kanbanTitle"))) return;
+				updateKanbanCols([]);
+			}), {
 				disabled: busy,
-				className: "tsn-pill-btn danger"
+				className: "tsn-pill-btn danger",
+				"data-kanban-clear": "true"
 			}))), h("p", {
 				className: "small muted",
 				style: { margin: 0 }
@@ -2843,7 +4196,8 @@
 				updateKanbanCols(copy);
 			}, {
 				disabled: busy || idx === 0,
-				className: "tsn-pill-btn"
+				className: "tsn-pill-btn",
+				"aria-label": text("colMoveUpLabel")
 			}), button("↓", () => {
 				if (idx === kanbanCols.length - 1) return;
 				const copy = [...kanbanCols];
@@ -2851,10 +4205,12 @@
 				updateKanbanCols(copy);
 			}, {
 				disabled: busy || idx === kanbanCols.length - 1,
-				className: "tsn-pill-btn"
+				className: "tsn-pill-btn",
+				"aria-label": text("colMoveDownLabel")
 			}), button("✕", () => updateKanbanCols(kanbanCols.filter((_, i) => i !== idx)), {
 				disabled: busy,
-				className: "tsn-pill-btn danger"
+				className: "tsn-pill-btn danger",
+				"aria-label": text("colRemoveLabel")
 			}))), h("div", { className: "tsn-grid-3" }, field(text("kanbanColName"), col.title, (title) => updateKanbanCols(kanbanCols.map((c, i) => i === idx ? {
 				...c,
 				title
@@ -2911,6 +4267,24 @@
 				...c,
 				prompt
 			} : (({ prompt: _p, ...rest }) => rest)(c) : c)))))));
+			const runPrePublishCheck = () => {
+				const issues = [];
+				if (!String(team.name ?? "").trim()) issues.push(isRu() ? "Не задано название команды." : "Team name is empty.");
+				const members = coordMode === "none" ? team.roles : [team.coordinator, ...team.roles];
+				if (members.length === 0) issues.push(isRu() ? "В команде должен быть хотя бы один участник." : "Team needs at least one member.");
+				for (const m of members) {
+					if (!String(m.prompt ?? "").trim()) issues.push(isRu() ? `Пустая инструкция у участника "${m.name}".` : `Member "${m.name}" has an empty prompt.`);
+					if (m.provider === "deepseek-account") issues.push(isRu() ? `Участник "${m.name}" использует проблемный deepseek-account.` : `Member "${m.name}" uses deepseek-account.`);
+					if (available.length > 0 && !available.some((r) => r.provider === m.provider && r.model === m.model)) issues.push(isRu() ? `Модель ${m.provider}:${m.model} у "${m.name}" отсутствует в списке доступных.` : `Model ${m.provider}:${m.model} for "${m.name}" is unavailable.`);
+				}
+				const roleSet = /* @__PURE__ */ new Set([...coordMode === "none" ? [] : ["lead"], ...team.roles.map((r) => r.name)]);
+				for (const col of kanbanCols) if (!roleSet.has(col.role)) issues.push(isRu() ? `Колонка "${col.title}" ссылается на отсутствующую роль "${col.role}".` : `Column "${col.title}" references missing role "${col.role}".`);
+				if (team.policy.mode === "analysis" && !team.limits?.maxTotalTokens) issues.push(t("totalTokenMissing"));
+				setPreCheckReport({
+					ok: issues.length === 0,
+					issues
+				});
+			};
 			return h("div", {
 				className: "stack team-editor",
 				"data-definition-kind": "team"
@@ -2930,8 +4304,40 @@
 				"data-team-changes": true
 			}, `${text("changesSincePublished")}: ${changes.length ? changes.map(text).join(", ") : text("noChanges")}`), h("details", { style: { margin: 0 } }, h("summary", { className: "small muted" }, text("technicalDetails")), snapshot && choose(t("publishedSnapshot"), snapshot.id, published.map((value) => ({
 				value: value.id,
-				label: `${value.team.name} · ${t("publishedRevision")}${value.revision}`
-			})), setSnapshotId), h("pre", null, JSON.stringify({
+				label: `${value.team.name} · ${t("publishedRevision")}${value.revision}${value.archived ? " (archived)" : ""}`
+			})), setSnapshotId), snapshot && record.id && h("div", {
+				className: "row",
+				style: { margin: "6px 0" }
+			}, button(text("restoreRevisionBtn"), fireConfirm(async () => {
+				if (!await confirmChoice(text("restoreRevisionConfirm"), text("restoreRevisionBtn"))) return;
+				return invoke(async () => {
+					const restored = await call("restore_team_revision", {
+						id: record.id,
+						revisionId: snapshot.id,
+						expectedRevision: record.revision ?? 0
+					});
+					setRecord(restored);
+					setDirty(false);
+					await reload();
+					onSaved?.(restored);
+					return t("saved");
+				});
+			}), {
+				disabled: busy,
+				className: "tsn-pill-btn",
+				"data-restore-team-revision": snapshot.id
+			}), button(snapshot.archived ? text("unarchiveRevisionBtn") : text("archiveRevisionBtn"), () => invoke(async () => {
+				await call("archive_team_revision", {
+					id: snapshot.id,
+					archived: !snapshot.archived
+				});
+				await reload();
+				return t("saved");
+			}), {
+				disabled: busy,
+				className: "tsn-pill-btn",
+				"data-archive-team-revision": snapshot.id
+			})), h("pre", null, JSON.stringify({
 				draftId: record.id,
 				revision: record.revision,
 				published: snapshot
@@ -2943,7 +4349,11 @@
 					zIndex: 2
 				},
 				"aria-label": text("saveAndPublish")
-			}, h("span", { className: "small muted" }, text("publicationHelp")), h("div", { className: "row" }, button(text("saveDraft"), () => invoke(async () => {
+			}, h("span", { className: "small muted" }, text("publicationHelp")), h("div", { className: "row" }, button(text("prePublishCheckBtn"), runPrePublishCheck, {
+				disabled: busy,
+				className: "tsn-pill-btn",
+				"data-pre-publish-check": "true"
+			}), button(text("saveDraft"), () => invoke(async () => {
 				const saved = await call("save_draft", {
 					...record.id ? { id: record.id } : {},
 					expectedRevision: record.revision ?? 0,
@@ -2954,9 +4364,9 @@
 				await reload();
 				onSaved?.(saved);
 				return t("saved");
-			}), { disabled: busy }), button(text("saveAndPublish"), () => {
+			}), { disabled: busy }), button(text("saveAndPublish"), fireConfirm(async () => {
 				if (busy || !dirty && !!latest && !changes.length || operation.current) return;
-				if (team.policy.mode === "trusted-exec" && !globalThis.window?.confirm(t("trustConfirm"))) return;
+				if (!await confirmTrusted()) return;
 				return invoke(async () => {
 					let current = record;
 					if (dirty || !current?.id) {
@@ -2977,12 +4387,12 @@
 					await onPublished?.(pub, current);
 					return t("published");
 				});
-			}, {
+			}, team.policy.mode !== "trusted-exec"), {
 				disabled: busy || !dirty && !!latest && !changes.length,
 				className: "primary"
-			}), button(t("publish"), () => {
+			}), button(t("publish"), fireConfirm(async () => {
 				if (busy || dirty || !record.id || operation.current) return;
-				if (team.policy.mode === "trusted-exec" && !globalThis.window?.confirm(t("trustConfirm"))) return;
+				if (!await confirmTrusted()) return;
 				return invoke(async () => {
 					const pub = await call("publish", {
 						id: record.id,
@@ -2992,7 +4402,44 @@
 					await onPublished?.(pub, record);
 					return t("published");
 				});
-			}, { disabled: busy || dirty || !record.id }))), brokenAccountBanner, coordBar, kanbanCard, roster, unifiedRoleEditor, policyAndLimitsCard);
+			}, team.policy.mode !== "trusted-exec"), {
+				disabled: busy || dirty || !record.id,
+				title: text("publishSavedOnlyHelp")
+			})), preCheckReport && h("div", {
+				role: "status",
+				className: `tsn-triage-card ${preCheckReport.ok ? "ok" : "warn"}`,
+				"data-pre-publish-result": preCheckReport.ok ? "ok" : "issues",
+				style: {
+					flexBasis: "100%",
+					padding: "6px 10px",
+					margin: 0
+				}
+			}, preCheckReport.ok ? h("p", {
+				className: "small",
+				style: { margin: 0 }
+			}, text("prePublishOk")) : h("ul", {
+				className: "small",
+				style: {
+					margin: 0,
+					paddingLeft: "18px"
+				}
+			}, ...preCheckReport.issues.map((msg, i) => h("li", { key: i }, msg)))), error && h("div", {
+				ref: saveErrorRef,
+				tabIndex: -1,
+				role: "alert",
+				className: "tsn-triage-card err",
+				"data-team-save-error": "true",
+				style: {
+					flexBasis: "100%",
+					padding: "6px 10px",
+					maxHeight: "110px",
+					overflow: "auto",
+					margin: 0
+				}
+			}, h("p", {
+				className: "error small",
+				style: { margin: 0 }
+			}, error))), noModelsBanner, brokenAccountBanner, coordBar, kanbanCard, roster, unifiedRoleEditor, policyAndLimitsCard);
 		};
 	}
 	//#endregion
@@ -3091,7 +4538,7 @@
 	const pipelineEditorText = {
 		ru: {
 			peTitle: "Сценарий этапов",
-			peSubtitle: "Выберите готовый шаблон или настройте последовательность этапов. Узловой граф (DAG) собирается автоматически.",
+			peSubtitle: "Выберите готовый шаблон или настройте последовательность этапов (условия запуска, скрытие критериев для лида, целевые возвраты). Узловой граф (DAG) собирается и исполняется единым серверным движком.",
 			pePresets: "Готовые шаблоны (в 1 клик)",
 			pePreviewTeam: "Примерять роли на команду",
 			pePreviewNone: "Без привязки к команде (общие роли)",
@@ -3112,7 +4559,7 @@
 			peCriteriaVis: "Видимость критериев приёмки",
 			peVisInherit: "По настройке карточки",
 			peVisAll: "Показывать ролям",
-			peVisLead: "Скрыть — только тимлиду",
+			peVisLead: "Скрыть — только тимлиду (скрыто и в сводке прошлых этапов)",
 			peWhen: "Условие запуска",
 			peWhenAlways: "Всегда",
 			peWhenRework: "Только при доработке",
@@ -3130,6 +4577,7 @@
 			peBackToStages: "Вернуться к списку этапов",
 			peDagSummary: "Скомпилированный DAG",
 			peSaveAndPublish: "Сохранить и опубликовать",
+			pePublishSavedHelp: "Публикует уже сохранённый черновик без новых правок — для правок используйте «Сохранить и опубликовать».",
 			pePublishedBadge: "Опубликован",
 			peUnpublishedBadge: "Черновик · не опубликован",
 			peCustomRoleOption: "Своя роль вручную…",
@@ -3139,19 +4587,49 @@
 			peAdvanced: "Условия и контроль этапа",
 			peNodesEdges: "узлов / связей",
 			peBadgeReadOnly: "только чтение",
-			peBadgeGateLead: "контроль лида",
-			peBadgeGateHuman: "согласование",
+			pePreviewTeamReadOnly: "команда: чтение",
+			peBadgeGateLead: "гейт: лид",
+			peBadgeGateHuman: "гейт: человек",
 			peBadgeReworkOnly: "при доработке",
+			peBadgeContains: "содержит",
+			peBadgeNotContains: "не содержит",
 			peTransitionImmediate: "Переход сразу после этапа",
 			peNoGateBadge: "Без ворот",
 			peAfterLeadGate: "После проверки тимлидом",
 			peAfterHumanGate: "После согласования человеком",
 			peReworkLoopTo: "↺ возврат к",
-			peWriteCapable: "запись разрешена"
+			peWriteCapable: "запись разрешена",
+			peCheckCommand: "Команда проверки после этапа (необязательно)",
+			peCheckTimeout: "Таймаут проверки (сек)",
+			peBadgeCheck: "⚙ Проверка",
+			peAfterCheckGate: "После автоматической проверки",
+			peCheckPlaceholder: "Напр.: npm test, pytest -q или ./scripts/verify.sh",
+			peCheckHelpShort: "Запускается на хосте после ответа роли (требуется политика команды «Доверенные процессы»).",
+			peCheckHelp: "Выполняется на хосте в рабочей папке этапа (или Git worktree) после ответа роли. Требует политику команды «Доверенные процессы». Переменные: DSH_CARD_ID, DSH_STAGE_ID, DSH_WORKTREE_PATH, DSH_REPO_ROOT.",
+			peCheckTrustedWarn: "⚠ Выбранная команда превью не использует политику «Доверенные процессы» — при запуске проверка будет заблокирована. Переключите политику команды во вкладке «Команды».",
+			peOpenRawDagConfirm: "У этапов есть декларативные настройки (условия запуска, видимость критериев или возврат к этапу), которые будут сброшены при переходе в экспертный редактор графа. Перейти к графу (DAG)?",
+			peBackToStagesLossyWarn: "Текущий граф (DAG) содержит элементы, которые нельзя без потерь представить списком этапов ({reasons}). Переход к этапам перезапишет этот граф при следующем изменении. Продолжить?",
+			peLossyDagBanner: "⚠ Сценарий использует произвольный DAG ({reasons}). Любое изменение в списке этапов перезапишет пользовательский граф.",
+			peLossyDagConvertConfirm: "Сценарий использует произвольный DAG ({reasons}). Заменить его скомпилированным списком этапов? Неподдерживаемые узлы и ветвления будут удалены.",
+			peStageCompatReason_unsupported_node_type: "специальные узлы (artifact/subflow/team)",
+			peStageCompatReason_unsupported_condition: "пользовательские условия",
+			peStageCompatReason_custom_end: "нестандартные финалы",
+			peStageCompatReason_unsupported_node_config: "повторы/артефакты узла",
+			peStageCompatReason_parallel_divergence: "разные настройки параллельных веток",
+			peStageCompatReason_branching_topology: "ветвление графа",
+			peStageCompatReason_converging_topology: "схождение ветвей",
+			peStageCompatReason_conditional_edges: "условные переходы",
+			peStageCompatReason_no_stages: "нет узлов этапов",
+			peDuplicateStage: "⧉ Дублировать",
+			peUndoStageEdit: "↩ Отменить правку этапов",
+			peRoutePreviewTitle: "Маршрут по этапам",
+			pePreSaveWarnTitle: "⚠ Проверка совместимости с командой",
+			peRemoveStageRefConfirm: "Другие этапы ссылаются на этот этап в качестве точки возврата. Удалить этап и очистить ссылки?",
+			peFallbackRole: "резервная роль"
 		},
 		en: {
 			peTitle: "Stage scenario",
-			peSubtitle: "Pick a ready template or customize the ordered stage list. The workflow DAG compiles automatically.",
+			peSubtitle: "Pick a ready template or customize the ordered stage list (run conditions, lead-only criteria visibility, targeted rework jumps). The compiled DAG runs through the unified server engine.",
 			pePresets: "One-click presets",
 			pePreviewTeam: "Preview role mapping for team",
 			pePreviewNone: "No team preview (generic roles)",
@@ -3172,7 +4650,7 @@
 			peCriteriaVis: "Criteria visibility",
 			peVisInherit: "Inherit card setting",
 			peVisAll: "Visible to stage roles",
-			peVisLead: "Hidden (lead only)",
+			peVisLead: "Hidden (lead only — withheld including upstream summary)",
 			peWhen: "Run condition",
 			peWhenAlways: "Always",
 			peWhenRework: "On rework only",
@@ -3190,24 +4668,56 @@
 			peBackToStages: "Back to stage pipeline",
 			peDagSummary: "Compiled DAG",
 			peSaveAndPublish: "Save & publish",
+			pePublishSavedHelp: "Publishes the already-saved draft without saving newer edits — use Save & publish instead.",
 			pePublishedBadge: "Published",
 			peUnpublishedBadge: "Draft · unpublished",
 			peCustomRoleOption: "Custom role…",
 			peOverwriteConfirm: "Replace unsaved stage edits with this preset?",
 			peExpandStage: "Configure ▾",
 			peCollapseStage: "Collapse ▴",
+			peDuplicateStage: "⧉ Duplicate",
+			peUndoStageEdit: "↩ Undo stage edit",
+			peRoutePreviewTitle: "Stage route preview",
+			pePreSaveWarnTitle: "⚠ Team compatibility check",
+			peRemoveStageRefConfirm: "Other stages reference this stage as their rework target. Remove it and clear those references?",
+			peFallbackRole: "fallback role",
+			peCollapseStage: "Collapse ▴",
 			peAdvanced: "Conditions & gate",
 			peNodesEdges: "nodes / edges",
 			peBadgeReadOnly: "read-only",
-			peBadgeGateLead: "lead gate",
-			peBadgeGateHuman: "approval",
+			pePreviewTeamReadOnly: "team: read tools",
+			peBadgeGateLead: "gate: lead",
+			peBadgeGateHuman: "gate: approval",
+			peCheckCommand: "Post-stage check command (optional)",
+			peCheckTimeout: "Check timeout (sec)",
+			peBadgeCheck: "⚙ Check",
+			peAfterCheckGate: "After host check",
+			peCheckPlaceholder: "e.g. npm test, pytest -q, or ./scripts/verify.sh",
+			peCheckHelpShort: "Runs on Host after the role finishes (requires team policy \"Trusted processes\").",
+			peCheckHelp: "Runs on Host in the stage working folder (or Git worktree) after the role finishes. Requires team policy \"Trusted processes\". Env: DSH_CARD_ID, DSH_STAGE_ID, DSH_WORKTREE_PATH, DSH_REPO_ROOT.",
+			peCheckTrustedWarn: "⚠ Selected preview team does not use \"Trusted processes\" policy — runs with checkCommand will be blocked. Switch the team policy in the Teams tab.",
 			peBadgeReworkOnly: "on rework",
+			peBadgeContains: "contains",
+			peBadgeNotContains: "not contains",
 			peTransitionImmediate: "Immediate transition",
 			peNoGateBadge: "No gate",
 			peAfterLeadGate: "After lead gate",
 			peAfterHumanGate: "After human approval",
 			peReworkLoopTo: "↺ rework to",
-			peWriteCapable: "write enabled"
+			peWriteCapable: "write enabled",
+			peOpenRawDagConfirm: "Stages use declarative options (run conditions, criteria visibility, or rework target) that will be dropped when editing the raw DAG graph. Open expert node graph?",
+			peBackToStagesLossyWarn: "The current DAG contains structures that cannot be losslessly represented as a linear stage list ({reasons}). Switching to stages will overwrite the DAG on the next edit. Continue?",
+			peLossyDagBanner: "⚠ This scenario uses a custom DAG ({reasons}). Any edit in the stage list will overwrite the custom graph.",
+			peLossyDagConvertConfirm: "This scenario uses a custom DAG ({reasons}). Replace it with the compiled stage list? Unsupported nodes and branches will be removed.",
+			peStageCompatReason_unsupported_node_type: "special nodes (artifact/subflow/team)",
+			peStageCompatReason_unsupported_condition: "custom condition nodes",
+			peStageCompatReason_custom_end: "custom end nodes",
+			peStageCompatReason_unsupported_node_config: "node retries/required artifacts",
+			peStageCompatReason_parallel_divergence: "divergent parallel branches",
+			peStageCompatReason_branching_topology: "graph branching",
+			peStageCompatReason_converging_topology: "converging edges",
+			peStageCompatReason_conditional_edges: "conditional edges",
+			peStageCompatReason_no_stages: "no stage nodes"
 		}
 	};
 	const GENERIC_ROLES = [
@@ -3225,9 +4735,44 @@
 			const [previewKey, setPreviewKey] = React.useState("");
 			const [expandedStageId, setExpandedStageId] = React.useState(null);
 			const [customRoleStages, setCustomRoleStages] = React.useState({});
-			const workflow = record?.workflow ?? compileStagesToWorkflow({ name: "Новый конвейер" }, BUILTIN_PIPELINES[0].stages);
+			const [timeoutDrafts, setTimeoutDrafts] = React.useState({});
+			const [checkCmdDrafts, setCheckCmdDrafts] = React.useState({});
+			const [undoStack, setUndoStack] = React.useState([]);
+			const isRu = t("lead") === "Координатор";
+			const confirmWindowOrDialog = async (message, title = t("peTitle")) => {
+				if (typeof globalThis.window?.confirm === "function") return Boolean(globalThis.window.confirm(message));
+				if (typeof helpers?.confirmAction === "function") return Boolean(await helpers.confirmAction({
+					title,
+					message
+				}));
+				return false;
+			};
+			const confirmDialogFirst = async (message, title = t("peTitle")) => {
+				if (typeof helpers?.confirmAction === "function") return Boolean(await helpers.confirmAction({
+					title,
+					message
+				}));
+				if (typeof globalThis.window?.confirm === "function") return Boolean(globalThis.window.confirm(message));
+				return false;
+			};
+			const workflow = record?.workflow ?? compileStagesToWorkflow({ name: isRu ? "Новый конвейер" : "New scenario" }, BUILTIN_PIPELINES[0].stages);
+			const compat = inspectWorkflowStageCompatibility(workflow);
+			const formatCompatReasons = (reasons = []) => reasons.map((code) => {
+				const key = `peStageCompatReason_${String(code ?? "").split(":")[0]}`;
+				const translated = t(key);
+				return translated && translated !== key ? translated : String(code);
+			}).join(", ");
 			const stages = extractStagesFromWorkflow(workflow);
 			const latestPub = (data?.workflowRevisions ?? []).filter((rev) => rev.draftId === record?.id).sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0))[0] ?? null;
+			const isPublishedCurrent = Boolean(latestPub && !dirty && Number(latestPub.revision) === Number(record?.revision));
+			const displayName = localizedPipelineName({
+				id: record?.id,
+				workflow
+			}, isRu);
+			const displayDesc = localizedPipelineDescription({
+				id: record?.id,
+				workflow
+			}, isRu);
 			const teamChoices = [...(data?.teamRevisions ?? []).map((rev) => ({
 				key: `rev:${rev.id}`,
 				label: `${rev.team?.name ?? rev.id} (rev ${rev.revision})`,
@@ -3242,13 +4787,29 @@
 			const teamRoleNames = previewTeam ? [...(previewTeam.roles ?? []).map((r) => r.name), ...previewTeam.coordinator?.name ? [previewTeam.coordinator.name] : []].filter(Boolean) : [];
 			const roleSuggestions = [.../* @__PURE__ */ new Set([...teamRoleNames, ...GENERIC_ROLES])];
 			const commitStages = (nextName, nextDesc, nextStages) => {
+				if (compat.mode === "dag" && compat.lossy && typeof globalThis.window?.confirm === "function") {
+					if (!globalThis.window.confirm(t("peLossyDagConvertConfirm").replace("{reasons}", formatCompatReasons(compat.reasons)))) return false;
+				}
+				setUndoStack((prev) => [...prev.slice(-14), workflow]);
 				const compiled = compileStagesToWorkflow({
 					name: nextName,
 					description: nextDesc
 				}, nextStages);
+				if (typeof nextName === "string" && !nextName.trim()) compiled.name = "";
 				setRecord({
 					...record,
 					workflow: compiled
+				});
+				setDirty(true);
+				return true;
+			};
+			const undoLastStageEdit = () => {
+				if (undoStack.length === 0) return;
+				const prev = undoStack[undoStack.length - 1];
+				setUndoStack((s) => s.slice(0, -1));
+				setRecord({
+					...record,
+					workflow: prev
 				});
 				setDirty(true);
 			};
@@ -3266,7 +4827,7 @@
 					}
 					return merged;
 				});
-				commitStages(workflow.name, workflow.description ?? "", next);
+				return commitStages(workflow.name, workflow.description ?? "", next);
 			};
 			const moveStage = (idx, delta) => {
 				const target = idx + delta;
@@ -3276,9 +4837,36 @@
 				copy.splice(target, 0, item);
 				commitStages(workflow.name, workflow.description ?? "", copy);
 			};
-			const removeStage = (idx) => {
+			const removeStage = async (idx) => {
 				if (stages.length <= 1) return;
-				commitStages(workflow.name, workflow.description ?? "", stages.filter((_, i) => i !== idx));
+				const target = stages[idx];
+				if (target?.id && stages.some((s, i) => i !== idx && s.reworkToStageId === target.id)) {
+					if (!await confirmDialogFirst(t("peRemoveStageRefConfirm"), t("peRemoveStage"))) return;
+				}
+				const next = stages.filter((_, i) => i !== idx).map((s) => target?.id && s.reworkToStageId === target.id ? {
+					...s,
+					reworkToStageId: ""
+				} : s);
+				commitStages(workflow.name, workflow.description ?? "", next);
+			};
+			const duplicateStage = (idx) => {
+				const source = stages[idx];
+				if (!source) return;
+				const existingIds = new Set(stages.map((s) => s.id));
+				let n = 2;
+				let newId = `${source.id}-copy`;
+				while (existingIds.has(newId)) newId = `${source.id}-copy-${n++}`;
+				const suffix = isRu ? " (копия)" : " (copy)";
+				const copyTitle = `${localizedStageTitle(source, isRu)}${suffix}`.slice(0, 120);
+				const cloneStage = {
+					...source,
+					id: newId,
+					title: copyTitle
+				};
+				const next = [...stages];
+				next.splice(idx + 1, 0, cloneStage);
+				commitStages(workflow.name, workflow.description ?? "", next);
+				setExpandedStageId(newId);
 			};
 			const addStage = () => {
 				const defaultRole = teamRoleNames[0] ?? "executor";
@@ -3288,13 +4876,13 @@
 				const newId = `stage-${nextIndex}`;
 				const next = [...stages, {
 					id: newId,
-					title: `Этап ${nextIndex}`,
+					title: isRu ? `Этап ${nextIndex}` : `Stage ${nextIndex}`,
 					mode: "single",
 					role: defaultRole,
 					roles: [defaultRole],
 					readOnly: false,
 					criteriaVisibility: "inherit",
-					prompt: "Выполни свою часть задачи и зафиксируй результат.",
+					prompt: isRu ? "Выполни свою часть задачи и зафиксируй результат." : "Complete your assigned stage and record a clear summary of results.",
 					when: { type: "always" },
 					gate: "none",
 					reworkToStageId: ""
@@ -3302,11 +4890,37 @@
 				commitStages(workflow.name, workflow.description ?? "", next);
 				setExpandedStageId(newId);
 			};
+			const flushPendingWorkflow = () => {
+				const hasPendingCmd = Object.keys(checkCmdDrafts).length > 0;
+				const hasPendingTimeout = Object.keys(timeoutDrafts).length > 0;
+				if (!hasPendingCmd && !hasPendingTimeout) return workflow;
+				const mergedStages = stages.map((st) => {
+					const next = { ...st };
+					if (Object.hasOwn(checkCmdDrafts, st.id)) next.checkCommand = String(checkCmdDrafts[st.id] ?? "").trim();
+					if (Object.hasOwn(timeoutDrafts, st.id)) {
+						const num = Number.parseInt(String(timeoutDrafts[st.id] ?? ""), 10);
+						next.checkTimeoutSeconds = Number.isFinite(num) && num > 0 ? Math.max(5, Math.min(3600, num)) : 300;
+					}
+					return next;
+				});
+				const compiled = compileStagesToWorkflow({
+					name: workflow.name,
+					description: workflow.description ?? ""
+				}, mergedStages);
+				setCheckCmdDrafts({});
+				setTimeoutDrafts({});
+				setRecord({
+					...record,
+					workflow: compiled
+				});
+				return compiled;
+			};
 			const saveDraft = () => work(async () => {
+				const flushed = flushPendingWorkflow();
 				setRecord(await call("save_workflow", {
 					...record.id ? { id: record.id } : {},
 					expectedRevision: record.revision ?? 0,
-					workflow
+					workflow: flushed
 				}));
 				setDirty(false);
 				await reload();
@@ -3319,12 +4933,13 @@
 				await reload();
 			});
 			const saveAndPublishFlow = () => work(async () => {
+				const flushed = flushPendingWorkflow();
 				let current = record;
-				if (dirty || !current?.id) {
+				if (dirty || !current?.id || flushed !== workflow) {
 					current = await call("save_workflow", {
 						...current?.id ? { id: current.id } : {},
 						expectedRevision: current?.revision ?? 0,
-						workflow
+						workflow: flushed
 					});
 					setRecord(current);
 					setDirty(false);
@@ -3335,39 +4950,145 @@
 				});
 				await reload();
 			});
-			if (rawMode && typeof renderRawDag === "function") return h("div", { className: "stack" }, h("div", { className: "row between" }, h("strong", null, t("peTitle")), button(t("peBackToStages"), () => setRawMode(false))), renderRawDag());
+			const openRawDag = async () => {
+				const flushed = flushPendingWorkflow();
+				if (Array.isArray(flushed?.stages) && flushed.stages.some((s) => s?.when?.type && s.when.type !== "always" || s?.criteriaVisibility && s.criteriaVisibility !== "inherit" || Boolean(s?.reworkToStageId))) {
+					if (!await confirmWindowOrDialog(t("peOpenRawDagConfirm"), t("peOpenRawDag"))) return;
+				}
+				setRawMode(true);
+			};
+			const backToStages = async () => {
+				if (compat.mode === "dag" && compat.lossy) {
+					if (!await confirmWindowOrDialog(t("peBackToStagesLossyWarn").replace("{reasons}", formatCompatReasons(compat.reasons)), t("peBackToStages"))) return;
+				}
+				setRawMode(false);
+			};
+			if (rawMode && typeof renderRawDag === "function") return h("div", { className: "stack" }, h("div", { className: "row between" }, h("strong", null, t("peTitle")), button(t("peBackToStages"), backToStages, {
+				"data-open-raw-dag": "true",
+				"data-toggle-dag-editor": "true"
+			})), renderRawDag());
 			return h("div", { className: "stack" }, h("div", { className: "card stack" }, h("div", { className: "row between" }, h("div", null, h("div", {
 				className: "row",
 				style: {
 					gap: "8px",
 					alignItems: "center"
 				}
-			}, h("h3", { style: { margin: 0 } }, t("peTitle")), h("span", { className: `badge${latestPub && !dirty ? " badge-ok" : ""}` }, latestPub && !dirty ? `${t("pePublishedBadge")} · v${latestPub.revision}` : t("peUnpublishedBadge"))), h("p", {
+			}, h("h3", { style: { margin: 0 } }, t("peTitle")), h("span", { className: `badge${isPublishedCurrent ? " badge-ok" : ""}` }, isPublishedCurrent ? `${t("pePublishedBadge")} · v${latestPub.revision}` : t("peUnpublishedBadge"))), h("p", {
 				className: "small muted",
 				style: { margin: "4px 0 0" }
 			}, t("peSubtitle"))), h("div", { className: "row" }, button(t("save"), saveDraft, { disabled: busy }), button(t("peSaveAndPublish"), saveAndPublishFlow, {
-				disabled: busy,
+				disabled: Boolean(busy || isPublishedCurrent),
 				className: "primary"
-			}), button(t("publish"), publishFlow, { disabled: busy || dirty || !record.id }))), h("div", { className: "row" }, field(t("name"), workflow.name ?? "", (value) => commitStages(value, workflow.description ?? "", stages)), choose(t("pePreviewTeam"), selectedPreview?.key ?? "", teamChoices.map((c) => ({
+			}), button(t("publish"), publishFlow, {
+				disabled: busy || dirty || !record.id,
+				title: t("pePublishSavedHelp")
+			}))), h("div", {
+				className: "row",
+				style: {
+					alignItems: "flex-end",
+					flexWrap: "wrap"
+				}
+			}, h("div", { style: {
+				flex: "2 1 260px",
+				minWidth: "240px"
+			} }, field(t("name"), displayName, (value) => commitStages(value, workflow.description ?? "", stages))), h("div", { style: {
+				flex: "1 1 200px",
+				minWidth: "180px"
+			} }, choose(t("pePreviewTeam"), selectedPreview?.key ?? "", teamChoices.map((c) => ({
 				value: c.key,
 				label: c.label
-			})), setPreviewKey, t("pePreviewNone"))), area(t("description") ?? "Описание", workflow.description ?? "", (value) => commitStages(workflow.name, value, stages), {
+			})), setPreviewKey, t("pePreviewNone")))), area(t("description") ?? "Описание", displayDesc, (value) => commitStages(workflow.name, value, stages), {
 				rows: 1,
 				className: "tsn-compact-ta"
 			}), h("div", { className: "stack" }, h("span", { className: "small muted" }, t("pePresets")), h("div", { className: "tsn-preset-grid" }, ...BUILTIN_PIPELINES.map((preset) => {
 				const isPresetActive = preset.stages.length === stages.length && preset.stages.every((ps, i) => ps.id === stages[i]?.id && ps.gate === stages[i]?.gate);
+				const presetLabel = localizedPipelineName(preset, isRu);
+				const presetDesc = localizedPipelineDescription(preset, isRu);
 				return h("button", {
 					type: "button",
 					key: preset.id,
 					className: `tsn-preset-card${isPresetActive ? " active" : ""}`,
-					title: preset.description,
-					onClick: () => {
-						if (dirty && globalThis.window?.confirm && !globalThis.window.confirm(t("peOverwriteConfirm"))) return;
-						commitStages(workflow.name?.trim() ? workflow.name : preset.name, preset.description, preset.stages);
+					title: presetDesc,
+					onClick: async () => {
+						if (dirty && !await confirmWindowOrDialog(t("peOverwriteConfirm"), t("pePresets"))) return;
+						setCheckCmdDrafts({});
+						setTimeoutDrafts({});
+						const nextStages = preset.stages.map((s) => ({
+							...s,
+							title: localizedStageTitle(s, isRu),
+							prompt: localizedStagePrompt(s, isRu)
+						}));
+						commitStages(displayName?.trim() ? displayName : presetLabel, presetDesc, nextStages);
 						setExpandedStageId(null);
 					}
-				}, h("strong", null, preset.name), h("span", { className: "small muted" }, preset.stages.map((s) => s.title).join(" → ")));
-			})))), ...stages.map((stage, idx) => {
+				}, h("strong", null, presetLabel), h("span", { className: "small muted" }, preset.stages.map((s) => localizedStageTitle(s, isRu)).join(" → ")));
+			}))), (() => {
+				const compatWarnings = [];
+				const routeItems = stages.map((st, sIdx) => {
+					const stTitle = localizedStageTitle(st, isRu);
+					const mapped = (st.mode === "parallel" ? st.roles ?? [] : [st.role]).map((r) => {
+						if (!previewTeam) return {
+							raw: r,
+							resolved: r,
+							fallback: false
+						};
+						const res = resolveRoleForStage(r, previewTeam);
+						const exact = teamRoleNames.includes(r);
+						if (!res) compatWarnings.push(`${stTitle}: ${isRu ? "не найдена роль" : "missing role"} "${r}"`);
+						return {
+							raw: r,
+							resolved: res || "?",
+							fallback: Boolean(res && !exact)
+						};
+					});
+					const stCmd = Object.hasOwn(checkCmdDrafts, st.id) ? checkCmdDrafts[st.id] : st.checkCommand;
+					if (String(stCmd ?? "").trim() && previewTeam && previewTeam.policy?.mode !== "trusted-exec") compatWarnings.push(`${stTitle}: ${isRu ? "команда проверки требует trusted-exec" : "checkCommand requires trusted-exec"}`);
+					return {
+						id: st.id,
+						idx: sIdx + 1,
+						title: stTitle,
+						mapped,
+						gate: st.gate
+					};
+				});
+				return h("div", {
+					className: "tsn-route-preview stack",
+					"data-route-preview": "true",
+					style: {
+						gap: "4px",
+						padding: "8px 10px",
+						borderRadius: "8px",
+						border: "1px solid var(--dsw-alias-border-l1)"
+					}
+				}, h("span", {
+					className: "small muted",
+					style: { fontWeight: 600 }
+				}, t("peRoutePreviewTitle")), h("div", {
+					className: "row",
+					style: {
+						gap: "6px",
+						flexWrap: "wrap",
+						alignItems: "center"
+					}
+				}, ...routeItems.map((ri, i) => h(React.Fragment, { key: ri.id }, i > 0 && h("span", { className: "small muted" }, "→"), h("span", { className: "badge" }, `#${ri.idx} ${ri.title} (${ri.mapped.map((m) => m.fallback ? `${m.raw} → ${m.resolved} [${t("peFallbackRole")}]` : m.resolved).join(", ")})`)))), compatWarnings.length > 0 && h("div", {
+					className: "tsn-triage-card warn small",
+					"data-pipeline-compat-warn": "true",
+					style: {
+						marginTop: "4px",
+						padding: "6px 8px"
+					}
+				}, h("strong", null, t("pePreSaveWarnTitle")), h("div", null, compatWarnings.join("; "))));
+			})()), compat.mode === "dag" && compat.lossy && h("div", {
+				className: "tsn-triage-card warn row between",
+				"data-pipeline-dag-lossy": "true",
+				"data-flow-stages-warn": "true"
+			}, h("span", { className: "small" }, t("peLossyDagBanner").replace("{reasons}", formatCompatReasons(compat.reasons))), typeof renderRawDag === "function" && button(t("peOpenRawDag"), openRawDag, {
+				className: "tsn-pill-btn",
+				"data-open-raw-dag": "true",
+				"data-toggle-dag-editor": "true"
+			})), ...stages.map((stage, idx) => {
+				const stageTitle = localizedStageTitle(stage, isRu);
+				const stagePrompt = localizedStagePrompt(stage, isRu);
 				const mappedPreviewRole = previewTeam ? resolveRoleForStage(stage.role, previewTeam) : "";
 				const previewRoleObj = previewTeam ? (previewTeam.roles ?? []).find((r) => r.name === mappedPreviewRole) ?? (previewTeam.coordinator?.name === mappedPreviewRole ? previewTeam.coordinator : null) : null;
 				const writeTools = (previewRoleObj?.tools ?? []).filter((x) => [
@@ -3376,11 +5097,12 @@
 					"pwsh",
 					"bash"
 				].includes(x));
-				const capabilityBadge = stage.readOnly ? h("span", { className: "badge" }, t("peBadgeReadOnly")) : previewRoleObj?.tools?.length ? writeTools.length > 0 ? h("span", { className: "badge badge-ok" }, writeTools.join(" / ")) : h("span", { className: "badge" }, t("peBadgeReadOnly")) : h("span", { className: "badge badge-ok" }, t("peWriteCapable"));
+				const capabilityBadge = stage.readOnly ? h("span", { className: "badge" }, t("peBadgeReadOnly")) : previewRoleObj?.tools?.length ? writeTools.length > 0 ? h("span", { className: "badge badge-ok" }, writeTools.join(" / ")) : h("span", { className: "badge" }, t("pePreviewTeamReadOnly")) : h("span", { className: "badge badge-ok" }, t("peWriteCapable"));
 				const whenType = stage.when?.type ?? "always";
 				const isExpanded = (expandedStageId ?? stages[0]?.id ?? "") === stage.id;
 				const isCustomRole = Boolean(customRoleStages[stage.id]) || Boolean(stage.role) && !roleSuggestions.includes(stage.role);
-				const roleSummary = stage.mode === "parallel" ? (stage.roles ?? []).join(" + ") : `${stage.role}${mappedPreviewRole && mappedPreviewRole !== stage.role ? ` → ${mappedPreviewRole}` : ""}`;
+				const isFallbackRole = Boolean(previewTeam && mappedPreviewRole && !teamRoleNames.includes(stage.role));
+				const roleSummary = stage.mode === "parallel" ? (stage.roles ?? []).join(" + ") : `${stage.role}${mappedPreviewRole && mappedPreviewRole !== stage.role ? ` → ${mappedPreviewRole}` : ""}${isFallbackRole ? ` (${t("peFallbackRole")})` : ""}`;
 				const prevStage = idx > 0 ? stages[idx - 1] : null;
 				const prevTargetIdx = prevStage ? prevStage.reworkToStageId ? stages.findIndex((s) => s.id === prevStage.reworkToStageId) : idx - 1 : -1;
 				const resolvedTargetIdx = prevTargetIdx >= 0 ? prevTargetIdx : idx - 1;
@@ -3394,16 +5116,49 @@
 						role: next[0]
 					});
 				};
-				return h(React.Fragment, { key: `${stage.id}-${idx}` }, idx > 0 && h("div", { className: "tsn-stage-connector" }, prevStage?.gate === "none" ? h(React.Fragment, null, h("span", null, `↓ ${t("peTransitionImmediate")} ${idx}`), h("span", { className: "badge" }, t("peNoGateBadge"))) : h(React.Fragment, null, h("span", null, `↓ ${prevStage?.gate === "lead" ? t("peAfterLeadGate") : t("peAfterHumanGate")}`), h("span", { className: "badge badge-warn" }, `${prevStage?.gate === "lead" ? t("peBadgeGateLead") : t("peBadgeGateHuman")} (${t("peReworkLoopTo")} #${resolvedTargetIdx + 1} ${targetStage?.title ?? ""})`))), h("section", {
+				const stageCheckRaw = Object.hasOwn(checkCmdDrafts, stage.id) ? checkCmdDrafts[stage.id] : stage.checkCommand ?? "";
+				const hasStageCheck = Boolean(String(stageCheckRaw).trim());
+				const selfReworkTargetIdx = stage.reworkToStageId ? stages.findIndex((s) => s.id === stage.reworkToStageId) : -1;
+				const selfReworkTarget = (stage.gate !== "none" || hasStageCheck) && selfReworkTargetIdx >= 0 ? stages[selfReworkTargetIdx] : null;
+				const prevStageCheckRaw = prevStage ? Object.hasOwn(checkCmdDrafts, prevStage.id) ? checkCmdDrafts[prevStage.id] : prevStage.checkCommand ?? "" : "";
+				const prevHasCheck = Boolean(String(prevStageCheckRaw).trim());
+				return h(React.Fragment, { key: `${stage.id}-${idx}` }, idx > 0 && h("div", { className: "tsn-stage-connector" }, prevStage?.gate === "none" && !prevHasCheck ? h(React.Fragment, null, h("span", null, `↓ ${t("peTransitionImmediate")} ${idx}`), h("span", { className: "badge" }, t("peNoGateBadge"))) : prevStage?.gate === "none" && prevHasCheck ? h(React.Fragment, null, h("span", null, `↓ ${t("peAfterCheckGate")}`), h("span", { className: "badge badge-info" }, `${t("peBadgeCheck")} (${t("peReworkLoopTo")} #${resolvedTargetIdx + 1} ${targetStage ? localizedStageTitle(targetStage, isRu) : ""})`)) : h(React.Fragment, null, h("span", null, `↓ ${prevStage?.gate === "lead" ? t("peAfterLeadGate") : t("peAfterHumanGate")}`), h("span", { className: "badge badge-warn" }, `${prevStage?.gate === "lead" ? t("peBadgeGateLead") : t("peBadgeGateHuman")}${prevHasCheck ? ` + ${t("peBadgeCheck")}` : ""} (${t("peReworkLoopTo")} #${resolvedTargetIdx + 1} ${targetStage ? localizedStageTitle(targetStage, isRu) : ""})`))), h("section", {
 					className: `card stack tsn-stage-card${isExpanded ? " expanded" : ""}`,
 					"data-pipeline-stage": stage.id
 				}, h("div", { className: "tsn-stage-head row between" }, h("div", {
 					className: "row",
 					style: { alignItems: "center" }
-				}, h("span", { className: "tsn-stage-num" }, String(idx + 1)), h("strong", null, stage.title), roleSummary && h("span", { className: "badge badge-info" }, roleSummary), capabilityBadge, stage.gate === "lead" && h("span", { className: "badge badge-warn" }, t("peBadgeGateLead")), stage.gate === "human" && h("span", { className: "badge badge-warn" }, t("peBadgeGateHuman")), whenType === "on_rework" && h("span", { className: "badge" }, t("peBadgeReworkOnly"))), h("div", { className: "row" }, button(t("peMoveUp"), () => moveStage(idx, -1), { disabled: idx === 0 }), button(t("peMoveDown"), () => moveStage(idx, 1), { disabled: idx === stages.length - 1 }), button(t("peRemoveStage"), () => removeStage(idx), { disabled: stages.length <= 1 }), button(isExpanded ? t("peCollapseStage") : t("peExpandStage"), () => setExpandedStageId(isExpanded ? "__none__" : stage.id)))), !isExpanded && stage.prompt && h("p", {
+				}, h("span", { className: "tsn-stage-num" }, String(idx + 1)), h("strong", null, stageTitle), roleSummary && h("span", { className: "badge badge-info" }, roleSummary), capabilityBadge, hasStageCheck && h("span", {
+					className: "badge badge-info",
+					title: String(stageCheckRaw).trim()
+				}, t("peBadgeCheck")), stage.gate === "lead" && h("span", { className: "badge badge-warn" }, t("peBadgeGateLead")), stage.gate === "human" && h("span", { className: "badge badge-warn" }, t("peBadgeGateHuman")), whenType === "on_rework" && h("span", { className: "badge" }, t("peBadgeReworkOnly")), whenType === "contains" && h("span", {
+					className: "badge",
+					"data-stage-badge-when": "contains",
+					title: String(stage.when?.value ?? "")
+				}, stage.when?.value ? `${t("peBadgeContains")}: ${String(stage.when.value).slice(0, 24)}` : t("peBadgeContains")), whenType === "not_contains" && h("span", {
+					className: "badge",
+					"data-stage-badge-when": "not_contains",
+					title: String(stage.when?.value ?? "")
+				}, stage.when?.value ? `${t("peBadgeNotContains")}: ${String(stage.when.value).slice(0, 24)}` : t("peBadgeNotContains")), selfReworkTarget && h("span", {
+					className: "badge",
+					"data-stage-badge-rework-to": selfReworkTarget.id
+				}, `${t("peReworkLoopTo")} #${selfReworkTargetIdx + 1} ${localizedStageTitle(selfReworkTarget, isRu)}`)), h("div", { className: "row" }, button(t("peMoveUp"), () => moveStage(idx, -1), {
+					disabled: idx === 0,
+					"aria-label": `${t("peMoveUp")}: ${stageTitle}`
+				}), button(t("peMoveDown"), () => moveStage(idx, 1), {
+					disabled: idx === stages.length - 1,
+					"aria-label": `${t("peMoveDown")}: ${stageTitle}`
+				}), button(t("peDuplicateStage"), () => duplicateStage(idx), {
+					"data-duplicate-stage": stage.id,
+					"aria-label": `${t("peDuplicateStage")}: ${stageTitle}`
+				}), button(t("peRemoveStage"), () => void removeStage(idx), {
+					disabled: stages.length <= 1,
+					"data-remove-stage": stage.id,
+					"aria-label": `${t("peRemoveStage")}: ${stageTitle}`
+				}), button(isExpanded ? t("peCollapseStage") : t("peExpandStage"), () => setExpandedStageId(isExpanded ? "__none__" : stage.id)))), !isExpanded && stagePrompt && h("p", {
 					className: "small muted",
 					style: { margin: 0 }
-				}, stage.prompt.length > 140 ? `${stage.prompt.slice(0, 140)}…` : stage.prompt), isExpanded && h(React.Fragment, null, h("div", { className: "row" }, field(t("peStageTitle"), stage.title, (value) => updateStage(idx, { title: value })), choose(t("peStageMode"), stage.mode, [{
+				}, stagePrompt.length > 140 ? `${stagePrompt.slice(0, 140)}…` : stagePrompt), isExpanded && h(React.Fragment, null, h("div", { className: "row" }, field(t("peStageTitle"), stageTitle, (value) => updateStage(idx, { title: value })), choose(t("peStageMode"), stage.mode, [{
 					value: "single",
 					label: t("peModeSingle")
 				}, {
@@ -3450,7 +5205,7 @@
 						key: roleName,
 						className: active ? "selected" : ""
 					});
-				}))), area(t("peStagePrompt"), stage.prompt ?? "", (value) => updateStage(idx, { prompt: value }), { rows: 2 }), h("label", { className: "check" }, h("input", {
+				}))), area(t("peStagePrompt"), stagePrompt, (value) => updateStage(idx, { prompt: value }), { rows: 2 }), h("label", { className: "check" }, h("input", {
 					type: "checkbox",
 					checked: Boolean(stage.readOnly),
 					onChange: (e) => updateStage(idx, { readOnly: Boolean(e.target.checked) })
@@ -3506,14 +5261,77 @@
 					}
 				], (value) => {
 					if (value) updateStage(idx, { criteriaVisibility: value });
-				})), (whenType === "contains" || whenType === "not_contains" || stage.gate !== "none") && h("div", { className: "row" }, (whenType === "contains" || whenType === "not_contains") && field(t("peWhenValue"), stage.when?.value ?? "", (value) => updateStage(idx, { when: {
+				})), h("div", {
+					className: "row",
+					style: { alignItems: "flex-end" }
+				}, h("div", { style: { flex: "2 1 260px" } }, field(t("peCheckCommand"), stageCheckRaw, (value) => {
+					setCheckCmdDrafts((prev) => ({
+						...prev,
+						[stage.id]: value
+					}));
+					setDirty(true);
+				}, {
+					placeholder: t("peCheckPlaceholder"),
+					spellCheck: false,
+					autoComplete: "off",
+					"data-stage-check-command": stage.id,
+					style: { fontFamily: "ui-monospace, Consolas, monospace" },
+					onBlur: () => {
+						if (!Object.hasOwn(checkCmdDrafts, stage.id)) return;
+						const trimmed = String(checkCmdDrafts[stage.id] ?? "").trim();
+						if (trimmed !== String(stage.checkCommand ?? "").trim()) {
+							if (updateStage(idx, { checkCommand: trimmed }) === false) return;
+						}
+						setCheckCmdDrafts((prev) => {
+							const next = { ...prev };
+							delete next[stage.id];
+							return next;
+						});
+					}
+				})), hasStageCheck && h("div", { style: { flex: "0 0 150px" } }, field(t("peCheckTimeout"), timeoutDrafts[stage.id] ?? String(stage.checkTimeoutSeconds ?? 300), (value) => {
+					const cleaned = String(value ?? "").replace(/[^\d]/g, "");
+					setTimeoutDrafts((prev) => ({
+						...prev,
+						[stage.id]: cleaned
+					}));
+					setDirty(true);
+				}, {
+					type: "text",
+					inputMode: "numeric",
+					placeholder: "5–3600",
+					"data-stage-check-timeout": stage.id,
+					onBlur: () => {
+						const raw = timeoutDrafts[stage.id];
+						if (raw === void 0) return;
+						const num = Number.parseInt(raw, 10);
+						const clamped = Number.isFinite(num) && num > 0 ? Math.max(5, Math.min(3600, num)) : 300;
+						setTimeoutDrafts((prev) => {
+							const next = { ...prev };
+							delete next[stage.id];
+							return next;
+						});
+						updateStage(idx, { checkTimeoutSeconds: clamped });
+					}
+				}))), h("p", {
+					className: "small muted",
+					style: { margin: "2px 0 4px" }
+				}, hasStageCheck ? t("peCheckHelp") : t("peCheckHelpShort")), hasStageCheck && previewTeam && previewTeam.policy?.mode !== "trusted-exec" && h("div", {
+					className: "tsn-triage-card warn small",
+					"data-check-policy-warn": stage.id
+				}, t("peCheckTrustedWarn")), (whenType === "contains" || whenType === "not_contains" || stage.gate !== "none" || hasStageCheck) && h("div", { className: "row" }, (whenType === "contains" || whenType === "not_contains") && field(t("peWhenValue"), stage.when?.value ?? "", (value) => updateStage(idx, { when: {
 					type: whenType,
 					value
-				} })), stage.gate !== "none" && choose(t("peReworkTo"), stage.reworkToStageId || "", stages.slice(0, idx + 1).map((s, sIdx) => ({
+				} })), (stage.gate !== "none" || hasStageCheck) && choose(t("peReworkTo"), stage.reworkToStageId || "", stages.slice(0, idx + 1).map((s, sIdx) => ({
 					value: s.id,
-					label: `#${sIdx + 1} ${s.title}`
-				})), (value) => updateStage(idx, { reworkToStageId: value }), `${t("peReworkSame")} (${stage.title})`)))));
-			}), h("div", { className: "row" }, button(t("peAddStage"), addStage)), h("details", { className: "card stack" }, h("summary", null, `${t("peTechDetails")} (${workflow.nodes?.length ?? 0} / ${workflow.edges?.length ?? 0} ${t("peNodesEdges")})`), typeof renderRawDag === "function" && h("div", { className: "row" }, button(t("peOpenRawDag"), () => setRawMode(true))), typeof renderLifecycle === "function" && renderLifecycle()));
+					label: `#${sIdx + 1} ${localizedStageTitle(s, isRu)}`
+				})), (value) => updateStage(idx, { reworkToStageId: value }), `${t("peReworkSame")} (${stageTitle})`)))));
+			}), h("div", { className: "row" }, button(t("peAddStage"), addStage), undoStack.length > 0 && button(t("peUndoStageEdit"), undoLastStageEdit, {
+				"data-undo-stage-edit": "true",
+				className: "tsn-pill-btn"
+			})), h("details", { className: "card stack" }, h("summary", null, `${t("peTechDetails")} (${workflow.nodes?.length ?? 0} / ${workflow.edges?.length ?? 0} ${t("peNodesEdges")})`), typeof renderRawDag === "function" && h("div", { className: "row" }, button(t("peOpenRawDag"), openRawDag, {
+				"data-open-raw-dag": "true",
+				"data-toggle-dag-editor": "true"
+			})), typeof renderLifecycle === "function" && renderLifecycle()));
 		};
 	}
 	//#endregion
@@ -3561,6 +5379,8 @@
 			bsArtifacts: "Артефакты этапов",
 			bsReadFull: "Прочитать отчёт",
 			bsHideFull: "Скрыть",
+			bsRetryRead: "Повторить чтение",
+			bsArtifactNotPersisted: "Не сохранён на диск",
 			bsConsults: "Взаимодействие ролей (consult_teammate)",
 			bsBlockedBy: "Ожидает завершения зависимостей",
 			bsReworkBadge: "Доработка",
@@ -3611,6 +5431,7 @@
 			bsApprovalJumpBtn: "Открыть чат и подтвердить",
 			bsWipQueuedTitle: "Карточка ждёт свободный слот WIP",
 			bsWipQueuedHint: "Запуск начнётся автоматически в порядке очереди, как только освободится слот.",
+			bsWipCwdConflictHint: "Другая пишущая карточка сейчас работает в этой рабочей папке. Дождитесь завершения или включите изолированную ветку Git worktree.",
 			bsWipForceStart: "Запустить вне очереди",
 			bsProjectWipLabel: "WIP проекта",
 			bsTeamWipLabel: "WIP команды",
@@ -3635,7 +5456,40 @@
 			bsGitCopiedMerge: "Промпт для вливания ветки скопирован в буфер обмена",
 			bsGitCleanupBtn: "🧹 Убрать папку worktree",
 			bsGitCleanedNotice: "Папка worktree удалена, ветка сохранена в репозитории",
-			bsGitWtRemoved: "worktree очищен · ветка сохранена"
+			bsGitWtRemoved: "worktree очищен · ветка сохранена",
+			bsCheckGateBadge: "⚙ Проверка",
+			bsCheckPassBadge: "✓ Проверка OK",
+			bsCheckFailBadge: "✗ Ошибка проверки",
+			bsGitCleanupCommand: "Команда очистки после удаления worktree (необязательно)",
+			bsGitCleanupCmdPlaceholder: "Напр.: docker compose down --volumes или ./scripts/cleanup.sh",
+			bsGitCleanupHelp: "Выполняется в корне основного репозитория после удаления папки worktree (требуется политика «Доверенные процессы»). Переменные: DSH_REPO_ROOT, DSH_WORKTREE_PATH, DSH_CARD_BRANCH, DSH_CARD_ID.",
+			bsGitCleanupOk: "✓ Очистка OK",
+			bsGitCleanupFail: "⚠ Ошибка очистки",
+			bsGitCleanupTimeout: "Таймаут очистки (сек)",
+			bsOutputSummary: "Вывод команды",
+			bsTimeoutShort: "таймаут",
+			bsTrustedExecPolicyWarn: "⚠ Команды проверки и очистки выполняются только для команд с политикой «Доверенные процессы».",
+			bsAcceptAnywayWarn: "Автоматическая проверка не пройдена — рекомендуется отправить на доработку или проверить лог перед приёмкой.",
+			bsLeadAcceptBadge: "Тимлид: accept",
+			bsChatShort: "чат",
+			bsActiveCountLabel: "активных",
+			bsMaxShort: "макс.",
+			bsAiDispatcher: "ИИ-диспетчер",
+			bsAutoTriage: "Авто-триаж",
+			bsPhaseWaitAnswer: "💬 Ждёт ответа",
+			bsPhaseWaitApproval: "⚠ Подтвердите",
+			bsPhaseWaitStageApproval: "✋ Согласуйте этап",
+			bsPhaseBlockedDeps: "Ждёт зависимостей",
+			bsPhaseLeadPlan: "План лида",
+			bsPhaseLeadSynthesis: "Синтез лида",
+			bsPhaseLeadGate: "Проверка лида",
+			bsPhaseStage: "Этап",
+			bsPhaseStopped: "Остановлено",
+			bsPhaseFailed: "Ошибка",
+			bsCommitsShort: "комм.",
+			bsFilesShort: "файл.",
+			bsTriagePublishedReady: "Опубликована новая команда",
+			bsCanConfirmStart: "Можно подтверждать запуск."
 		},
 		en: {
 			bsSectionTitle: "Agent team & pipeline",
@@ -3679,6 +5533,8 @@
 			bsArtifacts: "Stage artifacts",
 			bsReadFull: "Read report",
 			bsHideFull: "Hide",
+			bsRetryRead: "Retry read",
+			bsArtifactNotPersisted: "Not persisted on disk",
 			bsConsults: "Teammate consultations",
 			bsBlockedBy: "Waiting for dependencies",
 			bsReworkBadge: "Rework",
@@ -3729,6 +5585,7 @@
 			bsApprovalJumpBtn: "Open chat to approve",
 			bsWipQueuedTitle: "Card queued by WIP limit",
 			bsWipQueuedHint: "Execution will start automatically in FIFO order when a WIP slot opens.",
+			bsWipCwdConflictHint: "Another write-capable card is currently active in this working directory. Wait until it finishes or enable an isolated Git worktree branch.",
 			bsWipForceStart: "Start anyway",
 			bsProjectWipLabel: "Project WIP",
 			bsTeamWipLabel: "Team WIP",
@@ -3753,7 +5610,40 @@
 			bsGitCopiedMerge: "Merge prompt copied to clipboard",
 			bsGitCleanupBtn: "🧹 Clean up worktree folder",
 			bsGitCleanedNotice: "Worktree folder removed, Git branch preserved",
-			bsGitWtRemoved: "worktree cleaned · branch kept"
+			bsGitWtRemoved: "worktree cleaned · branch kept",
+			bsCheckGateBadge: "⚙ Check",
+			bsCheckPassBadge: "✓ Check OK",
+			bsCheckFailBadge: "✗ Check failed",
+			bsGitCleanupCommand: "Cleanup command after worktree removal (optional)",
+			bsGitCleanupCmdPlaceholder: "e.g. docker compose down --volumes or ./scripts/cleanup.sh",
+			bsGitCleanupHelp: "Runs in the main repository root after the worktree folder is removed (requires \"Trusted processes\" policy). Env: DSH_REPO_ROOT, DSH_WORKTREE_PATH, DSH_CARD_BRANCH, DSH_CARD_ID.",
+			bsGitCleanupOk: "✓ Cleanup OK",
+			bsGitCleanupFail: "⚠ Cleanup failed",
+			bsGitCleanupTimeout: "Cleanup timeout (sec)",
+			bsOutputSummary: "Command output",
+			bsTimeoutShort: "timeout",
+			bsTrustedExecPolicyWarn: "⚠ Check and cleanup commands only execute for teams with policy \"Trusted processes\".",
+			bsAcceptAnywayWarn: "Automated check failed — send to rework or review the check log before accepting.",
+			bsLeadAcceptBadge: "Lead: accept",
+			bsChatShort: "chat",
+			bsActiveCountLabel: "active",
+			bsMaxShort: "max",
+			bsAiDispatcher: "AI Dispatcher",
+			bsAutoTriage: "Auto-triage",
+			bsPhaseWaitAnswer: "💬 Waiting for reply",
+			bsPhaseWaitApproval: "⚠ Approve tool",
+			bsPhaseWaitStageApproval: "✋ Approve stage",
+			bsPhaseBlockedDeps: "Waiting on deps",
+			bsPhaseLeadPlan: "Lead plan",
+			bsPhaseLeadSynthesis: "Lead synthesis",
+			bsPhaseLeadGate: "Lead gate",
+			bsPhaseStage: "Stage",
+			bsPhaseStopped: "Stopped",
+			bsPhaseFailed: "Failed",
+			bsCommitsShort: "comm.",
+			bsFilesShort: "files",
+			bsTriagePublishedReady: "Published new team",
+			bsCanConfirmStart: "Ready to confirm start."
 		}
 	};
 	function buildClientMergePrompt({ title = "", cardId = "", git = {}, summary = "" } = {}) {
@@ -3778,6 +5668,22 @@
 		return Promise.resolve(false);
 	}
 	const DRAFT2_BOARD_CSS = `
+:root, [data-dsh-taskboard-view] {
+  --ts-bs-accent: var(--dsw-alias-brand-primary, #2563eb);
+  --ts-bs-ok: var(--dsw-alias-state-success-primary, #059669);
+  --ts-bs-warn: var(--dsw-alias-state-warning-primary, #b45309);
+  --ts-bs-err: var(--dsw-alias-state-error-primary, #dc2626);
+  --ts-bs-muted: var(--dsw-alias-label-secondary, #6b7280);
+}
+body[data-ds-dark-theme]:not([data-ds-dark-theme="false"]),
+[data-ds-dark-theme]:not([data-ds-dark-theme="false"]),
+[data-theme="dark"] {
+  --ts-bs-accent: var(--dsw-alias-brand-primary, #60a5fa);
+  --ts-bs-ok: var(--dsw-alias-state-success-primary, #34d399);
+  --ts-bs-warn: var(--dsw-alias-state-warning-primary, #fbbf24);
+  --ts-bs-err: var(--dsw-alias-state-error-primary, #f87171);
+  --ts-bs-muted: var(--dsw-alias-label-secondary, #94a3b8);
+}
 @media (min-width: 720px) {
   [data-dsh-taskboard-view] [data-state]:has(> [role="dialog"] [data-ts-detail]) {
     justify-content: flex-end !important;
@@ -3785,8 +5691,8 @@
     background: rgba(0, 0, 0, 0.16) !important;
   }
   [data-dsh-taskboard-view] [role="dialog"]:has([data-ts-detail]) {
-    width: min(680px, 60vw) !important;
-    min-width: 420px !important;
+    width: min(680px, 60vw, 96vw) !important;
+    min-width: min(420px, 92vw) !important;
     height: 100vh !important;
     max-height: 100vh !important;
     border-radius: 14px 0 0 14px !important;
@@ -3804,6 +5710,22 @@
 }
 `;
 	const CARD_DECORATION_CSS = `
+:root, [data-dsh-taskboard-view] {
+  --ts-bs-accent: var(--dsw-alias-brand-primary, #2563eb);
+  --ts-bs-ok: var(--dsw-alias-state-success-primary, #059669);
+  --ts-bs-warn: var(--dsw-alias-state-warning-primary, #b45309);
+  --ts-bs-err: var(--dsw-alias-state-error-primary, #dc2626);
+  --ts-bs-muted: var(--dsw-alias-label-secondary, #6b7280);
+}
+body[data-ds-dark-theme]:not([data-ds-dark-theme="false"]),
+[data-ds-dark-theme]:not([data-ds-dark-theme="false"]),
+[data-theme="dark"] {
+  --ts-bs-accent: var(--dsw-alias-brand-primary, #60a5fa);
+  --ts-bs-ok: var(--dsw-alias-state-success-primary, #34d399);
+  --ts-bs-warn: var(--dsw-alias-state-warning-primary, #fbbf24);
+  --ts-bs-err: var(--dsw-alias-state-error-primary, #f87171);
+  --ts-bs-muted: var(--dsw-alias-label-secondary, #94a3b8);
+}
 [data-dsh-taskboard-view] [data-dsh-part="card"] span:has(> [data-ts-card-decoration]) {
   display: flex !important;
   flex: 1 1 100% !important;
@@ -3828,7 +5750,7 @@
 	const BOX = {
 		background: "var(--dsw-alias-bg-base, Canvas)",
 		border: "1px solid rgba(37,99,235,0.32)",
-		borderTop: "3px solid #2563eb",
+		borderTop: "3px solid var(--ts-bs-accent, #2563eb)",
 		borderRadius: "12px",
 		padding: "14px 16px",
 		marginTop: "12px",
@@ -3903,11 +5825,11 @@
 		font: "inherit"
 	};
 	const TEXT_ERROR = {
-		color: "var(--dsw-alias-state-error-primary, #dc2626)",
+		color: "var(--ts-bs-err, #dc2626)",
 		fontSize: "12px"
 	};
 	const TEXT_SUCCESS = {
-		color: "var(--dsw-alias-state-success-primary, #059669)",
+		color: "var(--ts-bs-ok, #059669)",
 		fontSize: "12px"
 	};
 	const policyModeLabel = (mode, t) => {
@@ -3938,37 +5860,40 @@
 		if (run.phase === "queued_wip") return {
 			text: run.wipReason || t("bsQueuedWip"),
 			bg: "rgba(107,114,128,0.16)",
-			dot: "#6b7280",
+			dot: "var(--ts-bs-muted, #6b7280)",
 			border: "1px solid rgba(107,114,128,0.34)",
 			kind: "queue"
 		};
 		if (run.phase === "waiting_triage") return {
 			text: t("bsWaitingTriage"),
 			bg: "rgba(217,119,6,0.18)",
-			dot: "#d97706",
+			dot: "var(--ts-bs-warn, #d97706)",
 			border: "1px solid rgba(217,119,6,0.40)",
 			attention: true
 		};
 		if (run.phase === "waiting_answer") return {
-			text: "💬 Ждёт ответа",
+			text: t("bsPhaseWaitAnswer"),
 			bg: "rgba(217,119,6,0.20)",
-			dot: "#d97706",
+			dot: "var(--ts-bs-warn, #d97706)",
 			border: "1px solid rgba(217,119,6,0.46)",
 			attention: true,
 			urgent: true
 		};
-		if (run.phase === "waiting_approval") return {
-			text: `⚠ Подтвердите${run.waitingDetail?.tool ? `: ${run.waitingDetail.tool}` : ""}`,
-			bg: "rgba(217,119,6,0.22)",
-			dot: "#d97706",
-			border: "1px solid rgba(217,119,6,0.52)",
-			attention: true,
-			urgent: true
-		};
+		if (run.phase === "waiting_approval") {
+			const toolLabel = run.waitingDetail?.tool ? `: ${run.waitingDetail.tool}` : "";
+			return {
+				text: `${t("bsPhaseWaitApproval")}${toolLabel}`,
+				bg: "rgba(217,119,6,0.22)",
+				dot: "var(--ts-bs-warn, #d97706)",
+				border: "1px solid rgba(217,119,6,0.52)",
+				attention: true,
+				urgent: true
+			};
+		}
 		if (run.phase === "waiting_stage_approval") return {
-			text: "✋ Согласуйте этап",
+			text: t("bsPhaseWaitStageApproval"),
 			bg: "rgba(217,119,6,0.20)",
-			dot: "#d97706",
+			dot: "var(--ts-bs-warn, #d97706)",
 			border: "1px solid rgba(217,119,6,0.46)",
 			attention: true,
 			urgent: true
@@ -3976,55 +5901,65 @@
 		if (run.phase === "waiting_review" || run.reviewPending) return {
 			text: t("bsReviewBadge"),
 			bg: "rgba(37,99,235,0.16)",
-			dot: "var(--dsw-alias-brand-primary, #2563eb)",
+			dot: "var(--ts-bs-accent, #2563eb)",
 			border: "1px solid rgba(37,99,235,0.38)",
 			attention: true
 		};
 		if (run.phase === "blocked_by_dependencies") return {
-			text: "Ждёт зависимостей",
+			text: t("bsPhaseBlockedDeps"),
 			bg: "var(--dsw-alias-bg-layer-2, rgba(128,128,128,0.16))",
-			dot: "var(--dsw-alias-label-secondary, #6b7280)",
+			dot: "var(--ts-bs-muted, #6b7280)",
 			border: "1px solid transparent"
 		};
 		if (run.phase === "lead_plan") return {
-			text: "План лида",
+			text: t("bsPhaseLeadPlan"),
 			bg: "rgba(37,99,235,0.16)",
-			dot: "var(--dsw-alias-brand-primary, #2563eb)",
+			dot: "var(--ts-bs-accent, #2563eb)",
 			border: "1px solid transparent"
 		};
 		if (run.phase === "lead_synthesis") return {
-			text: "Синтез лида",
+			text: t("bsPhaseLeadSynthesis"),
 			bg: "rgba(37,99,235,0.16)",
-			dot: "var(--dsw-alias-brand-primary, #2563eb)",
+			dot: "var(--ts-bs-accent, #2563eb)",
+			border: "1px solid transparent"
+		};
+		if (run.phase === "check_gate") return {
+			text: t("bsCheckGateBadge"),
+			bg: "rgba(37,99,235,0.16)",
+			dot: "var(--ts-bs-accent, #2563eb)",
 			border: "1px solid transparent"
 		};
 		if (run.phase === "lead_gate") return {
-			text: "Проверка лида",
+			text: t("bsPhaseLeadGate"),
 			bg: "rgba(37,99,235,0.16)",
-			dot: "var(--dsw-alias-brand-primary, #2563eb)",
+			dot: "var(--ts-bs-accent, #2563eb)",
 			border: "1px solid transparent"
 		};
-		if (run.phase === "running" && run.active) return {
-			text: `Этап ${Number(run.stageIndex ?? 0) + 1}/${Number(run.stageCount ?? 1)}${run.activeRole ? ` · ${run.activeRole}` : ""}`,
-			bg: "rgba(16,185,129,0.16)",
-			dot: "var(--dsw-alias-state-success-primary, #10b981)",
-			border: "1px solid transparent"
-		};
+		if (run.phase === "running" && run.active) {
+			const idx = Number(run.stageIndex ?? 0) + 1;
+			const total = Number(run.stageCount ?? 1);
+			return {
+				text: `${t("bsPhaseStage")} ${idx}/${total}${run.activeRole ? ` · ${run.activeRole}` : ""}`,
+				bg: "rgba(16,185,129,0.16)",
+				dot: "var(--ts-bs-ok, #10b981)",
+				border: "1px solid transparent"
+			};
+		}
 		if (run.phase === "stopped") return {
-			text: "Остановлено",
+			text: t("bsPhaseStopped"),
 			bg: "rgba(220,38,38,0.14)",
-			dot: "var(--dsw-alias-state-error-primary, #dc2626)",
+			dot: "var(--ts-bs-err, #dc2626)",
 			border: "1px solid rgba(220,38,38,0.32)"
 		};
-		if (run.phase === "failed") return {
-			text: "Ошибка",
+		if (run.phase === "failed" || run.phase === "error") return {
+			text: t("bsPhaseFailed"),
 			bg: "rgba(220,38,38,0.14)",
-			dot: "var(--dsw-alias-state-error-primary, #dc2626)",
+			dot: "var(--ts-bs-err, #dc2626)",
 			border: "1px solid rgba(220,38,38,0.36)"
 		};
 		return null;
 	};
-	function createBoardSeats({ React, h, t, call, getBoardService, openSession, openStudio }) {
+	function createBoardSeats({ React, h, t, call, getBoardService, openSession, openStudio, preserveActivePanelDuring }) {
 		const TerminalIcon = ({ size = 12 } = {}) => h("svg", {
 			width: size,
 			height: size,
@@ -4080,7 +6015,7 @@
 						minWidth: 0,
 						boxSizing: "border-box"
 					}
-				}, h("span", { style: PILL("rgba(245,158,11,0.16)", "#b45309", "1px solid rgba(245,158,11,0.40)") }, `⏳ ${t("bsAwaitingTeamPublish")}`));
+				}, h("span", { style: PILL("rgba(245,158,11,0.16)", "var(--ts-bs-warn, #b45309)", "1px solid rgba(245,158,11,0.40)") }, `⏳ ${t("bsAwaitingTeamPublish")}`));
 			}
 			const catalog = snap?.extensions?.["team-studio"] ?? {};
 			const team = (catalog.teams ?? []).find((item) => item.id === ext.teamRevisionId);
@@ -4138,7 +6073,7 @@
 				maxWidth: "100%"
 			} }, ...unmetDeps.slice(0, 2).map((dep) => h("span", {
 				key: dep.id,
-				style: PILL("rgba(245,158,11,0.16)", "#f59e0b", "1px solid rgba(245,158,11,0.38)")
+				style: PILL("rgba(245,158,11,0.16)", "var(--ts-bs-warn, #b45309)", "1px solid rgba(245,158,11,0.38)")
 			}, `⏳ ${String(dep.title || dep.id).slice(0, 22)}`)), badge && h("span", { style: PILL(badge.bg ?? "rgba(37,99,235,0.14)", "var(--dsw-alias-label-primary, inherit)", badge.border ?? "1px solid transparent") }, h("span", { style: {
 				width: "6px",
 				height: "6px",
@@ -4148,11 +6083,11 @@
 			} }), badge.text), stageChip && h("span", { style: PILL("var(--dsw-alias-bg-layer-2, rgba(128,128,128,0.10))", "var(--dsw-alias-label-secondary, inherit)") }, stageChip), cardBranch && h("span", {
 				"data-ts-card-branch": cardBranch,
 				title: run.git?.repoRoot ? `${run.git.repoRoot} · ${cardBranch}` : cardBranch,
-				style: PILL("rgba(16,185,129,0.13)", "#059669", "1px solid rgba(16,185,129,0.34)")
-			}, `🌿 ${cardBranch.length > 24 ? `${cardBranch.slice(0, 22)}…` : cardBranch}${cardCommits > 0 ? ` +${cardCommits}` : ""}`), run.reviewPending && run.leadVerdict?.decision === "accept" && h("span", { style: PILL("rgba(16,185,129,0.16)", "#10b981", "1px solid rgba(16,185,129,0.35)") }, "Тимлид: accept"), Number(run.reworkRound ?? 0) > 0 && h("span", { style: PILL("rgba(217,119,6,0.16)") }, `↻ #${run.reworkRound}`)), targetSessionId && typeof openSession === "function" && h("button", {
+				style: PILL("rgba(16,185,129,0.13)", "var(--ts-bs-ok, #059669)", "1px solid rgba(16,185,129,0.34)")
+			}, `🌿 ${cardBranch.length > 24 ? `${cardBranch.slice(0, 22)}…` : cardBranch}${cardCommits > 0 ? ` +${cardCommits}` : ""}`), run.checkResult && run.checkResult.ok === false && h("span", { style: PILL("rgba(220,38,38,0.16)", "var(--ts-bs-err, #dc2626)", "1px solid rgba(220,38,38,0.40)") }, run.checkResult.timedOut ? `${t("bsCheckFailBadge")} (${t("bsTimeoutShort")})` : t("bsCheckFailBadge")), run.reviewPending && run.leadVerdict?.decision === "accept" && h("span", { style: PILL("rgba(16,185,129,0.16)", "var(--ts-bs-ok, #059669)", "1px solid rgba(16,185,129,0.35)") }, t("bsLeadAcceptBadge")), Number(run.reworkRound ?? 0) > 0 && h("span", { style: PILL("rgba(217,119,6,0.16)") }, `↻ #${run.reworkRound}`)), targetSessionId && typeof openSession === "function" && h("button", {
 				type: "button",
 				"data-ts-open-session": targetSessionId,
-				title: run.active ? `Открыть живой чат роли${targetSessionRole ? ` (${targetSessionRole})` : ""}` : `Открыть чат сессии модели${targetSessionRole ? ` (${targetSessionRole})` : ""}`,
+				title: `${t("bsOpenStageChat")}${targetSessionRole ? ` (${targetSessionRole})` : ""}`,
 				onClick: (e) => {
 					e.stopPropagation();
 					openSession(targetSessionId);
@@ -4168,7 +6103,7 @@
 					fontSize: "11px",
 					lineHeight: "15px",
 					fontWeight: 600,
-					color: badge?.urgent ? "#d97706" : "var(--dsw-alias-brand-primary, #3b82f6)",
+					color: badge?.urgent ? "var(--ts-bs-warn, #d97706)" : "var(--ts-bs-accent, #2563eb)",
 					cursor: "pointer",
 					flexShrink: 0,
 					maxWidth: "100%",
@@ -4186,16 +6121,18 @@
 				},
 				"aria-label": `Этапы ${Math.max(0, currentIdx + 1)}/${totalStages}`
 			}, ...Array.from({ length: totalStages }, (_, i) => {
-				const done = run.phase === "done" || (run.reviewPending ? i < totalStages - 1 : currentIdx > i && run.phase !== "failed");
-				const waitHere = isWaitPhase && (currentIdx === i || run.reviewPending && i === totalStages - 1);
-				const active = !done && !waitHere && currentIdx === i && (run.active || run.phase === "lead_gate" || run.phase === "failed");
+				const isFailedPhase = run.phase === "failed" || run.phase === "error";
+				const checkFailedHere = Boolean(run.checkResult && run.checkResult.ok === false && (currentIdx === i || run.reviewPending && i === totalStages - 1));
+				const done = run.phase === "done" || !checkFailedHere && (run.reviewPending ? i < totalStages - 1 : currentIdx > i && !isFailedPhase);
+				const waitHere = !checkFailedHere && isWaitPhase && (currentIdx === i || run.reviewPending && i === totalStages - 1);
+				const active = !done && !waitHere && (checkFailedHere || currentIdx === i && (run.active || run.phase === "lead_gate" || isFailedPhase));
 				return h("span", {
 					key: i,
 					style: {
 						flex: 1,
 						height: "5px",
 						borderRadius: "999px",
-						background: done ? "var(--dsw-alias-state-success-primary, #10b981)" : waitHere ? "var(--dsw-alias-state-warn-primary, #f59e0b)" : active ? run.phase === "failed" ? "var(--dsw-alias-state-error-primary, #dc2626)" : "var(--dsw-alias-brand-primary, #3b82f6)" : "var(--dsw-alias-border-l1, rgba(128,128,128,0.22))"
+						background: done ? "var(--dsw-alias-state-success-primary, #10b981)" : waitHere ? "var(--ts-bs-warn, #d97706)" : active ? isFailedPhase || checkFailedHere ? "var(--dsw-alias-state-error-primary, #dc2626)" : "var(--dsw-alias-brand-primary, #3b82f6)" : "var(--dsw-alias-border-l1, rgba(128,128,128,0.22))"
 					}
 				});
 			})), h("div", {
@@ -4256,10 +6193,15 @@
 			const [gitBranch, setGitBranch] = React.useState(ext.git?.branch || "");
 			const [gitAutoCommit, setGitAutoCommit] = React.useState(ext.git?.autoCommit !== false);
 			const [gitCleanupOnDone, setGitCleanupOnDone] = React.useState(ext.git?.cleanupOnDone !== false);
+			const [gitCleanupCommand, setGitCleanupCommand] = React.useState(ext.git?.cleanupCommand || "");
+			const [gitCleanupTimeout, setGitCleanupTimeout] = React.useState(String(ext.git?.cleanupTimeoutSeconds ?? 120));
 			const [gitInfo, setGitInfo] = React.useState(null);
+			const [lastGitTarget, setLastGitTarget] = React.useState(() => normalizeCwdString(ext.git?.repoRoot || ext.cwd || ""));
 			const runArtifacts = Array.isArray(run.artifacts) ? run.artifacts : [];
 			const activeArtIdx = runArtifacts.length > 0 ? Math.min(selectedArtIdx, runArtifacts.length - 1) : 0;
 			const activeArt = runArtifacts[activeArtIdx] ?? null;
+			const runArtifactScope = `${task?.id ?? ""}:${run?.runId ?? run?.updatedAt ?? 0}:${run?.reworkRound ?? 0}`;
+			const artifactCacheKey = (art) => `${runArtifactScope}:${art?.attemptId ?? ""}:${art?.revision ?? 1}:${art?.contentHash ?? ""}:${art?.updatedAt ?? art?.createdAt ?? ""}:${art?.relativePath ?? art?.id ?? ""}`;
 			React.useEffect(() => {
 				setDirty(false);
 				setConfigOpen(false);
@@ -4269,9 +6211,16 @@
 				setTriaging(false);
 				setCreatingDraft(false);
 				setPendingDraftId(ext.pendingTeamDraftId || "");
-				setOpenArtifact(null);
 				setSelectedArtIdx(runArtifacts.length > 0 ? runArtifacts.length - 1 : 0);
+				setLastGitTarget(normalizeCwdString(ext.git?.repoRoot || ext.cwd || ""));
 			}, [task?.id]);
+			React.useEffect(() => {
+				setOpenArtifact(null);
+				setArtifactCache({});
+			}, [runArtifactScope]);
+			React.useEffect(() => {
+				setPendingDraftId(ext.pendingTeamDraftId || "");
+			}, [ext.pendingTeamDraftId]);
 			React.useEffect(() => {
 				if (!pendingDraftId || !teams.length) return;
 				const publishedNew = [...teams].filter((tm) => tm.draftId === pendingDraftId).sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0))[0];
@@ -4291,7 +6240,7 @@
 					recommendedTeamId: publishedNew.id,
 					missingCapabilities: [],
 					source: curr?.source ?? "heuristic",
-					summary: `Опубликована новая команда «${publishedNew.name} · v${publishedNew.revision}». Можно подтверждать запуск.`
+					summary: `${t("bsTriagePublishedReady")} «${publishedNew.name} · v${publishedNew.revision}». ${t("bsCanConfirmStart")}`
 				}));
 			}, [
 				pendingDraftId,
@@ -4302,9 +6251,10 @@
 				setSelectedArtIdx(runArtifacts.length > 0 ? runArtifacts.length - 1 : 0);
 			}, [runArtifacts.length]);
 			React.useEffect(() => {
-				if (!task?.id || !activeArt?.relativePath) return void 0;
+				if (!task?.id || !activeArt?.relativePath || activeArt.persisted === false) return void 0;
 				if (!(run.reviewPending || run.phase === "done")) return void 0;
-				if (artifactCache[activeArt.relativePath] !== void 0) return void 0;
+				const cacheKey = artifactCacheKey(activeArt);
+				if (artifactCache[cacheKey] !== void 0) return void 0;
 				let cancelled = false;
 				call("card_artifact_read", {
 					cardId: task.id,
@@ -4313,12 +6263,18 @@
 				}).then((res) => {
 					if (!cancelled) setArtifactCache((prev) => ({
 						...prev,
-						[activeArt.relativePath]: res?.content ?? ""
+						[cacheKey]: {
+							status: "ok",
+							content: res?.content ?? ""
+						}
 					}));
 				}).catch((e) => {
 					if (!cancelled) setArtifactCache((prev) => ({
 						...prev,
-						[activeArt.relativePath]: `Ошибка чтения: ${String(e?.message ?? e)}`
+						[cacheKey]: {
+							status: "error",
+							error: String(e?.message ?? e)
+						}
 					}));
 				});
 				return () => {
@@ -4326,10 +6282,12 @@
 				};
 			}, [
 				task?.id,
+				runArtifactScope,
 				ext.cwd,
 				run.reviewPending,
 				run.phase,
 				activeArt?.relativePath,
+				activeArt?.persisted,
 				artifactCache
 			]);
 			React.useEffect(() => {
@@ -4350,6 +6308,8 @@
 				setGitBranch(ext.git?.branch || "");
 				setGitAutoCommit(ext.git?.autoCommit !== false);
 				setGitCleanupOnDone(ext.git?.cleanupOnDone !== false);
+				setGitCleanupCommand(ext.git?.cleanupCommand || "");
+				setGitCleanupTimeout(String(ext.git?.cleanupTimeoutSeconds ?? 120));
 			}, [
 				dirty,
 				task?.id,
@@ -4370,6 +6330,12 @@
 			React.useEffect(() => {
 				if (!gitEnabled) return void 0;
 				const targetDir = String(cwdInput || ext.git?.repoRoot || ext.cwd || "").trim();
+				const normalizedTarget = normalizeCwdString(targetDir);
+				const repoChanged = normalizedTarget !== lastGitTarget;
+				if (repoChanged) {
+					setLastGitTarget(normalizedTarget);
+					setGitBaseRef("");
+				}
 				if (!targetDir) {
 					setGitInfo(null);
 					return;
@@ -4378,7 +6344,8 @@
 				call("git_inspect", { cwd: targetDir }).then((info) => {
 					if (cancelled) return;
 					setGitInfo(info ?? null);
-					if (info?.isGitRepo && info.defaultBaseRef && !gitBaseRef) setGitBaseRef(info.defaultBaseRef);
+					if (info?.isGitRepo && info.defaultBaseRef && (repoChanged || !gitBaseRef)) setGitBaseRef(info.defaultBaseRef);
+					else if (repoChanged && !info?.isGitRepo) setGitBaseRef("");
 				}).catch(() => {
 					if (!cancelled) setGitInfo(null);
 				});
@@ -4397,16 +6364,19 @@
 				setErr("");
 				setNotice("");
 				try {
-					if (await dispatch({
+					const runDispatch = () => dispatch({
 						extensionId: "team-studio",
 						action,
 						taskId: task.id,
 						payload
-					}) === false) throw new Error(`Действие «${action}» отклонено`);
+					});
+					if (((action === "accept" || action === "approve_stage") && typeof preserveActivePanelDuring === "function" ? await preserveActivePanelDuring(runDispatch) : await runDispatch()) === false) throw new Error(`Действие «${action}» отклонено`);
 					if (successText) setNotice(successText);
 					if (action === "configure") setDirty(false);
+					return true;
 				} catch (e) {
 					setErr(String(e?.message ?? e));
+					return false;
 				} finally {
 					setBusy(false);
 				}
@@ -4519,7 +6489,7 @@
 					borderRadius: "10px",
 					background: activeTriage.verdict === "match" ? "rgba(16,185,129,0.08)" : "rgba(245,158,11,0.10)",
 					border: activeTriage.verdict === "match" ? "1px solid rgba(16,185,129,0.40)" : "1px solid rgba(245,158,11,0.45)",
-					borderLeft: activeTriage.verdict === "match" ? "3px solid #10b981" : "3px solid #d97706",
+					borderLeft: activeTriage.verdict === "match" ? "3px solid var(--ts-bs-ok, #10b981)" : "3px solid var(--ts-bs-warn, #d97706)",
 					display: "flex",
 					flexDirection: "column",
 					gap: "7px"
@@ -4535,7 +6505,7 @@
 				alignItems: "center",
 				gap: "6px",
 				flexWrap: "wrap"
-			} }, h("span", { style: PILL("rgba(37,99,235,0.12)", "#2563eb", "1px solid rgba(37,99,235,0.34)") }, activeTriage.source === "ai" ? "ИИ-диспетчер" : "Авто-триаж"), h("span", { style: activeTriage.verdict === "match" ? PILL("rgba(16,185,129,0.16)", "#059669", "1px solid rgba(16,185,129,0.40)") : PILL("rgba(245,158,11,0.18)", "#b45309", "1px solid rgba(245,158,11,0.42)") }, activeTriage.verdict === "match" ? t("bsTriageMatchBadge") : t("bsTriageNeedCreateBadge"))), h("button", {
+			} }, h("span", { style: PILL("rgba(37,99,235,0.12)", "var(--ts-bs-accent, #2563eb)", "1px solid rgba(37,99,235,0.34)") }, activeTriage.source === "ai" ? t("bsAiDispatcher") : t("bsAutoTriage")), h("span", { style: activeTriage.verdict === "match" ? PILL("rgba(16,185,129,0.16)", "var(--ts-bs-ok, #059669)", "1px solid rgba(16,185,129,0.40)") : PILL("rgba(245,158,11,0.18)", "var(--ts-bs-warn, #b45309)", "1px solid rgba(245,158,11,0.42)") }, activeTriage.verdict === "match" ? t("bsTriageMatchBadge") : t("bsTriageNeedCreateBadge"))), h("button", {
 				type: "button",
 				disabled: busy || triaging,
 				style: BTN("secondary"),
@@ -4554,13 +6524,20 @@
 				const effectiveRepo = String(cwdInput || ext.git?.repoRoot || ext.cwd || "").trim();
 				const effectiveBranch = overrideBranch !== void 0 ? String(overrideBranch).trim() : String(gitBranch ?? "").trim();
 				const effectiveBase = String(gitBaseRef || gitInfo?.defaultBaseRef || "").trim();
+				const effectiveCleanupCmd = String(gitCleanupCommand ?? "").trim();
+				const parsedCleanupTimeout = Number.parseInt(String(gitCleanupTimeout ?? ""), 10);
+				const effectiveCleanupTimeout = Number.isFinite(parsedCleanupTimeout) && parsedCleanupTimeout > 0 ? Math.max(5, Math.min(600, parsedCleanupTimeout)) : 120;
 				return {
 					enabled: true,
 					...effectiveRepo ? { repoRoot: effectiveRepo } : {},
 					...effectiveBase ? { baseRef: effectiveBase } : {},
 					...effectiveBranch ? { branch: effectiveBranch } : {},
 					autoCommit: gitAutoCommit,
-					cleanupOnDone: gitCleanupOnDone
+					cleanupOnDone: gitCleanupOnDone,
+					...effectiveCleanupCmd ? {
+						cleanupCommand: effectiveCleanupCmd,
+						cleanupTimeoutSeconds: effectiveCleanupTimeout
+					} : {}
 				};
 			};
 			const renderGitSettingsBlock = ({ markDirty = false } = {}) => h("div", {
@@ -4595,7 +6572,7 @@
 					if (markDirty) setDirty(true);
 					setGitEnabled(Boolean(e.target.checked));
 				}
-			}), `🌿 ${t("bsGitEnable")}`), gitEnabled && gitInfo?.isGitRepo && h("span", { style: PILL("rgba(16,185,129,0.14)", "#059669", "1px solid rgba(16,185,129,0.34)") }, `✓ Git · ${gitInfo.currentBranch || gitInfo.defaultBaseRef || "HEAD"}`), gitEnabled && gitInfo && !gitInfo.isGitRepo && h("span", { style: PILL("rgba(220,38,38,0.12)", "#dc2626", "1px solid rgba(220,38,38,0.34)") }, `⚠ ${t("bsGitNotRepo")}`)), gitEnabled && h("div", { style: {
+			}), `🌿 ${t("bsGitEnable")}`), gitEnabled && gitInfo?.isGitRepo && h("span", { style: PILL("rgba(16,185,129,0.14)", "var(--ts-bs-ok, #059669)", "1px solid rgba(16,185,129,0.34)") }, `✓ Git · ${gitInfo.currentBranch || gitInfo.defaultBaseRef || "HEAD"}`), gitEnabled && gitInfo && !gitInfo.isGitRepo && h("span", { style: PILL("rgba(220,38,38,0.12)", "var(--ts-bs-err, #dc2626)", "1px solid rgba(220,38,38,0.34)") }, `⚠ ${t("bsGitNotRepo")}`)), gitEnabled && h("div", { style: {
 				display: "flex",
 				flexDirection: "column",
 				gap: "8px"
@@ -4609,7 +6586,7 @@
 				"data-ts-git-repo-input": "true",
 				style: INPUT,
 				value: cwdInput,
-				placeholder: ext.cwd || "D:\\projects\\my-repo",
+				placeholder: ext.cwd || "/path/to/repo or C:\\projects\\my-app",
 				onChange: (e) => {
 					if (markDirty) setDirty(true);
 					setCwdInput(e.target.value);
@@ -4689,7 +6666,65 @@
 					if (markDirty) setDirty(true);
 					setGitCleanupOnDone(Boolean(e.target.checked));
 				}
-			}), t("bsGitCleanupDone")))));
+			}), t("bsGitCleanupDone"))), h("div", { style: {
+				display: "flex",
+				gap: "8px",
+				alignItems: "flex-end",
+				flexWrap: "wrap"
+			} }, h("label", { style: {
+				display: "grid",
+				gap: "4px",
+				fontSize: "12px",
+				flex: "2 1 220px"
+			} }, h("span", null, t("bsGitCleanupCommand")), h("input", {
+				type: "text",
+				value: gitCleanupCommand,
+				placeholder: t("bsGitCleanupCmdPlaceholder"),
+				spellCheck: false,
+				autoComplete: "off",
+				"data-bs-git-cleanup-command": "true",
+				onChange: (e) => {
+					if (markDirty) setDirty(true);
+					setGitCleanupCommand(e.target.value);
+				},
+				style: {
+					...INPUT,
+					fontFamily: "ui-monospace, Consolas, monospace"
+				}
+			})), Boolean(String(gitCleanupCommand ?? "").trim()) && h("label", { style: {
+				display: "grid",
+				gap: "4px",
+				fontSize: "12px",
+				flex: "0 0 135px"
+			} }, h("span", null, t("bsGitCleanupTimeout")), h("input", {
+				type: "text",
+				inputMode: "numeric",
+				placeholder: "5–600",
+				value: gitCleanupTimeout,
+				"data-bs-git-cleanup-timeout": "true",
+				onChange: (e) => {
+					if (markDirty) setDirty(true);
+					setGitCleanupTimeout(String(e.target.value ?? "").replace(/[^\d]/g, ""));
+				},
+				onBlur: () => {
+					const num = Number.parseInt(String(gitCleanupTimeout ?? ""), 10);
+					setGitCleanupTimeout(String(Number.isFinite(num) && num > 0 ? Math.max(5, Math.min(600, num)) : 120));
+				},
+				style: INPUT
+			}))), h("span", { style: {
+				fontSize: "11px",
+				opacity: .72
+			} }, t("bsGitCleanupHelp")), Boolean(String(gitCleanupCommand ?? "").trim()) && selectedTeam && selectedTeam.policyMode && selectedTeam.policyMode !== "trusted-exec" && h("div", {
+				"data-bs-policy-warn": "true",
+				style: {
+					fontSize: "11.5px",
+					padding: "6px 9px",
+					borderRadius: "7px",
+					background: "rgba(245,158,11,0.12)",
+					border: "1px solid rgba(245,158,11,0.38)",
+					color: "var(--ts-bs-warn, #d97706)"
+				}
+			}, t("bsTrustedExecPolicyWarn"))));
 			const renderGitStatusCard = () => {
 				const g = run.git;
 				if (!g?.branch) return null;
@@ -4699,6 +6734,7 @@
 					git: g,
 					summary: ext.summary ?? ""
 				});
+				const cleanupFailed = Boolean(g.cleanupResult && !g.cleanupResult.ok);
 				return h("div", {
 					"data-ts-git-status": g.branch,
 					style: {
@@ -4707,8 +6743,8 @@
 						gap: "7px",
 						padding: "10px 12px",
 						borderRadius: "9px",
-						background: "rgba(16,185,129,0.08)",
-						border: "1px solid rgba(16,185,129,0.38)"
+						background: cleanupFailed ? "rgba(245,158,11,0.09)" : "rgba(16,185,129,0.08)",
+						border: cleanupFailed ? "1px solid rgba(245,158,11,0.42)" : "1px solid rgba(16,185,129,0.38)"
 					}
 				}, h("div", { style: {
 					display: "flex",
@@ -4721,7 +6757,7 @@
 					alignItems: "center",
 					gap: "6px",
 					flexWrap: "wrap"
-				} }, h("strong", { style: { fontSize: "12.5px" } }, `🌿 ${g.branch}`), g.baseRef && h("span", { style: PILL() }, `← ${g.baseRef}`), Number.isInteger(g.commitsAhead) && h("span", { style: PILL("rgba(16,185,129,0.16)", "#059669", "1px solid rgba(16,185,129,0.36)") }, `+${g.commitsAhead} комм.`), Number.isInteger(g.changedFilesCount) && g.changedFilesCount > 0 && h("span", { style: PILL() }, `${g.changedFilesCount} файл.`), g.worktreeRemoved && h("span", { style: PILL() }, t("bsGitWtRemoved"))), h("div", { style: {
+				} }, h("strong", { style: { fontSize: "12.5px" } }, `🌿 ${g.branch}`), g.baseRef && h("span", { style: PILL() }, `← ${g.baseRef}`), Number.isInteger(g.commitsAhead) && h("span", { style: PILL("rgba(16,185,129,0.16)", "var(--ts-bs-ok, #059669)", "1px solid rgba(16,185,129,0.36)") }, `+${g.commitsAhead} ${t("bsCommitsShort")}`), Number.isInteger(g.changedFilesCount) && g.changedFilesCount > 0 && h("span", { style: PILL() }, `${g.changedFilesCount} ${t("bsFilesShort")}`), g.worktreeRemoved && h("span", { style: PILL() }, t("bsGitWtRemoved"))), h("div", { style: {
 					display: "flex",
 					gap: "6px",
 					flexWrap: "wrap"
@@ -4743,16 +6779,31 @@
 					fontSize: "11px",
 					opacity: .78,
 					wordBreak: "break-all"
-				} }, g.worktreePath));
+				} }, g.worktreePath), g.cleanupResult && h("div", { style: {
+					fontSize: "11.5px",
+					...g.cleanupResult.ok ? TEXT_SUCCESS : TEXT_ERROR
+				} }, h("span", null, g.cleanupResult.ok ? t("bsGitCleanupOk") : g.cleanupResult.timedOut ? `${t("bsGitCleanupFail")} (${t("bsTimeoutShort")})` : `${t("bsGitCleanupFail")} (exit ${g.cleanupResult.exitCode})`), g.cleanupResult.outputTail && h("details", { style: {
+					marginTop: "4px",
+					opacity: .9
+				} }, h("summary", null, t("bsOutputSummary")), h("pre", { style: {
+					margin: "4px 0 0",
+					fontSize: "11px",
+					whiteSpace: "pre-wrap",
+					overflowWrap: "anywhere",
+					maxHeight: "200px",
+					overflow: "auto"
+				} }, g.cleanupResult.outputTail))));
 			};
-			const readArtifact = async (art) => {
+			const readArtifact = async (art, forceRetry = false) => {
 				if (!art?.relativePath) return;
-				if (openArtifact === art.relativePath) {
+				const cacheKey = artifactCacheKey(art);
+				if (!forceRetry && openArtifact === cacheKey) {
 					setOpenArtifact(null);
 					return;
 				}
-				setOpenArtifact(art.relativePath);
-				if (artifactCache[art.relativePath] !== void 0) return;
+				setOpenArtifact(cacheKey);
+				const cached = artifactCache[cacheKey];
+				if (!forceRetry && cached?.status === "ok") return;
 				try {
 					const res = await call("card_artifact_read", {
 						cardId: task.id,
@@ -4761,12 +6812,18 @@
 					});
 					setArtifactCache((prev) => ({
 						...prev,
-						[art.relativePath]: res?.content ?? ""
+						[cacheKey]: {
+							status: "ok",
+							content: res?.content ?? ""
+						}
 					}));
 				} catch (e) {
 					setArtifactCache((prev) => ({
 						...prev,
-						[art.relativePath]: `Ошибка чтения: ${String(e?.message ?? e)}`
+						[cacheKey]: {
+							status: "error",
+							error: String(e?.message ?? e)
+						}
 					}));
 				}
 			};
@@ -4784,7 +6841,7 @@
 				alignItems: "center",
 				gap: "8px",
 				flexWrap: "wrap"
-			} }, h("strong", null, t("bsSectionTitle")), h("span", { style: PILL("rgba(37,99,235,0.12)", "#2563eb", "1px solid rgba(37,99,235,0.34)") }, "Studio 2.0")), typeof openStudio === "function" && h("button", {
+			} }, h("strong", null, t("bsSectionTitle")), h("span", { style: PILL("rgba(37,99,235,0.12)", "var(--ts-bs-accent, #2563eb)", "1px solid rgba(37,99,235,0.34)") }, catalog?.version || "0.2.6")), typeof openStudio === "function" && h("button", {
 				type: "button",
 				style: BTN(false),
 				onClick: openStudio
@@ -4940,6 +6997,8 @@
 				setGitBranch(ext.git?.branch || "");
 				setGitAutoCommit(ext.git?.autoCommit !== false);
 				setGitCleanupOnDone(ext.git?.cleanupOnDone !== false);
+				setGitCleanupCommand(ext.git?.cleanupCommand || "");
+				setGitCleanupTimeout(String(ext.git?.cleanupTimeoutSeconds ?? 120));
 				setDirty(false);
 			};
 			const configPayload = {
@@ -4968,7 +7027,8 @@
 			const showStandaloneSummary = Boolean(ext.summary) && run.phase !== "waiting_stage_approval" && !(run.phase === "waiting_review" || run.reviewPending);
 			const coordModeId = selectedTeam?.coordinatorMode ?? "gatekeeper";
 			const coordPresetMeta = COORDINATOR_MODE_PRESETS[coordModeId] ?? COORDINATOR_MODE_PRESETS.gatekeeper;
-			const coordPillLabel = `${coordModeId === "orchestrator" ? "🎯" : coordModeId === "none" ? "⚡" : "🛡"} ${coordPresetMeta.titleRu}`;
+			const coordTitle = t("bsTeam") === "Команда" ? coordPresetMeta.titleRu : coordPresetMeta.titleEn || coordPresetMeta.titleRu;
+			const coordPillLabel = `${coordModeId === "orchestrator" ? "🎯" : coordModeId === "none" ? "⚡" : "🛡"} ${coordTitle}`;
 			const needsTriageBeforeStart = run.phase === "waiting_triage" || !ext.triage?.confirmedAt && runArtifacts.length === 0;
 			const headerSessionId = run.activeSessionId || run.lastSessionId || "";
 			const headerSessionRole = run.activeRole || run.lastSessionRole || "";
@@ -5009,7 +7069,7 @@
 				alignItems: "center",
 				flexWrap: "wrap",
 				gap: "6px"
-			} }, h("strong", null, t("bsSectionTitle")), h("span", { style: PILL("rgba(99,102,241,0.16)") }, selectedTeam?.name ?? ext.teamRevisionId), h("span", { style: PILL("rgba(37,99,235,0.10)", "#2563eb", "1px solid rgba(37,99,235,0.28)") }, coordPillLabel), h("span", { style: PILL() }, selectedPipeline.name), teamWipLimit > 0 && h("span", { style: PILL("rgba(99,102,241,0.10)") }, `${t("bsTeamWipLabel")}: ${activeTeamCount}/${teamWipLimit}`), projectKey && h("label", {
+			} }, h("strong", null, t("bsSectionTitle")), h("span", { style: PILL("rgba(99,102,241,0.16)") }, selectedTeam?.name ?? ext.teamRevisionId), h("span", { style: PILL("rgba(37,99,235,0.10)", "var(--ts-bs-accent, #2563eb)", "1px solid rgba(37,99,235,0.28)") }, coordPillLabel), h("span", { style: PILL() }, selectedPipeline.name), teamWipLimit > 0 && h("span", { style: PILL("rgba(99,102,241,0.10)") }, `${t("bsTeamWipLabel")}: ${activeTeamCount}/${teamWipLimit}`), projectKey && h("label", {
 				style: {
 					...PILL("var(--dsw-alias-bg-layer-2, rgba(128,128,128,0.10))"),
 					gap: "4px",
@@ -5045,7 +7105,7 @@
 			].map((n) => h("option", {
 				key: n,
 				value: String(n)
-			}, String(n))))), ext.triage?.confirmedAt && h("span", { style: PILL("rgba(16,185,129,0.14)", "#059669", "1px solid rgba(16,185,129,0.34)") }, t("bsTriageVerifiedPill")), phaseBadge && h("span", { style: PILL(phaseBadge.bg, "var(--dsw-alias-label-primary, inherit)", phaseBadge.border ?? "1px solid transparent") }, h("span", { style: {
+			}, String(n))))), ext.triage?.confirmedAt && h("span", { style: PILL("rgba(16,185,129,0.14)", "var(--ts-bs-ok, #059669)", "1px solid rgba(16,185,129,0.34)") }, t("bsTriageVerifiedPill")), phaseBadge && h("span", { style: PILL(phaseBadge.bg, "var(--dsw-alias-label-primary, inherit)", phaseBadge.border ?? "1px solid transparent") }, h("span", { style: {
 				width: "6px",
 				height: "6px",
 				borderRadius: "50%",
@@ -5065,7 +7125,7 @@
 					alignItems: "center",
 					gap: "5px",
 					borderColor: "rgba(59,130,246,0.42)",
-					color: "var(--dsw-alias-brand-primary, #2563eb)"
+					color: "var(--ts-bs-accent, #2563eb)"
 				},
 				onClick: () => openSession(headerSessionId)
 			}, h(TerminalIcon, { size: 13 }), headerSessionRole ? `${t("bsOpenChat")}: ${headerSessionRole}` : t("bsOpenChat")), typeof openStudio === "function" && h("button", {
@@ -5116,12 +7176,13 @@
 				background: "var(--dsw-alias-bg-base, Canvas)",
 				border: "1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.2))"
 			} }, ...stages.map((st, idx) => {
-				const isCurrent = (run.active || run.phase === "waiting_stage_approval" || run.phase === "waiting_answer" || run.phase === "waiting_approval" || run.phase === "lead_gate") && Number(run.stageIndex ?? -1) === idx;
-				const isDone = run.phase === "done" || Boolean(run.reviewPending) || Number(run.stageIndex ?? -1) > idx;
-				const dotBg = isDone ? "#10b981" : isCurrent ? "var(--dsw-alias-brand-primary, #3b82f6)" : "rgba(128,128,128,0.24)";
-				const dotColor = isDone || isCurrent ? "#ffffff" : "var(--dsw-alias-label-secondary, inherit)";
-				const cardBg = isDone ? "rgba(16,185,129,0.10)" : isCurrent ? "rgba(59,130,246,0.12)" : "var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.04))";
-				const cardBorder = isDone ? "1px solid rgba(16,185,129,0.35)" : isCurrent ? "1px solid var(--dsw-alias-brand-primary, rgba(59,130,246,0.45))" : "1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.18))";
+				const checkFailedThisStage = Boolean(run.checkResult && run.checkResult.ok === false && (run.checkResult.stageId === st.id || Number(run.stageIndex ?? -1) === idx));
+				const isCurrent = !checkFailedThisStage && (run.active || run.phase === "waiting_stage_approval" || run.phase === "waiting_answer" || run.phase === "waiting_approval" || run.phase === "lead_gate") && Number(run.stageIndex ?? -1) === idx;
+				const isDone = run.phase === "done" || !checkFailedThisStage && (Boolean(run.reviewPending) ? idx <= Number(run.stageIndex ?? stages.length - 1) : Number(run.stageIndex ?? -1) > idx);
+				const dotBg = checkFailedThisStage ? "var(--dsw-alias-state-error-primary, #dc2626)" : isDone ? "#10b981" : isCurrent ? "var(--dsw-alias-brand-primary, #3b82f6)" : "rgba(128,128,128,0.24)";
+				const dotColor = checkFailedThisStage || isDone || isCurrent ? "#ffffff" : "var(--dsw-alias-label-secondary, inherit)";
+				const cardBg = checkFailedThisStage ? "rgba(220,38,38,0.10)" : isDone ? "rgba(16,185,129,0.10)" : isCurrent ? "rgba(59,130,246,0.12)" : "var(--dsw-alias-bg-layer-1, rgba(128,128,128,0.04))";
+				const cardBorder = checkFailedThisStage ? "1px solid rgba(220,38,38,0.42)" : isDone ? "1px solid rgba(16,185,129,0.35)" : isCurrent ? "1px solid var(--dsw-alias-brand-primary, rgba(59,130,246,0.45))" : "1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.18))";
 				const stageSessionMatch = isCurrent && run.activeSessionId || [...runSessions].reverse().find((s) => s.stageId === st.id || s.stageId === `${st.id}-gate`)?.sessionId || [...runArtifacts].reverse().find((a) => a.stageId === st.id)?.sessionId || "";
 				return h("div", {
 					key: st.id,
@@ -5152,7 +7213,7 @@
 					background: dotBg,
 					color: dotColor,
 					flexShrink: 0
-				} }, isDone ? "✓" : isCurrent ? "●" : String(idx + 1)), h("span", { style: {
+				} }, checkFailedThisStage ? "✗" : isDone ? "✓" : isCurrent ? "●" : String(idx + 1)), h("span", { style: {
 					overflow: "hidden",
 					textOverflow: "ellipsis",
 					whiteSpace: "nowrap"
@@ -5181,11 +7242,11 @@
 						padding: 0,
 						fontSize: "11px",
 						fontWeight: 600,
-						color: "var(--dsw-alias-brand-primary, #3b82f6)",
+						color: "var(--ts-bs-accent, #2563eb)",
 						cursor: "pointer",
 						flexShrink: 0
 					}
-				}, h(TerminalIcon, { size: 11 }), "чат")));
+				}, h(TerminalIcon, { size: 11 }), t("bsChatShort"))));
 			}), policy === "review" && h("div", {
 				key: "final-human-review",
 				style: {
@@ -5269,26 +7330,30 @@
 				disabled: busy,
 				style: BTN("danger"),
 				onClick: () => sendAction("stop", {})
-			}, t("bsStopPipeline"))), run.phase === "queued_wip" && h("div", {
-				"data-ts-wip-queued": "true",
-				style: {
-					display: "flex",
-					flexDirection: "column",
-					gap: "6px",
-					padding: "10px 12px",
-					borderRadius: "9px",
-					background: "rgba(107,114,128,0.12)",
-					border: "1px solid rgba(107,114,128,0.36)"
-				}
-			}, h("strong", null, run.wipReason || t("bsWipQueuedTitle")), h("div", { style: {
-				fontSize: "12px",
-				color: "var(--dsw-alias-label-secondary, inherit)"
-			} }, t("bsWipQueuedHint")), h("div", null, h("button", {
-				type: "button",
-				disabled: busy,
-				style: BTN("secondary"),
-				onClick: () => sendAction("start", { force: true })
-			}, t("bsWipForceStart")))), run.phase === "waiting_approval" && h("div", {
+			}, t("bsStopPipeline"))), run.phase === "queued_wip" && (() => {
+				const isCwdConflict = run.wipKind === "cwd_conflict";
+				return h("div", {
+					"data-ts-wip-queued": "true",
+					"data-ts-wip-kind": isCwdConflict ? "cwd_conflict" : run.wipKind || "wip",
+					style: {
+						display: "flex",
+						flexDirection: "column",
+						gap: "6px",
+						padding: "10px 12px",
+						borderRadius: "9px",
+						background: "rgba(107,114,128,0.12)",
+						border: "1px solid rgba(107,114,128,0.36)"
+					}
+				}, h("strong", null, run.wipReason || t("bsWipQueuedTitle")), h("div", { style: {
+					fontSize: "12px",
+					color: "var(--dsw-alias-label-secondary, inherit)"
+				} }, isCwdConflict ? t("bsWipCwdConflictHint") : t("bsWipQueuedHint")), !isCwdConflict && h("div", null, h("button", {
+					type: "button",
+					disabled: busy,
+					style: BTN("secondary"),
+					onClick: () => sendAction("start", { force: true })
+				}, t("bsWipForceStart"))));
+			})(), run.phase === "waiting_approval" && h("div", {
 				"data-ts-waiting-approval": "true",
 				style: {
 					display: "flex",
@@ -5334,11 +7399,11 @@
 				style: BTN("primary"),
 				onClick: async () => {
 					const textToSend = answerText.trim();
-					await sendAction("answer", {
+					if (!textToSend) return;
+					if (await sendAction("answer", {
 						text: textToSend,
 						sessionId: run.activeSessionId
-					});
-					setAnswerText("");
+					})) setAnswerText("");
 				}
 			}, t("bsSendAnswer")))), run.phase === "waiting_stage_approval" && h("div", { style: {
 				display: "flex",
@@ -5379,82 +7444,89 @@
 					instructions: stageNote.trim() || "Доработать текущий этап",
 					fromStageId: run.stageId
 				})
-			}, t("bsReworkBtn")))), (run.phase === "waiting_review" || run.reviewPending) && h("div", { style: {
-				display: "flex",
-				flexDirection: "column",
-				gap: "9px",
-				padding: "12px 14px",
-				borderRadius: "10px",
-				background: "linear-gradient(135deg, rgba(16,185,129,0.12), rgba(59,130,246,0.10))",
-				border: "1px solid rgba(16,185,129,0.42)"
-			} }, h("div", { style: {
-				display: "flex",
-				justifyContent: "space-between",
-				alignItems: "center",
-				flexWrap: "wrap",
-				gap: "8px"
-			} }, h("strong", null, `${t("bsResultTitle")} · ${t("bsWaitingReviewTitle")}`), run.leadVerdict && h("span", { style: PILL(run.leadVerdict.decision === "accept" ? "rgba(16,185,129,0.18)" : "rgba(245,158,11,0.18)", run.leadVerdict.decision === "accept" ? "#10b981" : "#f59e0b", run.leadVerdict.decision === "accept" ? "1px solid rgba(16,185,129,0.42)" : "1px solid rgba(245,158,11,0.42)") }, `${t("bsVerdictTitle")}: ${run.leadVerdict.decision === "accept" ? t("bsVerdictAccept") : t("bsVerdictRework")}${run.leadVerdict.reason ? ` — ${run.leadVerdict.reason}` : ""}`)), ext.summary && h("pre", { style: {
-				margin: 0,
-				whiteSpace: "pre-wrap",
-				maxHeight: "190px",
-				overflow: "auto",
-				fontSize: "12px",
-				padding: "9px 10px",
-				borderRadius: "7px",
-				background: "var(--dsw-alias-bg-base, Canvas)",
-				border: "1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.2))"
-			} }, ext.summary), h("textarea", {
-				rows: 2,
-				style: INPUT,
-				value: reworkText,
-				placeholder: t("bsReworkReason"),
-				onChange: (e) => setReworkText(e.target.value)
-			}), h("div", { style: {
-				display: "flex",
-				justifyContent: "space-between",
-				gap: "8px",
-				flexWrap: "wrap",
-				alignItems: "center"
-			} }, h("div", { style: {
-				display: "flex",
-				gap: "8px",
-				flexWrap: "wrap",
-				alignItems: "center"
-			} }, h("button", {
-				type: "button",
-				disabled: busy,
-				style: {
-					...BTN("primary"),
-					background: "#16a34a",
-					borderColor: "#16a34a"
-				},
-				onClick: () => sendAction("accept", {})
-			}, t("bsAcceptDone")), h("select", {
-				style: {
-					...INPUT,
-					width: "auto"
-				},
-				value: reworkStageId,
-				onChange: (e) => setReworkStageId(e.target.value)
-			}, h("option", { value: "" }, t("bsAutoReworkStage")), ...stages.map((st, idx) => h("option", {
-				key: st.id,
-				value: st.id
-			}, `#${idx + 1} ${st.title}`))), h("button", {
-				type: "button",
-				disabled: busy,
-				style: {
-					...BTN("secondary"),
-					borderColor: "rgba(245,158,11,0.45)",
-					color: "#d97706"
-				},
-				onClick: () => sendAction("rework", {
-					instructions: reworkText.trim() || "Доработать по замечаниям",
-					...reworkStageId ? { fromStageId: reworkStageId } : {}
-				})
-			}, t("bsReworkBtn"))), h("span", { style: {
-				fontSize: "12px",
-				color: "var(--dsw-alias-label-secondary, inherit)"
-			} }, `${t("bsRoundCounter")}: ${run.reworkRound ?? 0} / ${maxReworkRounds}`))), !run.active && !run.reviewPending && run.phase !== "waiting_stage_approval" && h("div", { style: {
+			}, t("bsReworkBtn")))), (run.phase === "waiting_review" || run.reviewPending) && (() => {
+				const reviewCheckFailed = Boolean(run.checkResult && run.checkResult.ok === false);
+				return h("div", { style: {
+					display: "flex",
+					flexDirection: "column",
+					gap: "9px",
+					padding: "12px 14px",
+					borderRadius: "10px",
+					background: reviewCheckFailed ? "linear-gradient(135deg, rgba(220,38,38,0.12), rgba(245,158,11,0.10))" : "linear-gradient(135deg, rgba(16,185,129,0.12), rgba(59,130,246,0.10))",
+					border: reviewCheckFailed ? "1px solid rgba(220,38,38,0.45)" : "1px solid rgba(16,185,129,0.42)"
+				} }, h("div", { style: {
+					display: "flex",
+					justifyContent: "space-between",
+					alignItems: "center",
+					flexWrap: "wrap",
+					gap: "8px"
+				} }, h("strong", null, `${t("bsResultTitle")} · ${t("bsWaitingReviewTitle")}`), run.checkResult && h("span", { style: PILL(run.checkResult.ok ? "rgba(16,185,129,0.18)" : "rgba(220,38,38,0.18)", run.checkResult.ok ? "var(--dsw-alias-state-success-primary, #10b981)" : "var(--dsw-alias-state-error-primary, #dc2626)", run.checkResult.ok ? "1px solid rgba(16,185,129,0.42)" : "1px solid rgba(220,38,38,0.42)") }, run.checkResult.ok ? t("bsCheckPassBadge") : run.checkResult.timedOut ? `${t("bsCheckFailBadge")} (${t("bsTimeoutShort")})` : `${t("bsCheckFailBadge")} (exit ${run.checkResult.exitCode})`), run.leadVerdict && h("span", { style: PILL(run.leadVerdict.decision === "accept" ? "rgba(16,185,129,0.18)" : "rgba(245,158,11,0.18)", run.leadVerdict.decision === "accept" ? "var(--dsw-alias-state-success-primary, #10b981)" : "var(--ts-bs-warn, #d97706)", run.leadVerdict.decision === "accept" ? "1px solid rgba(16,185,129,0.42)" : "1px solid rgba(245,158,11,0.42)") }, `${t("bsVerdictTitle")}: ${run.leadVerdict.decision === "accept" ? t("bsVerdictAccept") : t("bsVerdictRework")}${run.leadVerdict.reason ? ` — ${run.leadVerdict.reason}` : ""}`)), reviewCheckFailed && h("div", { style: {
+					fontSize: "12px",
+					...TEXT_ERROR
+				} }, t("bsAcceptAnywayWarn")), ext.summary && h("pre", { style: {
+					margin: 0,
+					whiteSpace: "pre-wrap",
+					overflowWrap: "anywhere",
+					maxHeight: "190px",
+					overflow: "auto",
+					fontSize: "12px",
+					padding: "9px 10px",
+					borderRadius: "7px",
+					background: "var(--dsw-alias-bg-base, Canvas)",
+					border: "1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.2))"
+				} }, ext.summary), h("textarea", {
+					rows: 2,
+					style: INPUT,
+					value: reworkText,
+					placeholder: t("bsReworkReason"),
+					onChange: (e) => setReworkText(e.target.value)
+				}), h("div", { style: {
+					display: "flex",
+					justifyContent: "space-between",
+					gap: "8px",
+					flexWrap: "wrap",
+					alignItems: "center"
+				} }, h("div", { style: {
+					display: "flex",
+					gap: "8px",
+					flexWrap: "wrap",
+					alignItems: "center"
+				} }, h("button", {
+					type: "button",
+					disabled: busy,
+					style: reviewCheckFailed ? BTN("secondary") : {
+						...BTN("primary"),
+						background: "#16a34a",
+						borderColor: "#16a34a"
+					},
+					onClick: () => sendAction("accept", {})
+				}, t("bsAcceptDone")), h("select", {
+					style: {
+						...INPUT,
+						width: "auto"
+					},
+					value: reworkStageId,
+					onChange: (e) => setReworkStageId(e.target.value)
+				}, h("option", { value: "" }, t("bsAutoReworkStage")), ...stages.map((st, idx) => h("option", {
+					key: st.id,
+					value: st.id
+				}, `#${idx + 1} ${st.title}`))), h("button", {
+					type: "button",
+					disabled: busy,
+					style: reviewCheckFailed ? BTN("primary") : {
+						...BTN("secondary"),
+						borderColor: "rgba(245,158,11,0.45)",
+						color: "var(--ts-bs-warn, #d97706)"
+					},
+					onClick: () => sendAction("rework", {
+						instructions: reworkText.trim() || "Доработать по замечаниям",
+						...reworkStageId ? { fromStageId: reworkStageId } : {}
+					})
+				}, t("bsReworkBtn"))), h("span", { style: {
+					fontSize: "12px",
+					color: "var(--dsw-alias-label-secondary, inherit)"
+				} }, `${t("bsRoundCounter")}: ${run.reworkRound ?? 0} / ${maxReworkRounds}`)));
+			})(), !run.active && !run.reviewPending && run.phase !== "waiting_stage_approval" && h("div", { style: {
 				display: "flex",
 				flexDirection: "column",
 				gap: "8px"
@@ -5480,11 +7552,13 @@
 						summary: activeTriage.summary,
 						source: activeTriage.source
 					};
-					if (dirty) await sendAction("configure", {
-						...configPayload,
-						triage: triageMeta,
-						requireTriage: false
-					});
+					if (dirty) {
+						if (!await sendAction("configure", {
+							...configPayload,
+							triage: triageMeta,
+							requireTriage: false
+						})) return;
+					}
 					await sendAction("start", { triage: triageMeta });
 				}
 			}, t("bsTriageConfirmStart"))) : h("div", { style: {
@@ -5497,7 +7571,9 @@
 				disabled: busy,
 				style: BTN("primary"),
 				onClick: async () => {
-					if (dirty) await sendAction("configure", configPayload);
+					if (dirty) {
+						if (!await sendAction("configure", configPayload)) return;
+					}
 					await sendAction("start", {});
 				}
 			}, t("bsStartPipeline")), h("button", {
@@ -5539,7 +7615,8 @@
 					type: "button",
 					onClick: () => {
 						setSelectedArtIdx(idx);
-						if (art.relativePath && artifactCache[art.relativePath] === void 0) readArtifact(art);
+						const cacheKey = artifactCacheKey(art);
+						if (art.relativePath && art.persisted !== false && artifactCache[cacheKey] === void 0) readArtifact(art);
 					},
 					style: {
 						padding: "4px 10px",
@@ -5551,48 +7628,77 @@
 						background: isActive ? "rgba(59,130,246,0.14)" : "var(--dsw-alias-bg-base, Canvas)",
 						color: "var(--dsw-alias-label-primary, inherit)"
 					}
-				}, `${idx + 1}. ${art.stageTitle || art.stageId}`);
-			})), activeArt && h("div", { style: {
-				padding: "8px 10px",
-				borderRadius: "8px",
-				background: "var(--dsw-alias-bg-base, Canvas)",
-				border: "1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.22))",
-				display: "flex",
-				flexDirection: "column",
-				gap: "6px"
-			} }, h("div", { style: {
-				display: "flex",
-				justifyContent: "space-between",
-				alignItems: "center",
-				gap: "6px",
-				flexWrap: "wrap"
-			} }, h("strong", { style: { fontSize: "12px" } }, `${activeArt.stageTitle || activeArt.stageId} · ${activeArt.role} · r${activeArt.round}`), h("div", { style: {
-				display: "flex",
-				gap: "6px",
-				alignItems: "center",
-				flexWrap: "wrap"
-			} }, activeArt.sessionId && typeof openSession === "function" && h("button", {
-				type: "button",
-				"data-ts-artifact-session": activeArt.sessionId,
-				style: {
-					...BTN("secondary"),
-					display: "inline-flex",
+				}, `${idx + 1}. ${art.stageTitle || art.stageId}${art.persisted === false ? " ⚠" : ""}`);
+			})), activeArt && (() => {
+				const activeCacheKey = artifactCacheKey(activeArt);
+				const activeCached = artifactCache[activeCacheKey];
+				return h("div", { style: {
+					padding: "8px 10px",
+					borderRadius: "8px",
+					background: "var(--dsw-alias-bg-base, Canvas)",
+					border: "1px solid var(--dsw-alias-border-l1, rgba(128,128,128,0.22))",
+					display: "flex",
+					flexDirection: "column",
+					gap: "6px"
+				} }, h("div", { style: {
+					display: "flex",
+					justifyContent: "space-between",
 					alignItems: "center",
-					gap: "4px"
-				},
-				onClick: () => openSession(activeArt.sessionId)
-			}, h(TerminalIcon, { size: 12 }), t("bsOpenStageChat")), h("button", {
-				type: "button",
-				style: BTN("secondary"),
-				onClick: () => readArtifact(activeArt)
-			}, openArtifact === activeArt.relativePath || artifactCache[activeArt.relativePath] !== void 0 ? t("bsHideFull") : t("bsReadFull")))), h("pre", { style: {
-				margin: 0,
-				whiteSpace: "pre-wrap",
-				maxHeight: "240px",
-				overflow: "auto",
-				fontSize: "12px",
-				fontFamily: "ui-monospace, Consolas, monospace"
-			} }, artifactCache[activeArt.relativePath] ?? activeArt.summary ?? "…")))), Array.isArray(run.consultations) && run.consultations.length > 0 && h("details", null, h("summary", { style: {
+					gap: "6px",
+					flexWrap: "wrap"
+				} }, h("div", { style: {
+					display: "flex",
+					alignItems: "center",
+					gap: "6px",
+					flexWrap: "wrap"
+				} }, h("strong", { style: { fontSize: "12px" } }, `${activeArt.stageTitle || activeArt.stageId} · ${activeArt.role} · r${activeArt.round}`), activeArt.persisted === false && h("span", {
+					className: "badge badge-warn",
+					"data-ts-artifact-unpersisted": activeArt.relativePath
+				}, t("bsArtifactNotPersisted"))), h("div", { style: {
+					display: "flex",
+					gap: "6px",
+					alignItems: "center",
+					flexWrap: "wrap"
+				} }, activeArt.sessionId && typeof openSession === "function" && h("button", {
+					type: "button",
+					"data-ts-artifact-session": activeArt.sessionId,
+					style: {
+						...BTN("secondary"),
+						display: "inline-flex",
+						alignItems: "center",
+						gap: "4px"
+					},
+					onClick: () => openSession(activeArt.sessionId)
+				}, h(TerminalIcon, { size: 12 }), t("bsOpenStageChat")), activeCached?.status === "error" ? h("button", {
+					type: "button",
+					"data-ts-artifact-retry": activeArt.relativePath,
+					style: BTN("secondary"),
+					onClick: () => void readArtifact(activeArt, true)
+				}, t("bsRetryRead")) : h("button", {
+					type: "button",
+					style: BTN("secondary"),
+					onClick: () => void readArtifact(activeArt)
+				}, openArtifact === activeCacheKey || activeCached?.status === "ok" ? t("bsHideFull") : t("bsReadFull")))), activeArt.persisted === false && activeArt.writeError && h("div", {
+					style: {
+						fontSize: "11px",
+						color: "var(--dsw-alias-status-danger, #dc2626)"
+					},
+					"data-ts-artifact-write-error": activeArt.relativePath
+				}, activeArt.writeError), activeCached?.status === "error" ? h("div", {
+					style: {
+						fontSize: "12px",
+						color: "var(--dsw-alias-status-danger, #dc2626)"
+					},
+					"data-ts-artifact-read-error": activeArt.relativePath
+				}, activeCached.error) : h("pre", { style: {
+					margin: 0,
+					whiteSpace: "pre-wrap",
+					maxHeight: "240px",
+					overflow: "auto",
+					fontSize: "12px",
+					fontFamily: "ui-monospace, Consolas, monospace"
+				} }, activeCached?.status === "ok" ? activeCached.content : activeArt.summary ?? "…"));
+			})())), Array.isArray(run.consultations) && run.consultations.length > 0 && h("details", null, h("summary", { style: {
 				cursor: "pointer",
 				fontWeight: 500,
 				display: "flex",
@@ -5600,7 +7706,7 @@
 				justifyContent: "space-between",
 				gap: "8px",
 				flexWrap: "wrap"
-			} }, h("span", null, `${t("bsConsults")} (${run.consultations.length}): ${run.consultations[run.consultations.length - 1].fromRole} → ${run.consultations[run.consultations.length - 1].toRole} — ${String(run.consultations[run.consultations.length - 1].question || "").slice(0, 70)}`), h("span", { style: PILL("rgba(16,185,129,0.16)", "#10b981", "1px solid rgba(16,185,129,0.35)") }, t("bsAnswerReady"))), h("div", { style: {
+			} }, h("span", null, `${t("bsConsults")} (${run.consultations.length}): ${run.consultations[run.consultations.length - 1].fromRole} → ${run.consultations[run.consultations.length - 1].toRole} — ${String(run.consultations[run.consultations.length - 1].question || "").slice(0, 70)}`), h("span", { style: PILL("rgba(16,185,129,0.16)", "var(--ts-bs-ok, #059669)", "1px solid rgba(16,185,129,0.35)") }, t("bsAnswerReady"))), h("div", { style: {
 				display: "flex",
 				flexDirection: "column",
 				gap: "6px",
@@ -5630,12 +7736,13 @@
 				marginTop: "10px"
 			} }, renderGitSettingsBlock({ markDirty: true }), h("div", { style: {
 				display: "grid",
-				gridTemplateColumns: "1fr 1fr",
+				gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
 				gap: "8px"
 			} }, h("label", { style: {
 				display: "flex",
 				flexDirection: "column",
-				gap: "4px"
+				gap: "4px",
+				minWidth: 0
 			} }, t("bsTeam"), h("select", {
 				style: INPUT,
 				value: teamId,
@@ -5677,7 +7784,7 @@
 					key: st.id,
 					style: {
 						display: "grid",
-						gridTemplateColumns: "1fr 1fr",
+						gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
 						gap: "8px",
 						alignItems: "center"
 					}
@@ -5717,12 +7824,13 @@
 				}
 			})), h("div", { style: {
 				display: "grid",
-				gridTemplateColumns: "1fr 1fr 120px",
+				gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
 				gap: "8px"
 			} }, h("label", { style: {
 				display: "flex",
 				flexDirection: "column",
-				gap: "4px"
+				gap: "4px",
+				minWidth: 0
 			} }, t("bsCriteriaVis"), h("select", {
 				style: INPUT,
 				value: criteriaVisibility,
@@ -5926,7 +8034,7 @@
 					color: "var(--dsw-alias-label-secondary, inherit)",
 					overflow: "hidden",
 					textOverflow: "ellipsis"
-				} }, `${proj.fullPath} · активных: ${activeCount}`)), h("select", {
+				} }, `${proj.fullPath} · ${t("bsActiveCountLabel")}: ${activeCount}`)), h("select", {
 					style: {
 						...INPUT,
 						width: "auto",
@@ -5950,7 +8058,7 @@
 				].map((n) => h("option", {
 					key: n,
 					value: String(n)
-				}, `${n} макс.`))));
+				}, `${n} ${t("bsMaxShort")}`))));
 			})));
 		}
 		return {
@@ -6009,6 +8117,15 @@
 				action_RUN_NOT_RESUMABLE: "Продолжение в этом состоянии недоступно.",
 				action_EXECUTIONS_STILL_DRAINING: "Агенты ещё завершают работу.",
 				action_RECOVERY_RECONCILIATION_REQUIRED: "Сначала проверьте последствия предыдущей попытки.",
+				action_HOST_CHECK_REQUIRES_TRUSTED_EXEC: "Команда проверки этапа требует политику команды «Доверенные процессы». Переключите политику во вкладке «Команды» и опубликуйте новую версию.",
+				action_USER_ONLY: "Это действие разрешено только пользователю в интерфейсе Team Studio.",
+				action_DIRTY_WORKTREE: "В папке worktree остались незакоммиченные изменения — очистка пропущена.",
+				checkLogBtn: "📄 Лог проверки",
+				outputSummary: "Вывод команды",
+				cleanupSkippedNotice: "Очистка worktree пропущена",
+				cleanupTimeoutLabel: "Таймаут очистки (сек)",
+				cleanupFailedNotice: "Задача принята, но команда очистки worktree завершилась с ошибкой — проверьте лог в карточке Git.",
+				trustedExecPolicyHint: "⚠ Команды проверки и очистки выполняются только для команд с политикой «Доверенные процессы» (сейчас эта команда не доверенная).",
 				reviewTeamPlan: "Проверить план команды",
 				cardMoved: "Карточка перемещена",
 				dragCardHelp: "Перетащите за ручку или выберите «Переместить». Запуск и приёмка выполняются отдельно.",
@@ -6024,7 +8141,7 @@
 				action_action_forbidden: "Действие недоступно в текущем состоянии.",
 				absoluteProjectRequired: "Укажите полный путь к рабочей папке проекта.",
 				maxTotalTokens: "Общий лимит токенов",
-				totalTokenHelp: "Общая квота входа и выхода для команды. Задайте явно и опубликуйте новую версию; лимит одного ответа задаётся отдельно.",
+				totalTokenHelp: "Общая квота входа и выхода для всего запуска (контролируется движком по ходу этапов; при превышении — budget_exceeded); лимит одного ответа задаётся отдельно.",
 				totalTokenMissing: "Для запуска analysis-команды задайте общий лимит токенов и опубликуйте версию.",
 				technicalDetails: "Технические сведения",
 				storageUnavailable: "Состояние хранилища не подтверждено",
@@ -6033,10 +8150,11 @@
 				planChanged: "План или попытка изменились. Обновите данные и просмотрите план заново.",
 				editResetsStatus: "Сохранение изменений вернёт задачу во «Входящие» и потребует новой проверки.",
 				backToCard: "Назад к карточке",
-				nativeBackend: "AgentTeams · утверждаемый план",
-				sessionFirstBackend: "💬 Диалог Харнеса",
-				legacyBackend: "Прежний driver",
-				legacyBackendHelp: "Существующий запуск или режим записи/процессов работает через прежний driver.",
+				nativeBackend: "NativeTeamDriver · внутренний режим",
+				sessionFirstBackend: "💬 Единый серверный движок",
+				legacyBackend: "Совместимый режим",
+				legacyBackendHelp: "Исторический запуск или совместимый режим; новые запуски используют единый серверный конвейер.",
+				status_budget_exceeded: "Лимит токенов",
 				openSessionDialog: ">_ Открыть диалог",
 				openWaitingChat: ">_ Перейти в чат и ответить",
 				waitingChatNotice: "⏸ Модель приостановлена и ожидает подтверждения инструмента или ответа на вопрос в чате сессии.",
@@ -6073,8 +8191,6 @@
 				reconciliationMode: "После сверки",
 				retryVerified: "Повторить после проверки последствий",
 				abandonVerified: "Прекратить запуск, сохранив сведения о последствиях",
-				zeroEffectsHint: "В журнале этого запуска нет ни одной записи в файлы, команды или отправки сообщения (0 внешних эффектов). Можно сразу повторить запуск или нажать «Остановить», чтобы разблокировать карточку и чат.",
-				quickRetryZeroEffects: "↻ Повторить сразу (0 внешних изменений)",
 				transportFixHint: "Задача запускалась на версии команды с провайдером deepseek-account, транспорт которого недоступен. Можно в 1 клик переключить проблемные роли на рабочую модель, опубликовать новую версию команды и сразу перезапустить задачу:",
 				transportFixBtn: "⚡ Переключить модель команды, опубликовать и перезапустить",
 				continueBannerWithChat: "💬 Прерванный этап завершён в диалоге роли — можно засчитать ответ модели как результат этапа и сразу запустить следующий шаг:",
@@ -6176,6 +8292,11 @@
 				saveItem: "Сохранить задачу",
 				start: "Запустить",
 				accept: "Принять результат",
+				acceptedNotice: "Результат принят — задача перенесена в «Готово»",
+				restoredNotice: "Задача возвращена на доску",
+				archivedNotice: "Задача убрана в архив",
+				deletedNotice: "Задача удалена",
+				copiedNotice: "✓ Скопировано",
 				inspect: "Открыть",
 				move: "Переместить",
 				boardHelp: "Перемещение не запускает и не отменяет работу. Успешный запуск переходит на проверку, приёмка — отдельное действие.",
@@ -6325,7 +8446,116 @@
 				node_join: "Сбор результатов",
 				node_approval: "Решение человека",
 				node_subflow: "Подпроцесс",
-				node_end: "Итог"
+				node_end: "Итог",
+				action_CONTINUE_NOT_AVAILABLE: "Не удалось продолжить с прерванного этапа: проверьте состояние запуска или повторите заново.",
+				action_CHAT_REPLY_MISSING: "В чате роли пока нет подходящего ответа модели для зачёта. Откройте чат или нажмите «Повторить этап».",
+				validationFailedPrefix: "Проверьте заполнение полей:",
+				validationField_title: "Название",
+				validationField_description: "Задача",
+				validationField_criteria: "Критерии приёмки",
+				validationField_cwd: "Рабочая папка",
+				validationField_provider: "Провайдер / модель",
+				validationField_model: "Модель",
+				validationField_prompt: "Инструкция",
+				validationField_name: "Название",
+				validationField_roles: "Исполнители",
+				validationField_coordinator: "Координатор",
+				validationField_workflow: "Процесс",
+				validationField_nodes: "Блоки",
+				validationField_edges: "Связи",
+				validationField_maxTokens: "Токенов на ответ",
+				validationField_maxTotalTokens: "Общий лимит токенов",
+				validationField_maxSteps: "Шагов на запуск",
+				validationField_timeoutSeconds: "Лимит времени",
+				validationField_maxMessages: "Сообщений",
+				validationField_maxParallel: "Параллельных исполнителей",
+				validationField_maxAttempts: "Попыток на этап",
+				validationField_label: "Название блока",
+				validationField_content: "Содержимое",
+				validationMsgRequired: "не должно быть пустым",
+				validationMsgMinChars: "минимум {n} симв.",
+				validationMsgMaxChars: "не длиннее {n} символов",
+				validationMsgMinItems: "выберите минимум {n}",
+				validationMsgMaxItems: "не более {n} элементов",
+				validationMsgMinNum: "не меньше {n}",
+				validationMsgMaxNum: "не больше {n}",
+				validationMsgInvalidType: "некорректное или пустое значение",
+				dockGitToggle: "🌿 В ветке",
+				dockGitToggleActive: "🌿 В ветке ✓",
+				dockGitBarLabel: "🌿 Git worktree:",
+				dockGitBasePrefix: "от",
+				dockGitBasePlaceholder: "база: main",
+				commitsShort: "комм.",
+				filesShort: "файл.",
+				triagePublishedReady: "Опубликована новая команда",
+				canConfirmStart: "Можно подтверждать запуск.",
+				recoveryAwaitDecision: "Требуется сверка последствий или остановка перед продолжением запуска.",
+				recoveryResumeHint: "Подтвердите отсутствие дублирующих изменений (отметьте чекбокс и заполните сверку) и нажмите «Зафиксировать сверку и продолжить», либо нажмите «Остановить» для сброса блокировки.",
+				waitingChatShort: "⏸ Ожидает ответа/подтверждения в чате роли",
+				rawJsonLabel: "Исходный JSON результата",
+				errorBoundaryTitle: "Ошибка отображения модуля Team Studio",
+				errorBoundaryBody: "Компонент столкнулся с непредвиденной ошибкой рендеринга.",
+				errorBoundaryRetry: "Повторить отображение",
+				messagesTerminalHint: "Запуск уже завершён — отправка новых сообщений недоступна.",
+				heroOpenDock: "Задача команде",
+				flowStagesDroppedWarn: "Сценарий переведён в режим произвольного DAG: декларативные настройки этапов (условия, видимость критериев, возврат) сброшены.",
+				assistantScopeLabel: "Область применения",
+				assistantScopeBoth: "Команда и процесс",
+				assistantScopeTeam: "Только команда",
+				assistantScopeWorkflow: "Только процесс",
+				assistantDirtyTeamWarn: "Во вкладке «Команды» есть несохранённые правки — сохраните черновик команды перед применением.",
+				assistantDirtyWorkflowWarn: "Во вкладке «Сценарии» есть несохранённые правки — сохраните черновик сценария перед применением.",
+				itemSavedMoveFailed: "Карточка сохранена во «Входящих», но перенос/автозапуск не выполнен:",
+				itemSavedStartFailed: "Карточка сохранена, но запуск не выполнен:",
+				sseLive: "● Live",
+				sseConnecting: "↻ Подключение…",
+				sseReconnecting: "↻ Переподключение…",
+				ssePolling: "⏱ Опрос",
+				sseError: "⚠ Ошибка синхр.",
+				saveAndStartItem: "Сохранить и запустить",
+				editResetsStatusSmart: "Изменение условий, папки, команды или сценария вернёт задачу во «Входящие»; изменение только названия или приоритета сохранит статус.",
+				attemptLabel: "Попытка",
+				historicalRunHint: "Исторический запуск (только чтение). Активные действия привязаны к текущей попытке.",
+				runCompareTitle: "Сравнение попыток / артефактов",
+				runDurationLabel: "Длительность",
+				runTokensLabel: "Токены",
+				assistantCancelBtn: "⏹ Отменить помощника",
+				assistantDiscardBtn: "Сбросить предложение",
+				assistantEscalationWarn: "⚠ Повышение прав или смена модели в предложении:",
+				assistantCompactedNote: "Контекст больших черновиков автоматически сжат до лимита.",
+				assistantTimeoutHint: "Помощник отвечает дольше обычного — можно подождать или отменить.",
+				cloneBtn: "⧉ Копировать",
+				deleteBtn: "🗑 Удалить",
+				deleteTeamConfirm: "Удалить эту команду и её опубликованные ревизии? Действие нельзя отменить.",
+				deleteWorkflowConfirm: "Удалить этот сценарий и его опубликованные ревизии? Действие нельзя отменить.",
+				showArchivedTeams: "Архивные команды",
+				archiveTeamLabel: "Архивирована",
+				dagZoomIn: "+",
+				dagZoomOut: "−",
+				dagZoomFit: "Вписать",
+				dockBoardTargetLabel: "Куда отправить",
+				dockBoardTargetExternal: "Общая доска задач",
+				dockBoardTargetStudio: "Доска Team Studio",
+				dockDraftSaveError: "Черновик не сохранён (localStorage)",
+				openspecTargetPrefix: "Папка экспорта OpenSpec:",
+				staleConflictRefreshBtn: "Обновить данные",
+				staleTeamConflict: "Черновик команды был изменён в другом окне. Обновите данные перед сохранением.",
+				staleWorkflowConflict: "Черновик сценария был изменён в другом окне. Обновите данные перед сохранением.",
+				staleItemConflict: "Версия задачи изменилась на сервере. Обновите карточку перед повторным сохранением.",
+				staleRunConflict: "Версия запуска уже обновилась на сервере. Обновите детали.",
+				confirmCancelBtn: "Отмена",
+				confirmProceedBtn: "Подтвердить",
+				sendMessagePlaceholder: "Уточнение координатору или выбранному этапу…",
+				action_TEAM_IN_USE: "Нельзя удалить команду: она используется в карточках, активных запусках или сценариях.",
+				action_WORKFLOW_IN_USE: "Нельзя удалить сценарий: он используется в карточках, запусках или командах.",
+				action_BUILTIN_TEAM_PROTECTED: "Встроенную команду нельзя удалить.",
+				action_BUILTIN_WORKFLOW_PROTECTED: "Встроенный сценарий нельзя удалить.",
+				action_REVISION_DOES_NOT_BELONG_TO_DRAFT: "Выбранная ревизия принадлежит другой команде.",
+				action_MESSAGE_CONTENT_REQUIRED: "Введите текст сообщения перед отправкой.",
+				action_RUN_ALREADY_TERMINAL: "Запуск уже завершён — отправка сообщений недоступна.",
+				action_ITEM_ARCHIVED: "Карточка в архиве — сначала верните её на доску.",
+				action_WORKTREE_OWNERSHIP_CONFLICT: "Git worktree занят другой карточкой.",
+				stageTimelineTitle: "Этапы и ход выполнения"
 			};
 			const en = {
 				...ru,
@@ -6335,6 +8565,28 @@
 				...drawerText.en,
 				...pipelineEditorText.en,
 				...boardSeatsText.en,
+				action_ITEM_HAS_ACTIVE_RUN: "Finish the active run first.",
+				action_ACCEPTED_ITEM: "An accepted result cannot be restarted without reviewing the task again.",
+				action_NATIVE_HOST_RUN_ACTIVE: "A team run is already active. Finish or stop it first.",
+				action_NATIVE_HOST_SCOPE_ACTIVE: "The previous team run is still shutting down.",
+				action_NATIVE_TOTAL_TOKEN_BUDGET_REQUIRED: "Publish a team with an explicit total token budget.",
+				action_ACCEPTANCE_REQUIRES_CURRENT_SUCCESSFUL_RUN: "Only a verified result from the current successful run can be accepted.",
+				action_RUN_NOT_PAUSABLE: "Pause is unavailable in the current state.",
+				action_RUN_NOT_STOPPABLE: "This run has already finished.",
+				action_RUN_NOT_RESUMABLE: "Resume is unavailable in the current state.",
+				action_EXECUTIONS_STILL_DRAINING: "Agents are still draining.",
+				action_RECOVERY_RECONCILIATION_REQUIRED: "Reconcile external effects from the previous attempt first.",
+				action_CONTINUE_NOT_AVAILABLE: "Cannot continue from the interrupted stage; check the run state or retry.",
+				action_CHAT_REPLY_MISSING: "No suitable model reply found in the role chat yet. Open chat or click Retry stage.",
+				action_HOST_CHECK_REQUIRES_TRUSTED_EXEC: "Stage checkCommand requires team policy \"Trusted processes\". Update the team policy in Teams and publish a new revision.",
+				action_USER_ONLY: "This action is restricted to authenticated UI users.",
+				action_DIRTY_WORKTREE: "Uncommitted changes remain in the worktree — cleanup was skipped.",
+				checkLogBtn: "📄 Check log",
+				outputSummary: "Command output",
+				cleanupSkippedNotice: "Worktree cleanup skipped",
+				cleanupTimeoutLabel: "Cleanup timeout (sec)",
+				cleanupFailedNotice: "Task accepted, but the worktree cleanup command failed — check the Git card output.",
+				trustedExecPolicyHint: "⚠ Check and cleanup commands only execute for teams with policy \"Trusted processes\" (current team is not trusted-exec).",
 				reviewTeamPlan: "Review team plan",
 				cardMoved: "Card moved",
 				dragCardHelp: "Drag the handle or choose Move. Starting and accepting remain separate actions.",
@@ -6352,7 +8604,7 @@
 				action_action_forbidden: "Action unavailable in this state.",
 				absoluteProjectRequired: "Enter the full path to the project directory.",
 				maxTotalTokens: "Total token budget",
-				totalTokenHelp: "Explicit shared input/output budget. Save and publish a new revision; per-response output cap remains separate.",
+				totalTokenHelp: "Total input+output token budget enforced live across turns and stages (settles as budget_exceeded when hit); per-response output cap remains separate.",
 				totalTokenMissing: "Set and publish an explicit total token budget before starting analysis.",
 				technicalDetails: "Technical details",
 				storageUnavailable: "Storage state is unconfirmed",
@@ -6361,10 +8613,11 @@
 				planChanged: "The plan or attempt changed. Refresh and review the current plan.",
 				editResetsStatus: "Saving changes returns this task to Backlog and requires a new review.",
 				backToCard: "Back to card",
-				nativeBackend: "AgentTeams · reviewed plan",
-				sessionFirstBackend: "💬 Native DSH chat",
-				legacyBackend: "Legacy driver",
-				legacyBackendHelp: "Existing execution or write/process policy uses the legacy driver.",
+				nativeBackend: "NativeTeamDriver · internal fixture mode",
+				sessionFirstBackend: "💬 Unified server engine",
+				legacyBackend: "Compatibility path",
+				legacyBackendHelp: "Historical run or compatibility path; new runs execute via the unified server pipeline.",
+				status_budget_exceeded: "Token budget exceeded",
 				openSessionDialog: ">_ Open dialog",
 				openWaitingChat: ">_ Open chat & reply",
 				waitingChatNotice: "⏸ Model paused waiting for tool approval or user answer in the session chat.",
@@ -6401,8 +8654,6 @@
 				reconciliationMode: "After reconciliation",
 				retryVerified: "Retry after inspecting effects",
 				abandonVerified: "Abandon run and retain effect evidence",
-				zeroEffectsHint: "No file writes, process commands, or message deliveries were recorded in this run (0 external effects). You can retry immediately or click Stop to unblock the card and chat.",
-				quickRetryZeroEffects: "↻ Retry immediately (0 external effects)",
 				transportFixHint: "This task ran on a team revision using deepseek-account, whose transport failed. Switch affected roles to a working model, publish a new team revision, and restart in 1 click:",
 				transportFixBtn: "⚡ Switch team model, publish & restart",
 				continueBannerWithChat: "💬 The interrupted stage has a completed reply in the role chat — adopt it as the stage result and continue to the next step:",
@@ -6502,6 +8753,11 @@
 				saveItem: "Save task",
 				start: "Start",
 				accept: "Accept result",
+				acceptedNotice: "Result accepted — task moved to Done",
+				restoredNotice: "Task restored to board",
+				archivedNotice: "Task moved to Archive",
+				deletedNotice: "Task deleted",
+				copiedNotice: "✓ Copied",
 				inspect: "Open",
 				move: "Move",
 				boardHelp: "Moving a card never starts or cancels work. Technical success goes to review; acceptance is a separate action.",
@@ -6651,35 +8907,180 @@
 				node_join: "Join",
 				node_approval: "Human decision",
 				node_subflow: "Subworkflow",
-				node_end: "Result"
+				node_end: "Result",
+				validationFailedPrefix: "Please check fields:",
+				validationField_title: "Name",
+				validationField_description: "Task",
+				validationField_criteria: "Acceptance criteria",
+				validationField_cwd: "Working directory",
+				validationField_provider: "Provider / model",
+				validationField_model: "Model",
+				validationField_prompt: "Instructions",
+				validationField_name: "Name",
+				validationField_roles: "Workers",
+				validationField_coordinator: "Coordinator",
+				validationField_workflow: "Workflow",
+				validationField_nodes: "Nodes",
+				validationField_edges: "Connections",
+				validationField_maxTokens: "Output tokens per request",
+				validationField_maxTotalTokens: "Total token budget",
+				validationField_maxSteps: "Steps per run",
+				validationField_timeoutSeconds: "Time limit",
+				validationField_maxMessages: "Messages",
+				validationField_maxParallel: "Parallel workers",
+				validationField_maxAttempts: "Attempts per node",
+				validationField_label: "Node label",
+				validationField_content: "Content",
+				validationMsgRequired: "must not be empty",
+				validationMsgMinChars: "at least {n} characters",
+				validationMsgMaxChars: "at most {n} characters",
+				validationMsgMinItems: "at least {n} item(s)",
+				validationMsgMaxItems: "at most {n} item(s)",
+				validationMsgMinNum: "must be at least {n}",
+				validationMsgMaxNum: "must be at most {n}",
+				validationMsgInvalidType: "invalid or missing value",
+				dockGitToggle: "🌿 Worktree",
+				dockGitToggleActive: "🌿 Worktree ✓",
+				dockGitBarLabel: "🌿 Git worktree:",
+				dockGitBasePrefix: "from",
+				dockGitBasePlaceholder: "base: main",
+				commitsShort: "comm.",
+				filesShort: "files",
+				triagePublishedReady: "Published new team",
+				canConfirmStart: "Ready to confirm start.",
+				recoveryAwaitDecision: "Reconciliation or stop required before continuing this run.",
+				recoveryResumeHint: "Confirm no duplicate side effects (check the box and describe verification) then click Record reconciliation & continue, or click Stop to unblock.",
+				waitingChatShort: "⏸ Waiting for reply or approval in role chat",
+				rawJsonLabel: "Raw JSON result",
+				errorBoundaryTitle: "Team Studio view error",
+				errorBoundaryBody: "This component encountered an unexpected render error.",
+				errorBoundaryRetry: "Retry view",
+				messagesTerminalHint: "This run has already finished — sending new messages is disabled.",
+				heroOpenDock: "Team task",
+				flowStagesDroppedWarn: "Scenario converted to custom DAG mode: declarative stage settings (conditions, criteria visibility, rework targets) were cleared.",
+				assistantScopeLabel: "Apply scope",
+				assistantScopeBoth: "Team and workflow",
+				assistantScopeTeam: "Team only",
+				assistantScopeWorkflow: "Workflow only",
+				assistantDirtyTeamWarn: "The Teams tab has unsaved edits — save the team draft before applying.",
+				assistantDirtyWorkflowWarn: "The Scenarios tab has unsaved edits — save the workflow draft before applying.",
+				itemSavedMoveFailed: "Card saved in Inbox, but move/auto-start failed:",
+				itemSavedStartFailed: "Card saved, but start failed:",
+				sseLive: "● Live",
+				sseConnecting: "↻ Connecting…",
+				sseReconnecting: "↻ Reconnecting…",
+				ssePolling: "⏱ Polling",
+				sseError: "⚠ Sync error",
+				saveAndStartItem: "Save & start",
+				editResetsStatusSmart: "Changing spec, folder, team, or workflow resets status to Backlog; editing only title or priority keeps current status.",
+				attemptLabel: "Attempt",
+				historicalRunHint: "Historical run (read-only). Live actions belong to the current attempt.",
+				runCompareTitle: "Attempt / artifact comparison",
+				runDurationLabel: "Duration",
+				runTokensLabel: "Tokens",
+				assistantCancelBtn: "⏹ Cancel assistant",
+				assistantDiscardBtn: "Discard proposal",
+				assistantEscalationWarn: "⚠ Permission or model change in proposal:",
+				assistantCompactedNote: "Large draft definitions were compacted to fit the context limit.",
+				assistantTimeoutHint: "Assistant is taking longer than usual — keep waiting or cancel.",
+				cloneBtn: "⧉ Clone",
+				deleteBtn: "🗑 Delete",
+				deleteTeamConfirm: "Delete this team draft and its published revisions? This cannot be undone.",
+				deleteWorkflowConfirm: "Delete this workflow draft and its published revisions? This cannot be undone.",
+				showArchivedTeams: "Archived teams",
+				archiveTeamLabel: "Archived",
+				dagZoomIn: "+",
+				dagZoomOut: "−",
+				dagZoomFit: "Fit",
+				dockBoardTargetLabel: "Target board",
+				dockBoardTargetExternal: "Shared Task Board",
+				dockBoardTargetStudio: "Team Studio Board",
+				dockDraftSaveError: "Draft not saved (storage full)",
+				openspecTargetPrefix: "OpenSpec target folder:",
+				staleConflictRefreshBtn: "Reload data",
+				staleTeamConflict: "This team draft was updated elsewhere. Reload before saving.",
+				staleWorkflowConflict: "This workflow draft was updated elsewhere. Reload before saving.",
+				staleItemConflict: "Task version changed on the server. Refresh and inspect the card before saving again.",
+				staleRunConflict: "Run version already changed on the server. Reload details.",
+				confirmCancelBtn: "Cancel",
+				confirmProceedBtn: "Confirm",
+				sendMessagePlaceholder: "Message for coordinator or selected stage…",
+				action_TEAM_IN_USE: "Cannot delete team: referenced by cards, active runs, or workflows.",
+				action_WORKFLOW_IN_USE: "Cannot delete workflow: referenced by cards, active runs, or teams.",
+				action_BUILTIN_TEAM_PROTECTED: "Built-in teams cannot be deleted.",
+				action_BUILTIN_WORKFLOW_PROTECTED: "Built-in workflows cannot be deleted.",
+				action_REVISION_DOES_NOT_BELONG_TO_DRAFT: "Selected revision belongs to another team draft.",
+				action_MESSAGE_CONTENT_REQUIRED: "Enter message content before sending.",
+				action_RUN_ALREADY_TERMINAL: "Run is already finished — messages are disabled.",
+				action_ITEM_ARCHIVED: "Card is archived — restore it to the board first.",
+				action_WORKTREE_OWNERSHIP_CONFLICT: "Git worktree is currently owned by another card.",
+				stageTimelineTitle: "Stages & progress"
 			};
 			const CSS = `
-      .tsn{box-sizing:border-box;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.5;--ts-accent:#2563eb;--ts-accent-hover:#1d4ed8;--ts-accent-soft:rgba(37,99,235,0.10);--ts-accent-border:rgba(37,99,235,0.36);--ts-ok:#059669;--ts-ok-soft:rgba(16,185,129,0.13);--ts-ok-border:rgba(16,185,129,0.38);--ts-warn:#d97706;--ts-warn-soft:rgba(245,158,11,0.14);--ts-warn-border:rgba(245,158,11,0.42);--ts-err:#dc2626;--ts-err-soft:rgba(220,38,38,0.12);--ts-err-border:rgba(220,38,38,0.38)}.tsn *{box-sizing:border-box}.tsn-page{height:100%;overflow:auto;background:var(--dsw-alias-bg-layer-2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 60%,var(--dsw-alias-bg-base));padding:18px 24px}.tsn-wrap{max-width:1500px;margin:auto}.tsn h1{font-size:21px;margin:0;letter-spacing:-0.01em}.tsn h2{font-size:16px;margin:0 0 10px}.tsn h3{font-size:14px;margin:0 0 8px}.tsn p{margin:6px 0}.tsn .muted{color:var(--dsw-alias-label-secondary)}.tsn .small{font-size:12px}.tsn .error{color:var(--dsw-alias-state-error-primary);white-space:pre-wrap}.tsn .success{color:var(--dsw-alias-state-success-primary)}
+      .tsn{box-sizing:border-box;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.5;--ts-accent:#2563eb;--ts-accent-hover:#1d4ed8;--ts-accent-soft:rgba(37,99,235,0.10);--ts-accent-border:rgba(37,99,235,0.36);--ts-ok:#059669;--ts-ok-soft:rgba(16,185,129,0.13);--ts-ok-border:rgba(16,185,129,0.38);--ts-warn:#d97706;--ts-warn-soft:rgba(245,158,11,0.14);--ts-warn-border:rgba(245,158,11,0.42);--ts-err:#dc2626;--ts-err-soft:rgba(220,38,38,0.12);--ts-err-border:rgba(220,38,38,0.38)}
+      body[data-ds-dark-theme]:not([data-ds-dark-theme="false"]) .tsn,[data-ds-dark-theme]:not([data-ds-dark-theme="false"]) .tsn,[data-theme="dark"] .tsn{--ts-accent:#60a5fa;--ts-accent-hover:#3b82f6;--ts-accent-soft:rgba(96,165,250,0.16);--ts-accent-border:rgba(96,165,250,0.45);--ts-ok:#34d399;--ts-ok-soft:rgba(52,211,153,0.16);--ts-ok-border:rgba(52,211,153,0.45);--ts-warn:#fbbf24;--ts-warn-soft:rgba(251,191,36,0.16);--ts-warn-border:rgba(251,191,36,0.45);--ts-err:#f87171;--ts-err-soft:rgba(248,113,113,0.16);--ts-err-border:rgba(248,113,113,0.45)}
+      .tsn .tsn-truncate{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .tsn .tsn-sticky-footer{position:sticky;bottom:-20px;margin:0 -20px -20px;background:var(--dsw-alias-bg-base);padding:12px 20px 16px;border-top:1px solid var(--dsw-alias-border-l1);z-index:2;display:flex;flex-direction:column;gap:8px}.tsn .tsn-sticky-footer-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.tsn .tsn-log-pre{margin:4px 0 0;max-height:200px;overflow:auto;overflow-wrap:anywhere;font-family:ui-monospace,Consolas,monospace;font-size:11.5px}.tsn *{box-sizing:border-box}.tsn-page{height:100%;overflow:auto;background:var(--dsw-alias-bg-layer-2);background:color-mix(in srgb,var(--dsw-alias-bg-layer-2) 60%,var(--dsw-alias-bg-base));padding:18px 24px;container-type:inline-size;container-name:tsn-page}.tsn-wrap{max-width:1500px;margin:auto}.tsn h1{font-size:21px;margin:0;letter-spacing:-0.01em}.tsn h2{font-size:16px;margin:0 0 10px}.tsn h3{font-size:14px;margin:0 0 8px}.tsn p{margin:6px 0}.tsn .muted{color:var(--dsw-alias-label-secondary)}.tsn .small{font-size:12px}.tsn .error{color:var(--dsw-alias-state-error-primary);white-space:pre-wrap;overflow-wrap:anywhere}.tsn .success{color:var(--dsw-alias-state-success-primary)}
       .tsn .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tsn .between{justify-content:space-between}.tsn .stack{display:flex;flex-direction:column;gap:12px}.tsn .tabs,.tsn .team-tabs{display:inline-flex;gap:4px;flex-wrap:wrap;padding:4px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l1);margin:0}.tsn .card{background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);border-radius:14px;padding:14px 16px;min-width:0;box-shadow:0 2px 8px rgba(15,23,42,0.05)}.tsn .grid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}.tsn .workspace{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px}.tsn .helper{align-self:start;position:sticky;top:0;max-height:85vh;overflow:auto}.tsn .editor-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
       .tsn button{min-height:32px;padding:5px 12px;font:inherit;font-size:12.5px;font-weight:500;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);cursor:pointer;transition:border-color .14s,background .14s,box-shadow .14s}.tsn button:hover{border-color:var(--ts-accent)}.tsn button:disabled{opacity:.48;cursor:default}.tsn button.primary{background:linear-gradient(180deg,#3b82f6,#2563eb);border-color:#1d4ed8;color:#fff;font-weight:600;box-shadow:0 2px 6px rgba(37,99,235,0.24)}.tsn button.primary:hover{background:linear-gradient(180deg,#2563eb,#1d4ed8);border-color:#1e40af}.tsn button.selected{border-color:var(--ts-accent);background:var(--ts-accent-soft);color:var(--ts-accent);box-shadow:inset 3px 0 var(--ts-accent)}.tsn .tabs button,.tsn .team-tabs button{min-height:29px;border:1px solid transparent;background:transparent;border-radius:7px;box-shadow:none}.tsn .tabs button.selected,.tsn .team-tabs button[aria-selected=true]{background:var(--dsw-alias-bg-base);border-color:var(--ts-accent-border);color:var(--ts-accent);font-weight:600;box-shadow:0 1px 3px rgba(15,23,42,0.08)}.tsn button.danger{color:var(--dsw-alias-state-error-primary)}.tsn button.link{border:none;background:none;padding:2px;min-height:24px;text-align:left}.tsn .list-button{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;margin:3px 0;padding:8px 11px;border-radius:9px;background:var(--dsw-alias-bg-layer-1);overflow-wrap:anywhere}.tsn .list-button.selected{border-color:var(--ts-accent);background:var(--ts-accent-soft);color:var(--dsw-alias-label-primary);box-shadow:inset 3px 0 var(--ts-accent);font-weight:600}.tsn button:focus-visible,.tsn input:focus-visible,.tsn select:focus-visible,.tsn textarea:focus-visible{outline:2px solid var(--ts-accent);outline-offset:2px}
       .tsn label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--dsw-alias-label-secondary);margin:6px 0}.tsn input,.tsn textarea,.tsn select{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary)}.tsn textarea{resize:vertical;min-height:92px}.tsn textarea.tsn-compact-ta,.tsn .tsn-compact-ta textarea{min-height:42px;padding:7px 10px}.tsn label.check{display:flex;flex-direction:row;align-items:center}.tsn label.check input{width:auto}.tsn .limits{display:grid;grid-template-columns:repeat(3,minmax(100px,1fr));gap:8px}.tsn .badge{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:999px;font-size:11px;font-weight:500;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);white-space:nowrap}.tsn pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:12px;margin:8px 0}.tsn details{margin:6px 0}.tsn summary{cursor:pointer}.tsn .divider{height:1px;background:var(--dsw-alias-border-l1);margin:12px 0}
       .tsn .canvas-scroll{overflow:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);max-height:570px}.tsn .canvas{position:relative;width:1600px;height:900px;background:var(--dsw-alias-bg-base)}.tsn .canvas svg{position:absolute;inset:0;pointer-events:none}.tsn .flow-node{position:absolute;width:180px;min-height:72px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:9px;overflow:hidden}.tsn .flow-node.active{border:2px solid var(--ts-accent)}.tsn .flow-node .node-head{display:block;width:100%;border:0;border-radius:0;cursor:grab;touch-action:none;text-align:left;font-weight:600;padding:8px}.tsn .flow-node .node-meta{padding:4px 8px 8px;font-size:11px;color:var(--dsw-alias-label-secondary)}.tsn .edge-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}
       .tsn .board-scroll{overflow:auto}.tsn .board{display:grid;grid-template-columns:repeat(6,minmax(220px,1fr));gap:12px;min-width:1400px}.tsn .column{background:var(--dsw-alias-bg-layer-2);padding:10px;border-radius:10px;min-height:180px}.tsn .task-card{margin:10px 0;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:12px}.tsn .task-card h3{overflow-wrap:anywhere}.tsn .run-node{padding:10px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}.tsn .run-node[data-status=succeeded]{border-left:3px solid var(--dsw-alias-state-success-primary);padding-left:10px}.tsn .run-node[data-status=failed]{border-left:3px solid var(--dsw-alias-state-error-primary);padding-left:10px}.tsn .run-node[data-status=running],.tsn .run-node[data-status=waiting_input]{border-left:3px solid var(--ts-accent);padding-left:10px}.tsn.tsn-dock{padding:6px 2px}.tsn.tsn-dock .dock-card{background:var(--dsw-alias-bg-base);padding:12px 14px;border:1px solid var(--ts-accent-border);border-top:3px solid var(--ts-accent);border-radius:13px;box-shadow:0 6px 22px rgba(15,23,42,0.08)}.tsn.tsn-dock textarea{min-height:52px;padding:8px 10px;border-radius:9px}.tsn.tsn-dock .row>label{flex:1;min-width:150px}
-      .tsn .task-board-wrap{overflow-x:auto;padding-bottom:12px}.tsn .task-board{min-width:1240px;grid-template-columns:repeat(6,minmax(200px,1fr));align-items:start}.tsn .task-column{border:2px solid transparent;transition:border-color .15s,background .15s;min-height:240px}.tsn .task-column--allowed{border:2px dashed var(--ts-accent)}.tsn .task-column--forbidden{opacity:.55}.tsn .task-card{box-shadow:0 2px 6px rgba(15,23,42,0.05);transition:border-color .15s,box-shadow .15s;padding:10px 11px;border-radius:10px;border-left:3px solid var(--dsw-alias-border-l2)}.tsn .task-card--tone-running{border-left:4px solid var(--ts-accent)}.tsn .task-card--tone-awaiting{border-left:4px solid var(--ts-warn)}.tsn .task-card--tone-problem{border-left:4px solid var(--ts-err)}.tsn .task-card--tone-ok,.tsn .task-card--tone-review,.tsn .task-card--tone-done{border-left:4px solid var(--ts-ok)}.tsn .task-card--tone-stage{border-left:4px solid var(--ts-accent-border)}.tsn .task-card--tone-done{opacity:.9}.tsn .task-card--selected{border:2px solid var(--ts-accent)}.tsn .task-card--pending{opacity:.7}.tsn .task-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}.tsn .task-card-head-left{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:wrap}.tsn .task-status-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:700;line-height:1.35;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tsn .task-status-pill.is-running{background:var(--ts-accent-soft);border-color:var(--ts-accent-border);color:var(--ts-accent)}.tsn .task-status-pill.is-awaiting{background:var(--ts-warn-soft);border-color:var(--ts-warn-border);color:var(--ts-warn)}.tsn .task-status-pill.is-problem{background:var(--ts-err-soft);border-color:var(--ts-err-border);color:var(--ts-err)}.tsn .task-status-pill.is-ok,.tsn .task-status-pill.is-review,.tsn .task-status-pill.is-done{background:var(--ts-ok-soft);border-color:var(--ts-ok-border);color:var(--ts-ok)}.tsn .task-status-pill.is-stage{background:var(--ts-accent-soft);border-color:var(--ts-accent-border);color:var(--ts-accent)}.tsn .task-card h3{font-size:13.5px;line-height:1.32;margin:2px 0 4px;overflow-wrap:anywhere}.tsn .task-card .badge{max-width:100%;overflow:hidden;text-overflow:ellipsis}.tsn .task-card-summary{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.tsn .task-card-team{display:block;width:100%;font-size:11.5px;color:var(--dsw-alias-label-secondary);margin:1px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tsn .task-card-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:7px}.tsn .task-card-toolbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:5px;padding-top:5px;border-top:1px solid var(--dsw-alias-border-l1)}.tsn .task-card-move{display:inline-flex;align-items:center;margin:0;margin-left:auto}.tsn .task-drag-handle{min-height:22px;height:22px;padding:0 5px;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1;flex-shrink:0;cursor:grab;touch-action:pan-y}.tsn .task-drag-handle:hover:not(:disabled){border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}.tsn .task-drag-handle:active{cursor:grabbing}.tsn .task-board-notice{min-height:20px}.tsn .run-detail-anchor{scroll-margin-top:16px;border-top:3px solid var(--ts-accent);padding-top:16px}.tsn .run-summary{font-size:15px;font-weight:600}.tsn .ts-plan-review{border:2px solid var(--ts-accent);padding:18px;border-radius:12px;background:var(--dsw-alias-bg-layer-1)}.tsn .ts-plan-review-role{padding:12px;margin:8px 0;border:1px solid var(--dsw-alias-border-l1);border-radius:8px}.tsn .ts-plan-review-actions{display:flex;gap:8px;flex-wrap:wrap}.tsn .ts-plan-review table{width:100%;border-collapse:collapse}.tsn .ts-plan-review td,.tsn .ts-plan-review th{text-align:left;padding:8px;border-bottom:1px solid var(--dsw-alias-border-l1)}
-      .tsn .task-board-toolbar{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:12px 0}.tsn .task-board-search{flex:2;min-width:200px}.tsn .task-board-team-filter{flex:1;min-width:180px}.tsn .task-board-filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tsn .task-board-filter{padding:10px 14px;font-weight:600}.tsn .task-board-filter[aria-pressed=true]{border-color:var(--ts-accent);box-shadow:inset 0 -3px var(--ts-accent)}.tsn .task-board.board{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(260px,320px);min-width:0;justify-content:start}.tsn .task-card{cursor:grab}.tsn .task-card button,.tsn .task-card input,.tsn .task-card select,.tsn .task-card summary{cursor:pointer}.tsn .task-card-primary{width:auto;flex:1 1 auto;min-height:27px;padding:3px 10px;margin-top:0;font-size:12px;border-radius:7px}.tsn button.tsn-card-step-btn{min-height:27px;padding:3px 9px;font-size:12px;font-weight:600;border-radius:7px;background:var(--ts-accent-soft);border-color:var(--ts-accent-border);color:var(--ts-accent)}.tsn button.tsn-card-step-btn:hover:not(:disabled){background:var(--ts-accent);color:#fff}.tsn button.tsn-card-chip-btn{min-height:24px;height:24px;padding:1px 7px;font-size:11.5px;font-weight:500;border-radius:6px;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2)}.tsn select.tsn-card-move-select{width:auto;max-width:116px;height:24px;padding:1px 6px;font-size:11.5px;border-radius:6px;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}.tsn .task-card-secondary{margin:5px 0 0}.tsn .task-card-secondary summary{font-size:11.5px;color:var(--dsw-alias-label-secondary)}.tsn .task-board-empty{padding:24px;border:1px dashed var(--dsw-alias-border-l2);border-radius:10px}.tsn .detail-drawer-backdrop{position:fixed;inset:0;background:#0005;z-index:1000;display:flex;justify-content:flex-end}.tsn .detail-drawer{width:min(760px,94vw);height:100%;background:var(--dsw-alias-bg-base);box-shadow:-12px 0 40px #0002;display:flex;flex-direction:column;min-width:0}.tsn .detail-drawer-header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-shrink:0;padding:18px 22px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}.tsn .detail-drawer-title{margin:0;font-size:18px}.tsn .detail-drawer-body{overflow:auto;overscroll-behavior:contain;padding:20px;flex:1}.tsn .detail-drawer-body>.card{border:0;padding:0}.tsn .team-save-bar{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;background:var(--dsw-alias-bg-base);background:color-mix(in srgb,var(--dsw-alias-bg-base) 92%,#2563eb 8%);border:1px solid var(--ts-accent-border);border-radius:12px;padding:10px 14px;box-shadow:0 4px 14px rgba(15,23,42,0.06)}.tsn .team-editor-grid{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px}.tsn .team-roster{display:flex;flex-direction:column;gap:8px}.tsn .team-member{width:100%;text-align:left;padding:12px;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}.tsn .team-editor-fields{border:0;padding:0;min-width:0;margin:0}.tsn .team-member-editor{min-width:0}.tsn .team-limits .limits{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}.tsn .team-prompt textarea{min-height:240px}.tsn select option{background:var(--dsw-alias-bg-base,Canvas);color:var(--dsw-alias-label-primary,CanvasText)}.tsn-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tsn-preset-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);min-height:0}.tsn-preset-card:hover{border-color:var(--ts-accent)}.tsn-stage-card{border-left:3px solid rgba(37,99,235,0.45);padding:12px 15px}.tsn-stage-card.expanded{border-color:var(--ts-accent-border);border-left:3px solid var(--ts-accent)}.tsn-stage-head{gap:8px;align-items:center}.tsn-stage-num{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;background:var(--ts-accent);color:#fff}.tsn-stage-connector{display:flex;align-items:center;gap:8px;margin:-4px 0 -4px 24px;padding:6px 0 6px 14px;border-left:2px dashed var(--ts-accent-border);font-size:12px;color:var(--dsw-alias-label-secondary)}.tsn-grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.tsn-callout{padding:10px 12px;border:1px dashed var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2)}.tsn .badge-ok{border-color:var(--ts-ok-border);background:var(--ts-ok-soft);color:var(--ts-ok)}.tsn .badge-info{border-color:var(--ts-accent-border);background:var(--ts-accent-soft);color:var(--ts-accent)}.tsn .badge-warn{border-color:var(--ts-warn-border);background:var(--ts-warn-soft);color:var(--ts-warn)}.tsn .badge-danger{border-color:var(--ts-err-border);background:var(--ts-err-soft);color:var(--ts-err)}.tsn .tsn-preset-card.active{border:1.5px solid var(--ts-accent);background:var(--ts-accent-soft)}.tsn .tsn-role-matrix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tsn .team-member.tsn-role-card{display:flex;flex-direction:column;gap:8px;align-items:stretch;padding:13px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);transition:all .15s}.tsn .team-member.tsn-role-card.active{border:1.5px solid var(--ts-accent);background:var(--ts-accent-soft);box-shadow:0 0 0 3px rgba(37,99,235,0.10)}.tsn-tool-pills{display:flex;gap:5px;flex-wrap:wrap}.tsn-tool-pill{padding:2px 8px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);font-size:11px;color:var(--dsw-alias-label-secondary)}.tsn-tool-pill.on{border-color:var(--ts-ok-border);background:var(--ts-ok-soft);color:var(--ts-ok);font-weight:600}.tsn-tool-pill.warn{border-color:var(--ts-warn-border);background:var(--ts-warn-soft);color:var(--ts-warn);font-weight:600}.tsn-role-prompt-preview{font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:7px 10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-height:calc(1.45em * 3 + 15px)}.tsn-policy-quota-bar{display:grid;grid-template-columns:minmax(220px,1.2fr) minmax(0,2fr);gap:14px;align-items:center}.tsn-quota-pills{display:grid;grid-template-columns:repeat(4,minmax(90px,1fr));gap:8px}.tsn-limit-pill{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:8px 10px}.tsn-limit-pill span{display:block;font-size:11px;color:var(--dsw-alias-label-secondary)}.tsn-limit-pill strong{font-size:13px}.tsn-pill-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tsn select.tsn-pill-select{width:auto;max-width:250px;height:30px;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:600;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary)}.tsn select.tsn-pill-select.accent{background:var(--ts-accent-soft);border-color:var(--ts-accent-border);color:var(--ts-accent)}.tsn button.tsn-pill-btn{min-height:30px;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:600}.tsn-criteria-inline{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);font-size:12px}.tsn .tsn-criteria-inline input{width:auto;border:0;padding:2px 4px;background:transparent;flex:1;min-width:120px}.tsn-triage-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--ts-accent-border);border-left:3px solid var(--ts-accent);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}.tsn-triage-card.warn{border-color:var(--ts-warn-border);border-left-color:var(--ts-warn);background:rgba(245,158,11,0.08)}.tsn-triage-card.ok{border-color:var(--ts-ok-border);border-left-color:var(--ts-ok);background:rgba(16,185,129,0.07)}.tsn-linked-task{border-left:4px solid var(--ts-accent);background:var(--ts-accent-soft)}.tsn-linked-task.ok{border-left-color:var(--ts-ok);background:var(--ts-ok-soft)}.tsn-coord-mode-bar{border-left:3px solid var(--ts-accent)}.tsn-unified-role-editor{border-top:2px solid var(--ts-accent)}.tsn button.tsn-tool-toggle{min-height:28px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}.tsn button.tsn-tool-toggle.on{border-color:var(--ts-ok-border);background:var(--ts-ok-soft);color:var(--ts-ok)}.tsn button.tsn-tool-toggle.warn{border-color:var(--ts-warn-border);background:var(--ts-warn-soft);color:var(--ts-warn)}.tsn .team-prompt-unified textarea{min-height:150px}@media(max-width:850px){.tsn-policy-quota-bar{grid-template-columns:1fr}}@media(max-width:750px){.tsn .detail-drawer{width:100vw}.tsn .team-editor-grid{grid-template-columns:1fr}.tsn .team-roster{flex-direction:row;overflow:auto}.tsn .team-member{min-width:180px}.tsn-quota-pills{grid-template-columns:repeat(2,1fr)}.tsn-preset-grid{grid-template-columns:1fr}}@media(max-width:640px){.tsn .tsn-role-matrix{grid-template-columns:1fr}}
-      @media(max-width:1100px){.tsn .workspace,.tsn .editor-grid{grid-template-columns:1fr}.tsn .helper{position:static;max-height:none}}@media(max-width:750px){.tsn-page{padding:14px}.tsn .grid{grid-template-columns:1fr}.tsn .limits{grid-template-columns:repeat(2,minmax(100px,1fr))}}
+      .tsn .task-board-wrap{overflow-x:auto;padding-bottom:12px}.tsn .task-board{min-width:1240px;grid-template-columns:repeat(6,minmax(200px,1fr));align-items:start}.tsn .task-column{border:1px solid var(--dsw-alias-border-l1);transition:border-color .15s,background .15s;min-height:240px}.tsn .task-column--allowed{border:2px dashed var(--ts-accent)}.tsn .task-column--forbidden{opacity:.55}.tsn .task-card{box-shadow:0 2px 6px rgba(15,23,42,0.05);transition:border-color .15s,box-shadow .15s;padding:10px 11px;border-radius:10px;border-left:3px solid var(--dsw-alias-border-l2)}.tsn .task-card--tone-running{border-left:4px solid var(--ts-accent)}.tsn .task-card--tone-awaiting{border-left:4px solid var(--ts-warn)}.tsn .task-card--tone-problem{border-left:4px solid var(--ts-err)}.tsn .task-card--tone-ok,.tsn .task-card--tone-review,.tsn .task-card--tone-done{border-left:4px solid var(--ts-ok)}.tsn .task-card--tone-stage{border-left:4px solid var(--ts-accent-border)}.tsn .task-card--tone-done{opacity:.9}.tsn .task-card--selected{border:2px solid var(--ts-accent)}.tsn .task-card--pending{opacity:.7}.tsn .task-card-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:4px}.tsn .task-card-head-left{display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:wrap}.tsn .task-status-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:700;line-height:1.35;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tsn .task-status-pill.is-running{background:var(--ts-accent-soft);border-color:var(--ts-accent-border);color:var(--ts-accent)}.tsn .task-status-pill.is-awaiting{background:var(--ts-warn-soft);border-color:var(--ts-warn-border);color:var(--ts-warn)}.tsn .task-status-pill.is-problem{background:var(--ts-err-soft);border-color:var(--ts-err-border);color:var(--ts-err)}.tsn .task-status-pill.is-ok,.tsn .task-status-pill.is-review,.tsn .task-status-pill.is-done{background:var(--ts-ok-soft);border-color:var(--ts-ok-border);color:var(--ts-ok)}.tsn .task-status-pill.is-stage{background:var(--ts-accent-soft);border-color:var(--ts-accent-border);color:var(--ts-accent)}.tsn .task-card h3{font-size:13.5px;line-height:1.32;margin:2px 0 4px;overflow-wrap:anywhere}.tsn .task-card .badge{max-width:100%;overflow:hidden;text-overflow:ellipsis}.tsn .task-card-summary{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.tsn .task-card-team{display:block;width:100%;font-size:11.5px;color:var(--dsw-alias-label-secondary);margin:1px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tsn .task-card-actions{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:7px}.tsn .task-card-toolbar{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:5px;padding-top:5px;border-top:1px solid var(--dsw-alias-border-l1)}.tsn .task-card-move{display:inline-flex;align-items:center;margin:0;margin-left:auto}.tsn .task-drag-handle{min-height:22px;height:22px;padding:0 5px;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1;flex-shrink:0;cursor:grab;touch-action:pan-y}.tsn .task-drag-handle:hover:not(:disabled){border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}.tsn .task-drag-handle:active{cursor:grabbing}.tsn .task-board-notice{min-height:20px}.tsn .run-detail-anchor{scroll-margin-top:16px;border-top:3px solid var(--ts-accent);padding-top:16px}.tsn .run-summary{font-size:15px;font-weight:600}.tsn .ts-plan-review{border:2px solid var(--ts-accent);padding:18px;border-radius:12px;background:var(--dsw-alias-bg-layer-1)}.tsn .ts-plan-review-role{padding:12px;margin:8px 0;border:1px solid var(--dsw-alias-border-l1);border-radius:8px}.tsn .ts-plan-review-actions{display:flex;gap:8px;flex-wrap:wrap}.tsn .ts-plan-review table{width:100%;border-collapse:collapse}.tsn .ts-plan-review td,.tsn .ts-plan-review th{text-align:left;padding:8px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+      .tsn .task-board-toolbar{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:12px 0}.tsn .task-board-search{flex:2;min-width:200px}.tsn .task-board-team-filter{flex:1;min-width:180px}.tsn .task-board-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%}.tsn .task-board-filters{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tsn .task-board-filter{padding:10px 14px;font-weight:600}.tsn .task-board-filter[aria-pressed=true]{border-color:var(--ts-accent);box-shadow:inset 0 -3px var(--ts-accent)}.tsn .task-board.board{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(260px,320px);min-width:0;justify-content:start}.tsn .task-card{cursor:grab}.tsn .task-card button,.tsn .task-card input,.tsn .task-card select,.tsn .task-card summary{cursor:pointer}.tsn .task-card-primary{width:auto;flex:1 1 auto;min-height:27px;padding:3px 10px;margin-top:0;font-size:12px;border-radius:7px}.tsn button.tsn-card-step-btn{min-height:27px;padding:3px 9px;font-size:12px;font-weight:600;border-radius:7px;background:var(--ts-accent-soft);border-color:var(--ts-accent-border);color:var(--ts-accent)}.tsn button.tsn-card-step-btn:hover:not(:disabled){background:var(--ts-accent);color:#fff}.tsn button.tsn-card-chip-btn{min-height:24px;height:24px;padding:1px 7px;font-size:11.5px;font-weight:500;border-radius:6px;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2)}.tsn select.tsn-card-move-select{width:auto;max-width:116px;height:24px;padding:1px 6px;font-size:11.5px;border-radius:6px;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}.tsn .task-card-secondary{margin:5px 0 0}.tsn .task-card-secondary summary{font-size:11.5px;color:var(--dsw-alias-label-secondary)}.tsn .task-board-empty{padding:24px;border:1px dashed var(--dsw-alias-border-l2);border-radius:10px}.tsn .task-board-columns-panel{margin:12px 0 0}.tsn .task-board-col-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 9px;border-radius:8px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);flex-wrap:wrap}.tsn .tsn-col-title-input{width:150px;max-width:150px;min-height:26px;padding:3px 8px;font-size:12px}.tsn .task-column-title--draggable{cursor:grab}.tsn .task-column--reorder-target{outline:2px dashed var(--ts-accent);outline-offset:-3px}.tsn .task-board-hidden-toggle{border-color:var(--ts-warn-border);background:var(--ts-warn-soft);color:var(--ts-warn);font-weight:600}.tsn .task-board-columns-btn[aria-pressed=true]{border-color:var(--ts-accent);color:var(--ts-accent);background:var(--ts-accent-soft)}.tsn .task-board-archive-toggle[aria-pressed=true]{border-color:var(--ts-warn-border);color:var(--ts-warn);background:var(--ts-warn-soft)}.tsn .task-card--archived{opacity:.6}.tsn .tsn-archive-days-input{width:90px;max-width:90px;min-height:26px;padding:3px 8px;font-size:12px}.tsn .detail-drawer-backdrop{position:fixed;inset:0;background:#0005;z-index:1000;display:flex;justify-content:flex-end}.tsn .detail-drawer{width:min(760px,94vw);height:100%;background:var(--dsw-alias-bg-base);box-shadow:-12px 0 40px #0002;display:flex;flex-direction:column;min-width:0}.tsn .detail-drawer-header{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-shrink:0;padding:18px 22px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}.tsn .detail-drawer-title{margin:0;font-size:18px}.tsn .detail-drawer-body{overflow:auto;overscroll-behavior:contain;padding:20px 20px 32px;flex:1}.tsn .detail-drawer-body>.card{border:0;padding:0;box-shadow:none;border-radius:0}.tsn [data-details-tab="messages"]{padding-bottom:18px}.tsn .team-save-bar{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;background:var(--dsw-alias-bg-base);border:1px solid var(--ts-accent-border);border-radius:12px;padding:10px 14px;box-shadow:0 -12px 0 0 var(--dsw-alias-bg-layer-2),0 4px 14px rgba(15,23,42,0.10)}.tsn .team-editor-grid{display:grid;grid-template-columns:230px minmax(0,1fr);gap:16px}.tsn .team-roster{display:flex;flex-direction:column;gap:8px}.tsn .team-member{width:100%;text-align:left;padding:12px;display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}.tsn .team-editor-fields{border:0;padding:0;min-width:0;margin:0}.tsn .team-member-editor{min-width:0}.tsn .team-limits .limits{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}.tsn .team-prompt textarea{min-height:240px}.tsn select option{background:var(--dsw-alias-bg-base,Canvas);color:var(--dsw-alias-label-primary,CanvasText)}.tsn-preset-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tsn-preset-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:10px 12px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1);min-height:0}.tsn-preset-card:hover{border-color:var(--ts-accent)}.tsn-stage-card{border-left:3px solid rgba(37,99,235,0.45);padding:12px 15px}.tsn-stage-card.expanded{border-color:var(--ts-accent-border);border-left:3px solid var(--ts-accent)}.tsn-stage-head{gap:8px;align-items:center}.tsn-stage-num{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;font-size:11px;font-weight:700;background:var(--ts-accent);color:#fff}.tsn-stage-connector{display:flex;align-items:center;gap:8px;margin:-4px 0 -4px 24px;padding:6px 0 6px 14px;border-left:2px dashed var(--ts-accent-border);font-size:12px;color:var(--dsw-alias-label-secondary)}.tsn-grid-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.tsn-callout{padding:10px 12px;border:1px dashed var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-2)}.tsn .badge-ok{border-color:var(--ts-ok-border);background:var(--ts-ok-soft);color:var(--ts-ok)}.tsn .badge-info{border-color:var(--ts-accent-border);background:var(--ts-accent-soft);color:var(--ts-accent)}.tsn .badge-warn{border-color:var(--ts-warn-border);background:var(--ts-warn-soft);color:var(--ts-warn)}.tsn .badge-danger{border-color:var(--ts-err-border);background:var(--ts-err-soft);color:var(--ts-err)}.tsn .tsn-preset-card.active{border:1.5px solid var(--ts-accent);background:var(--ts-accent-soft)}.tsn .tsn-role-matrix{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tsn .team-member.tsn-role-card{display:flex;flex-direction:column;gap:8px;align-items:stretch;padding:13px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);transition:all .15s}.tsn .team-member.tsn-role-card.active{border:1.5px solid var(--ts-accent);background:var(--ts-accent-soft);box-shadow:0 0 0 3px rgba(37,99,235,0.10)}.tsn-tool-pills{display:flex;gap:5px;flex-wrap:wrap}.tsn-tool-pill{padding:2px 8px;border-radius:6px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-base);font-size:11px;color:var(--dsw-alias-label-secondary)}.tsn-tool-pill.on{border-color:var(--ts-ok-border);background:var(--ts-ok-soft);color:var(--ts-ok);font-weight:600}.tsn-tool-pill.warn{border-color:var(--ts-warn-border);background:var(--ts-warn-soft);color:var(--ts-warn);font-weight:600}.tsn-role-prompt-preview{font-size:12px;line-height:1.45;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:7px 10px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;max-height:calc(1.45em * 3 + 15px)}.tsn-policy-quota-bar{display:grid;grid-template-columns:minmax(220px,1.2fr) minmax(0,2fr);gap:14px;align-items:center}.tsn-quota-pills{display:grid;grid-template-columns:repeat(4,minmax(90px,1fr));gap:8px}.tsn-limit-pill{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:8px 10px}.tsn-limit-pill span{display:block;font-size:11px;color:var(--dsw-alias-label-secondary)}.tsn-limit-pill strong{font-size:13px}.tsn-pill-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.tsn select.tsn-pill-select{width:auto;max-width:250px;height:30px;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:600;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary)}.tsn select.tsn-pill-select.accent{background:var(--ts-accent-soft);border-color:var(--ts-accent-border);color:var(--ts-accent)}.tsn button.tsn-pill-btn{min-height:30px;padding:3px 11px;border-radius:999px;font-size:12px;font-weight:600}.tsn-criteria-inline{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-layer-1);font-size:12px}.tsn .tsn-criteria-inline input{width:auto;border:0;padding:2px 4px;background:transparent;flex:1;min-width:120px}.tsn-triage-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--ts-accent-border);border-left:3px solid var(--ts-accent);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}.tsn-triage-card.row,.tsn [data-dock-git-bar]{flex-direction:row;align-items:center;flex-wrap:wrap}.tsn-triage-card.warn{border-color:var(--ts-warn-border);border-left-color:var(--ts-warn);background:rgba(245,158,11,0.08)}.tsn-triage-card.err{border-color:var(--ts-err-border);border-left-color:var(--ts-err);background:var(--ts-err-soft)}.tsn-triage-card.ok{border-color:var(--ts-ok-border);border-left-color:var(--ts-ok);background:rgba(16,185,129,0.07)}.tsn-linked-task{border-left:4px solid var(--ts-accent);background:var(--ts-accent-soft)}.tsn-linked-task.ok{border-left-color:var(--ts-ok);background:var(--ts-ok-soft)}.tsn-coord-mode-bar{border-left:3px solid var(--ts-accent)}.tsn-unified-role-editor{border-top:2px solid var(--ts-accent)}.tsn button.tsn-tool-toggle{min-height:28px;padding:3px 10px;border-radius:999px;font-size:11.5px;font-weight:600;background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}.tsn button.tsn-tool-toggle.on{border-color:var(--ts-ok-border);background:var(--ts-ok-soft);color:var(--ts-ok)}.tsn button.tsn-tool-toggle.warn{border-color:var(--ts-warn-border);background:var(--ts-warn-soft);color:var(--ts-warn)}.tsn .team-prompt-unified textarea{min-height:150px}
+      [data-composer-dock]:has(.tsn-dock[data-dock-open="true"]){flex-wrap:wrap;justify-content:flex-start;width:100%}
+      .tsn.tsn-dock[data-dock-open="true"]{width:100%;max-width:100%;min-width:0}
+      .tsn.tsn-dock[data-dock-open="true"] .dock-card{max-height:min(58dvh,480px);overflow-y:auto;overscroll-behavior:contain}
+      @container tsn-page (max-width:960px){.tsn .grid,.tsn .team-editor-grid,.tsn .workspace,.tsn .editor-grid{grid-template-columns:1fr}.tsn .helper{position:static;max-height:none}.tsn .tsn-role-matrix,.tsn .tsn-preset-grid{grid-template-columns:1fr}.tsn-policy-quota-bar{grid-template-columns:1fr}}
+      @container tsn-page (max-width:768px){.tsn .task-board.board{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);justify-content:stretch}.tsn .task-board-wrap{overflow-x:visible}}
+      @media(max-width:850px){.tsn-policy-quota-bar{grid-template-columns:1fr}}@media(max-width:768px){.tsn .task-board.board{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);justify-content:stretch}.tsn .task-board-wrap{overflow-x:visible}.tsn .detail-drawer{width:100vw}.tsn .team-editor-grid{grid-template-columns:1fr}.tsn .team-roster{flex-direction:row;overflow:auto}.tsn .team-member{min-width:180px}.tsn-quota-pills{grid-template-columns:repeat(2,1fr)}.tsn-preset-grid,.tsn .tsn-role-matrix{grid-template-columns:1fr}}@media(max-width:640px){.tsn.tsn-dock[data-dock-open="true"] .dock-card{max-height:min(50dvh,360px);padding:10px}.tsn.tsn-dock .row>label{min-width:0}.tsn.tsn-dock select.tsn-pill-select{max-width:100%}}
+      .tsn .tsn-quick-add-form{display:flex;gap:8px;align-items:center;margin:8px 0}.tsn .tsn-quick-add-input{flex:1;min-width:160px}.tsn .tsn-quick-add-submit{width:auto;flex-shrink:0}
+      .tsn .tsn-undo-toast{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;margin:8px 0;border-radius:10px;background:var(--ts-warn-soft);border:1px solid var(--ts-warn-border);color:var(--dsw-alias-label-primary)}
+      .tsn .tsn-confirm-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.48);z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px}
+      .tsn .tsn-confirm-dialog{width:min(460px,94vw);background:var(--dsw-alias-bg-base);border:1px solid var(--dsw-alias-border-l2);border-radius:14px;padding:18px;box-shadow:0 12px 36px rgba(0,0,0,0.30)}
+      .tsn .task-board--compact .task-card{padding:7px 9px;margin:6px 0}.tsn .task-board--compact .task-card h3{font-size:12.5px}.tsn .task-board--compact .task-card-summary{gap:3px}
+      .tsn .tsn-library-row{display:flex;gap:4px;align-items:center;margin:3px 0}.tsn .tsn-library-row .list-button{margin:0;flex:1;min-width:0}.tsn .tsn-library-icon-btn{min-height:30px;padding:4px 7px;flex-shrink:0}
+      .tsn .canvas-scroll{max-width:100%}.tsn [data-sse-status],.tsn [data-dock-sse-status]{font-weight:600}
+      @media(max-width:1100px){.tsn .workspace,.tsn .editor-grid{grid-template-columns:1fr}.tsn .helper{position:static;max-height:none}}@media(max-width:750px){.tsn-page{padding:14px}.tsn .grid{grid-template-columns:1fr}.tsn .limits{grid-template-columns:repeat(2,minmax(100px,1fr))}}@media(max-width:600px){.tsn header.card.row.between{gap:8px}.tsn .tsn-quick-add-form{flex-direction:column;align-items:stretch}}
     `;
 			const clone = (value) => JSON.parse(JSON.stringify(value));
 			const pretty = (value) => typeof value === "string" ? value : JSON.stringify(value, null, 2);
 			const identifier = (prefix) => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-			async function call(action, input = {}) {
-				const response = await fetch("/team-studio/api", {
-					method: "POST",
-					credentials: "same-origin",
-					headers: { "content-type": "application/json" },
-					body: JSON.stringify({
-						action,
-						input
-					})
-				});
-				const body = await response.json().catch(() => null);
-				if (!response.ok || !body?.ok) throw new Error(body?.error ?? `HTTP ${response.status}`);
-				return body.value;
+			async function call(action, input = {}, options = {}) {
+				const timeoutMs = Number.isFinite(options?.timeoutMs) ? options.timeoutMs : 2e4;
+				const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+				let timer = null;
+				const onCallerAbort = () => ctrl?.abort();
+				if (ctrl && options?.signal) if (options.signal.aborted) ctrl.abort();
+				else options.signal.addEventListener?.("abort", onCallerAbort, { once: true });
+				if (ctrl && timeoutMs > 0) {
+					timer = setTimeout(() => ctrl.abort(), timeoutMs);
+					timer.unref?.();
+				}
+				try {
+					const signal = ctrl ? ctrl.signal : options?.signal;
+					const response = await fetch("/team-studio/api", {
+						method: "POST",
+						credentials: "same-origin",
+						headers: { "content-type": "application/json" },
+						body: JSON.stringify({
+							action,
+							input
+						}),
+						...signal ? { signal } : {}
+					});
+					const body = await response.json().catch(() => null);
+					if (!response.ok || !body?.ok) {
+						const err = new Error(body?.error ?? `HTTP ${response.status}`);
+						if (body?.code) err.code = body.code;
+						if (Array.isArray(body?.issues)) err.issues = body.issues;
+						throw err;
+					}
+					return body.value;
+				} finally {
+					if (timer) clearTimeout(timer);
+					if (options?.signal) options.signal.removeEventListener?.("abort", onCallerAbort);
+				}
 			}
 			function Icon({ size = 20 }) {
 				return h("svg", {
@@ -6728,16 +9129,46 @@
 					};
 					const useLocale = () => React.useSyncExternalStore((fn) => ctx.locale.subscribe(fn), () => ctx.locale.getSnapshot());
 					const status = (value) => t(`status_${value}`) === `status_${value}` ? value : t(`status_${value}`);
-					function useStudioChanges(callback, enabled = true) {
+					function useStudioChanges(callback, enabled = true, options = {}) {
 						const latest = React.useRef(callback);
 						latest.current = callback;
+						const [syncState, setSyncState] = React.useState({
+							status: enabled ? "connecting" : "idle",
+							lastSyncedAt: null,
+							lastError: null
+						});
+						const pollMs = Math.max(1e3, Number(options?.pollIntervalMs ?? 5e3) || 5e3);
 						React.useEffect(() => {
-							if (!enabled || typeof window.EventSource !== "function") return void 0;
+							if (!enabled) {
+								setSyncState((prev) => ({
+									...prev,
+									status: "idle"
+								}));
+								return;
+							}
 							let live = true;
 							let queued = false;
 							let inFlight = false;
 							let dirty = false;
-							let source;
+							let source = null;
+							let retryTimer = null;
+							let pollTimer = null;
+							let retryDelay = 1500;
+							let sseConnected = false;
+							let pollingActive = false;
+							const CLOSED_STATE = window.EventSource?.CLOSED ?? 2;
+							const startPolling = () => {
+								if (!live || pollTimer) return;
+								pollingActive = true;
+								pollTimer = setInterval(schedule, pollMs);
+							};
+							const stopPolling = () => {
+								pollingActive = false;
+								if (pollTimer) {
+									clearInterval(pollTimer);
+									pollTimer = null;
+								}
+							};
 							const schedule = () => {
 								if (!live) return;
 								dirty = true;
@@ -6750,28 +9181,96 @@
 									inFlight = true;
 									try {
 										await latest.current();
-									} catch {} finally {
+										if (live) {
+											const syncedAt = Date.now();
+											setSyncState((prev) => ({
+												status: sseConnected ? "connected" : pollingActive ? "polling" : prev.status === "error" ? "connected" : prev.status,
+												lastSyncedAt: syncedAt,
+												lastError: null
+											}));
+										}
+									} catch (err) {
+										if (live) setSyncState((prev) => ({
+											...prev,
+											status: "error",
+											lastError: String((err?.message ?? err) || "Sync failed")
+										}));
+									} finally {
 										inFlight = false;
 										if (live && dirty) schedule();
 									}
 								});
 							};
-							try {
-								source = new window.EventSource("/team-studio/events", { withCredentials: true });
-								source.addEventListener("studio-change", schedule);
-								source.onerror = () => {
-									live = false;
-									source.close();
-								};
-							} catch {
-								return;
-							}
+							const connect = () => {
+								if (!live) return;
+								if (typeof window.EventSource !== "function") {
+									setSyncState((prev) => ({
+										...prev,
+										status: "polling"
+									}));
+									startPolling();
+									return;
+								}
+								try {
+									source = new window.EventSource("/team-studio/events", { withCredentials: true });
+									source.addEventListener("studio-change", schedule);
+									source.onopen = () => {
+										if (!live) return;
+										sseConnected = true;
+										retryDelay = 1500;
+										stopPolling();
+										setSyncState((prev) => ({
+											...prev,
+											status: "connected",
+											lastError: null
+										}));
+										schedule();
+									};
+									source.onerror = () => {
+										if (!live) return;
+										sseConnected = false;
+										startPolling();
+										setSyncState((prev) => ({
+											...prev,
+											status: "reconnecting"
+										}));
+										if (source && source.readyState === CLOSED_STATE) {
+											source.removeEventListener("studio-change", schedule);
+											source.close();
+											source = null;
+											const delay = retryDelay;
+											retryDelay = Math.min(15e3, Math.round(retryDelay * 1.8));
+											retryTimer = setTimeout(connect, delay);
+										}
+									};
+								} catch {
+									sseConnected = false;
+									setSyncState((prev) => ({
+										...prev,
+										status: "polling"
+									}));
+									startPolling();
+								}
+							};
+							connect();
 							return () => {
 								live = false;
-								source.removeEventListener("studio-change", schedule);
-								source.close();
+								stopPolling();
+								if (retryTimer) clearTimeout(retryTimer);
+								if (source) {
+									source.removeEventListener("studio-change", schedule);
+									source.close();
+								}
 							};
-						}, [enabled]);
+						}, [enabled, pollMs]);
+						return {
+							...syncState,
+							markSynced: () => setSyncState((prev) => ({
+								...prev,
+								lastSyncedAt: Date.now(),
+								lastError: null
+							}))
+						};
 					}
 					function button(label, onClick, options = {}) {
 						return h("button", {
@@ -6835,6 +9334,7 @@
 						})));
 					}
 					function freshTeam(data) {
+						const isRuLocale = t("lead") === "Координатор";
 						const all = routes(data);
 						const usable = all.filter((route) => route.provider !== "deepseek-account");
 						const pool = usable.length ? usable : all;
@@ -6852,9 +9352,9 @@
 							coordinatorMode: "orchestrator",
 							coordinator: {
 								name: "lead",
-								title: "Тимлид-оркестратор",
+								title: isRuLocale ? "Тимлид-оркестратор" : "Orchestrator lead",
 								...routeOnly(lead),
-								prompt: "Декомпозируй задачу, проверяй этапы и синтезируй итоговый результат.",
+								prompt: isRuLocale ? "Декомпозируй задачу, проверяй этапы и синтезируй итоговый результат." : "Decompose the task, review stages, and synthesize the final result.",
 								tools: [
 									"read",
 									"glob",
@@ -6863,9 +9363,9 @@
 							},
 							roles: [{
 								name: "analyst",
-								title: "Аналитик",
+								title: isRuLocale ? "Аналитик" : "Analyst",
 								...routeOnly(worker),
-								prompt: "Изучи задачу и проект, составь план и список затронутых файлов.",
+								prompt: isRuLocale ? "Изучи задачу и проект, составь план и список затронутых файлов." : "Inspect the task and project, prepare a plan and list affected files.",
 								tools: [
 									"read",
 									"glob",
@@ -6873,9 +9373,9 @@
 								]
 							}, {
 								name: "reviewer",
-								title: "Ревьюер",
+								title: isRuLocale ? "Ревьюер" : "Reviewer",
 								...routeOnly(worker),
-								prompt: "Проверь полноту решения, тесты и соответствие критериям приёмки.",
+								prompt: isRuLocale ? "Проверь полноту решения, тесты и соответствие критериям приёмки." : "Verify solution completeness, tests, and acceptance criteria compliance.",
 								tools: [
 									"read",
 									"glob",
@@ -6895,8 +9395,13 @@
 						};
 					}
 					function freshWorkflow() {
+						const isRuLocale = t("lead") === "Координатор";
 						return {
-							...compileStagesToWorkflow({ name: "" }, BUILTIN_PIPELINES[0].stages),
+							...compileStagesToWorkflow({ name: "" }, BUILTIN_PIPELINES[0].stages.map((st) => ({
+								...st,
+								title: localizedStageTitle(st, isRuLocale),
+								prompt: localizedStagePrompt(st, isRuLocale)
+							}))),
 							name: ""
 						};
 					}
@@ -6920,7 +9425,7 @@
 						return Number(b?.revision ?? 0) - Number(a?.revision ?? 0);
 					}
 					function revisions(data, kind) {
-						const list = (kind === "team" ? data.teamRevisions : data.workflowRevisions) ?? [];
+						const list = ((kind === "team" ? data.teamRevisions : data.workflowRevisions) ?? []).filter((record) => !record?.archived);
 						if (kind === "team") return [...list].sort(compareTeamRevs);
 						return list.filter((record) => record?.draftId !== "builtin-self-test-flow").sort(compareWorkflowRevs);
 					}
@@ -6961,12 +9466,15 @@
 							}
 						}, ...stages.flatMap((st, idx) => {
 							const gateTag = st.gate === "human" ? " · ✋" : st.gate === "lead" ? " · 🛡" : "";
+							const checkTag = String(st.checkCommand ?? "").trim() ? " · ⚙" : "";
 							const roTag = st.readOnly ? " · RO" : "";
+							const stTitle = localizedStageTitle(st, t("lead") === "Координатор");
+							const stPrompt = localizedStagePrompt(st, t("lead") === "Координатор");
 							const pill = h("span", {
 								key: st.id || idx,
 								className: `badge ${st.readOnly ? "badge-info" : ""}`,
-								title: st.prompt || st.title
-							}, `${idx + 1}. ${st.title} (${roleLabel(st)}${roTag}${gateTag})`);
+								title: st.checkCommand ? `${stPrompt || stTitle}\n⚙ ${st.checkCommand}` : stPrompt || stTitle
+							}, `${idx + 1}. ${stTitle} (${roleLabel(st)}${roTag}${checkTag}${gateTag})`);
 							return idx > 0 ? [h("span", {
 								key: `arr-${idx}`,
 								className: "muted"
@@ -6977,16 +9485,33 @@
 						}));
 					}
 					function revisionOptions(data, kind) {
-						return revisions(data, kind).map((record) => ({
-							value: record.id,
-							label: `${(kind === "team" ? record.team : record.workflow).name} · ${t("publishedRevision")}${record.revision} · ${record.id}`
-						}));
+						const isRuLocale = t("lead") === "Координатор";
+						return revisions(data, kind).map((record) => {
+							const obj = kind === "team" ? record.team : record.workflow;
+							const displayName = kind === "workflow" ? localizedPipelineName({
+								id: record.draftId || record.id,
+								name: obj?.name
+							}, isRuLocale) : obj?.name || t("unnamedTeam");
+							return {
+								value: record.id,
+								label: `${displayName} · v${record.revision}`,
+								title: record.id
+							};
+						});
 					}
 					function shortRevisionOptions(data, kind) {
-						return revisions(data, kind).map((record) => ({
-							value: record.id,
-							label: `${(kind === "team" ? record.team : record.workflow).name} · v${record.revision}`
-						}));
+						const isRuLocale = t("lead") === "Координатор";
+						return revisions(data, kind).map((record) => {
+							const obj = kind === "team" ? record.team : record.workflow;
+							const displayName = kind === "workflow" ? localizedPipelineName({
+								id: record.draftId || record.id,
+								name: obj?.name
+							}, isRuLocale) : obj?.name || t("unnamedTeam");
+							return {
+								value: record.id,
+								label: `${displayName} · v${record.revision}`
+							};
+						});
 					}
 					function DefinitionLifecycle({ data, record, kind }) {
 						const [selectedId, setSelectedId] = React.useState("");
@@ -6998,8 +9523,8 @@
 							"data-definition-kind": kind
 						}, h("span", { className: "badge" }, `${t("draftRevision")}${view.draft?.revision ?? 0}`), available.length ? choose(t("publishedSnapshot"), published.id, available.map((value) => ({
 							value: value.id,
-							label: `${t("publishedRevision")}${value.revision} · ${value.id}`
-						})), setSelectedId) : h("p", { className: "small muted" }, t("noPublishedRevision")), view.published && h("div", { className: "small muted" }, h("p", null, `${t("publishedRevision")}${view.published.revision} · ${view.published.id}`), h("code", null, view.published.hash || t("hashUnavailable")), h("details", null, h("summary", null, t("publishedSnapshot")), h("pre", null, bounded(published.team ?? published.workflow)))));
+							label: `${t("publishedRevision")}${value.revision}`
+						})), setSelectedId) : h("p", { className: "small muted" }, t("noPublishedRevision")), view.published && h("div", { className: "small muted" }, h("p", null, `${t("publishedRevision")}${view.published.revision}`), h("code", null, view.published.hash || t("hashUnavailable")), h("details", null, h("summary", null, t("publishedSnapshot")), h("pre", null, bounded(published.team ?? published.workflow)))));
 					}
 					const DOCK_DRAFT_PREFIX = "teamStudio.dockDraft.";
 					const DRAFT_CTX_PREFIX = "teamStudio.draftContext.";
@@ -7015,7 +9540,16 @@
 						try {
 							if (value === null || value === void 0) window.localStorage.removeItem(key);
 							else window.localStorage.setItem(key, JSON.stringify(value));
-						} catch {}
+							return {
+								ok: true,
+								error: null
+							};
+						} catch (error) {
+							return {
+								ok: false,
+								error
+							};
+						}
 					};
 					const readDockDraft = (sid) => storageGetJson(`${DOCK_DRAFT_PREFIX}${sid || "__default__"}`);
 					const writeDockDraft = (sid, value) => storageSetJson(`${DOCK_DRAFT_PREFIX}${sid || "__default__"}`, value);
@@ -7045,6 +9579,9 @@
 					}
 					function cleanItem(item) {
 						const teamRevisionId = item.teamRevisionId || null;
+						const cleanCmd = String(item.git?.cleanupCommand ?? "").trim();
+						const rawCleanTimeout = item.git?.cleanupTimeoutSeconds;
+						const parsedCleanTimeout = rawCleanTimeout !== void 0 && rawCleanTimeout !== null && rawCleanTimeout !== "" ? Number(rawCleanTimeout) : NaN;
 						const gitCfg = item.git?.enabled ? {
 							enabled: true,
 							...String(item.git.repoRoot || item.cwd || "").trim() ? { repoRoot: String(item.git.repoRoot || item.cwd || "").trim() } : {},
@@ -7052,7 +9589,9 @@
 							...String(item.git.branch ?? "").trim() ? { branch: String(item.git.branch).trim() } : {},
 							...String(item.git.worktreeBaseDir ?? "").trim() ? { worktreeBaseDir: String(item.git.worktreeBaseDir).trim() } : {},
 							autoCommit: item.git.autoCommit !== false,
-							cleanupOnDone: item.git.cleanupOnDone !== false
+							cleanupOnDone: item.git.cleanupOnDone !== false,
+							...cleanCmd ? { cleanupCommand: cleanCmd } : {},
+							...cleanCmd && Number.isFinite(parsedCleanTimeout) && parsedCleanTimeout > 0 ? { cleanupTimeoutSeconds: Math.max(5, Math.min(600, Math.trunc(parsedCleanTimeout))) } : {}
 						} : null;
 						return {
 							title: item.title,
@@ -7214,7 +9753,7 @@
 							"data-workspace-path-input": "true",
 							disabled,
 							value: value ?? "",
-							placeholder: "H:\\project\\repo",
+							placeholder: "/path/to/repo or C:\\projects\\my-app",
 							onChange: (event) => onChange(event.target.value)
 						}), matched && !customMode && value && h("code", {
 							className: "small muted",
@@ -7309,6 +9848,66 @@
 							onFixRouteAndRetry
 						};
 					}
+					let activeConfirmHandler = null;
+					const syncConfirmFn = () => typeof window !== "undefined" && typeof window?.confirm === "function" ? window.confirm : typeof globalThis.window?.confirm === "function" ? globalThis.window.confirm : null;
+					const hasDomEnv = () => typeof document !== "undefined" && typeof document?.createElement === "function";
+					const confirmAction = (opts = {}) => {
+						const nativeConfirm = syncConfirmFn();
+						if (nativeConfirm && !hasDomEnv()) return Promise.resolve(Boolean(nativeConfirm(opts?.message || opts?.title || "Confirm?")));
+						if (typeof activeConfirmHandler === "function") return activeConfirmHandler(opts);
+						if (nativeConfirm) return Promise.resolve(Boolean(nativeConfirm(opts?.message || opts?.title || "Confirm?")));
+						return Promise.resolve(false);
+					};
+					const fireConfirm = (fn, syncGuard = false) => () => {
+						const p = fn();
+						if (syncGuard || Boolean(syncConfirmFn()) && !hasDomEnv()) return p;
+					};
+					function ConfirmDialog({ state, onResolve }) {
+						const cancelRef = React.useRef(null);
+						React.useEffect(() => {
+							if (state) cancelRef.current?.focus?.();
+						}, [state]);
+						if (!state) return null;
+						const finish = (answer) => {
+							const resolver = state.resolve;
+							onResolve(null);
+							resolver?.(Boolean(answer));
+						};
+						return h("div", {
+							className: "tsn-confirm-backdrop",
+							onClick: (event) => {
+								if (event.target === event.currentTarget) finish(false);
+							},
+							onKeyDown: (event) => {
+								if (event.key === "Escape") {
+									event.preventDefault();
+									finish(false);
+								}
+							}
+						}, h("div", {
+							className: "tsn-confirm-dialog stack",
+							role: "dialog",
+							"aria-modal": "true",
+							"aria-label": state.title || t("confirmCancelBtn"),
+							"data-confirm-dialog": "true"
+						}, state.title && h("h3", { style: { margin: 0 } }, state.title), h("p", { style: {
+							margin: 0,
+							whiteSpace: "pre-wrap"
+						} }, state.message || ""), h("div", {
+							className: "row",
+							style: { justifyContent: "flex-end" }
+						}, h("button", {
+							ref: cancelRef,
+							type: "button",
+							"data-confirm-cancel": "true",
+							onClick: () => finish(false)
+						}, state.cancelLabel || t("confirmCancelBtn")), h("button", {
+							type: "button",
+							className: state.danger ? "danger primary" : "primary",
+							"data-confirm-ok": "true",
+							onClick: () => finish(true)
+						}, state.confirmLabel || t("confirmProceedBtn")))));
+					}
 					const TeamEditor = createTeamEditor({
 						React,
 						h,
@@ -7320,7 +9919,8 @@
 							field,
 							area,
 							choose,
-							button
+							button,
+							confirmAction
 						}
 					});
 					const DetailDrawer = createDetailDrawer({
@@ -7379,13 +9979,55 @@
 						boardSubs.add(fn);
 						return () => boardSubs.delete(fn);
 					}, () => Boolean(getBoardService()?.dispatch || getBoardService()?.snapshot));
-					const openSession = (sessionId) => {
-						if (!sessionId) return;
+					const preserveActivePanelDuring = async (fn) => {
+						const layout = getLayout();
+						const activePanel = layout?.panelInfo?.getSnapshot?.()?.activePanelId ?? null;
+						if (!activePanel || typeof layout?.selectPanel !== "function") return fn();
+						let stopped = false;
+						let restoring = false;
+						const restoreIfClearedByArchive = () => {
+							if (stopped || restoring) return;
+							if ((layout.panelInfo?.getSnapshot?.()?.activePanelId ?? null) !== null) return;
+							if (getUiWorkspace()?.selection?.getSnapshot?.()?.sessionId) return;
+							restoring = true;
+							try {
+								layout.selectPanel(activePanel);
+							} catch {} finally {
+								restoring = false;
+							}
+						};
+						let unsub = null;
 						try {
-							getLayout()?.selectPanel?.(null);
+							if (typeof layout.panelInfo?.subscribe === "function") unsub = layout.panelInfo.subscribe(restoreIfClearedByArchive);
 						} catch {}
 						try {
-							getUiWorkspace()?.openSession?.(sessionId);
+							const value = await fn();
+							restoreIfClearedByArchive();
+							return value;
+						} finally {
+							setTimeout(() => {
+								stopped = true;
+								try {
+									unsub?.();
+								} catch {}
+							}, 2500).unref?.();
+						}
+					};
+					const openSession = async (sessionId) => {
+						if (!sessionId) return;
+						const ws = getUiWorkspace();
+						if (ws && typeof ws.openSession === "function") {
+							try {
+								const archived = ws.workspaces?.list?.getSnapshot?.()?.archivedSessionIds ?? [];
+								if (Array.isArray(archived) && archived.includes(sessionId) && typeof ws.unarchiveSession === "function") await ws.unarchiveSession(sessionId);
+							} catch {}
+							try {
+								await ws.openSession(sessionId);
+								return;
+							} catch {}
+						}
+						try {
+							getLayout()?.selectPanel?.(null);
 						} catch {}
 					};
 					const openStudio = () => {
@@ -7394,6 +10036,9 @@
 						} catch {}
 					};
 					const openStudioBoard = () => {
+						try {
+							window.localStorage.setItem("teamStudio.view", "board");
+						} catch {}
 						try {
 							window.dispatchEvent(new CustomEvent("team-studio:open-tab", { detail: { tab: "board" } }));
 						} catch {}
@@ -7413,7 +10058,8 @@
 							field,
 							area,
 							choose,
-							button
+							button,
+							confirmAction
 						}
 					});
 					const BoardSeats = createBoardSeats({
@@ -7423,7 +10069,8 @@
 						call,
 						getBoardService,
 						openSession,
-						openStudio
+						openStudio,
+						preserveActivePanelDuring
 					});
 					function FlowEditor({ data, record, setRecord, dirty, setDirty, busy, work, reload, onError }) {
 						const flow = record.workflow;
@@ -7432,21 +10079,34 @@
 						const [from, setFrom] = React.useState("");
 						const [to, setTo] = React.useState("");
 						const [when, setWhen] = React.useState("always");
+						const [zoom, setZoom] = React.useState(1);
 						const dragging = React.useRef(null);
+						const fitCanvas = () => {
+							if (!flow.nodes.length) {
+								setZoom(1);
+								return;
+							}
+							const maxX = Math.max(...flow.nodes.map((n) => Number(n.x ?? 0) + 200), 600);
+							const maxY = Math.max(...flow.nodes.map((n) => Number(n.y ?? 0) + 120), 400);
+							const target = Math.min(1, Math.max(.5, Math.min(900 / maxX, 520 / maxY)));
+							setZoom(Math.round(target * 20) / 20);
+						};
+						const hasDeclaredStages = Array.isArray(flow.stages) && flow.stages.length > 0;
 						React.useEffect(() => {
 							if (!flow.nodes.some((node) => node.id === selected)) setSelected(flow.nodes[0]?.id ?? "");
 						}, [flow.nodes, selected]);
-						const update = (next) => {
+						const update = (next, { dropStages = true } = {}) => {
+							const clean = dropStages && Object.hasOwn(next, "stages") ? (({ stages: _dropped, ...rest }) => rest)(next) : next;
 							setRecord({
 								...record,
-								workflow: next
+								workflow: clean
 							});
 							setDirty(true);
 						};
-						const patch = (changes) => update({
+						const patch = (changes, opts) => update({
 							...flow,
 							...changes
-						});
+						}, opts);
 						const active = flow.nodes.find((node) => node.id === selected);
 						const changeNode = (changes) => patch({ nodes: flow.nodes.map((node) => node.id === selected ? {
 							...node,
@@ -7595,18 +10255,37 @@
 								className: "danger"
 							}));
 						}
-						return h("div", { className: "stack" }, h("section", { className: "card" }, field(t("name"), flow.name, (name) => patch({ name })), area(t("description"), flow.description ?? "", (description) => patch({ description })), h(DefinitionLifecycle, {
+						return h("div", { className: "stack" }, h("section", { className: "card" }, hasDeclaredStages && h("div", {
+							className: "tsn-triage-card warn small",
+							"data-flow-stages-warn": "true"
+						}, t("flowStagesDroppedWarn")), field(t("name"), flow.name, (name) => patch({ name })), area(t("description"), flow.description ?? "", (description) => patch({ description })), h(DefinitionLifecycle, {
 							data,
 							record,
 							kind: "workflow"
-						}), dirty && h("p", { className: "small muted" }, t("unsaved"))), h("div", { className: "editor-grid" }, h("section", { className: "card stack" }, h("p", { className: "small muted" }, t("flowHelp")), h("div", { className: "row" }, choose(t("nodeType"), addType, TYPES.map((type) => ({
+						}), dirty && h("p", { className: "small muted" }, t("unsaved"))), h("div", { className: "editor-grid" }, h("section", { className: "card stack" }, h("p", { className: "small muted" }, t("flowHelp")), h("div", { className: "row between" }, h("div", { className: "row" }, choose(t("nodeType"), addType, TYPES.map((type) => ({
 							value: type,
 							label: t(`node_${type}`)
 						})), (value) => {
 							if (value) setAddType(value);
-						}), button(t("addNode"), add, { disabled: busy || flow.nodes.length >= 64 })), h("div", { className: "canvas-scroll" }, h("div", {
+						}), button(t("addNode"), add, { disabled: busy || flow.nodes.length >= 64 })), h("div", {
+							className: "row",
+							style: { gap: "4px" }
+						}, button(t("dagZoomOut"), () => setZoom((z) => Math.max(.5, Math.round((z - .1) * 10) / 10)), {
+							className: "tsn-pill-btn",
+							"data-dag-zoom-out": "true"
+						}), h("span", { className: "badge" }, `${Math.round(zoom * 100)}%`), button(t("dagZoomIn"), () => setZoom((z) => Math.min(1.5, Math.round((z + .1) * 10) / 10)), {
+							className: "tsn-pill-btn",
+							"data-dag-zoom-in": "true"
+						}), button(t("dagZoomFit"), fitCanvas, {
+							className: "tsn-pill-btn",
+							"data-dag-fit": "true"
+						}))), h("div", { className: "canvas-scroll" }, h("div", {
 							className: "canvas",
-							"aria-label": t("workflows")
+							"aria-label": t("workflows"),
+							style: {
+								transform: zoom !== 1 ? `scale(${zoom})` : void 0,
+								transformOrigin: "top left"
+							}
 						}, h("svg", {
 							width: 1600,
 							height: 900,
@@ -7733,14 +10412,66 @@
 							return t("published");
 						}), { disabled: busy || dirty || !record.id })));
 					}
-					function humanError(error) {
+					function formatValidationIssues(issues) {
+						if (!Array.isArray(issues) || !issues.length) return "";
+						const tr = (key, fallback) => {
+							const val = t(key);
+							return val && val !== key ? val : fallback;
+						};
+						const translateMessage = (issue) => {
+							const raw = String(issue?.message ?? "").trim();
+							const minMatch = raw.match(/expected (string|array|number) to (?:have|be) >=(\d+)/i);
+							const maxMatch = raw.match(/expected (string|array|number) to (?:have|be) <=(\d+)/i);
+							const origin = issue?.origin || minMatch?.[1]?.toLowerCase() || maxMatch?.[1]?.toLowerCase() || "";
+							const minVal = issue?.minimum ?? (minMatch ? Number(minMatch[2]) : void 0);
+							const maxVal = issue?.maximum ?? (maxMatch ? Number(maxMatch[2]) : void 0);
+							if (issue?.code === "too_small" || minMatch) {
+								if (origin === "string" && minVal === 1) return tr("validationMsgRequired", "must not be empty");
+								if (origin === "string" && Number.isFinite(minVal)) return tr("validationMsgMinChars", "at least {n} characters").replace("{n}", String(minVal));
+								if (origin === "array" && Number.isFinite(minVal)) return tr("validationMsgMinItems", "at least {n} item(s)").replace("{n}", String(minVal));
+								if (origin === "number" && Number.isFinite(minVal)) return tr("validationMsgMinNum", "must be at least {n}").replace("{n}", String(minVal));
+							}
+							if (issue?.code === "too_big" || maxMatch) {
+								if (origin === "string" && Number.isFinite(maxVal)) return tr("validationMsgMaxChars", "at most {n} characters").replace("{n}", String(maxVal));
+								if (origin === "array" && Number.isFinite(maxVal)) return tr("validationMsgMaxItems", "at most {n} item(s)").replace("{n}", String(maxVal));
+								if (origin === "number" && Number.isFinite(maxVal)) return tr("validationMsgMaxNum", "must be at most {n}").replace("{n}", String(maxVal));
+							}
+							if (issue?.code === "invalid_type" || /^Invalid input:/i.test(raw)) return tr("validationMsgInvalidType", "invalid or missing value");
+							return raw;
+						};
+						const lines = [];
+						for (const issue of issues.slice(0, 6)) {
+							const pathParts = Array.isArray(issue?.path) ? issue.path.map(String) : [];
+							const leaf = pathParts.at(-1) || pathParts[0] || "";
+							const fieldKey = `validationField_${leaf}`;
+							const translatedField = leaf ? t(fieldKey) : "";
+							const fieldLabel = translatedField && translatedField !== fieldKey ? translatedField : pathParts.join(".");
+							const msg = translateMessage(issue);
+							const line = fieldLabel ? `• ${fieldLabel}: ${msg}` : `• ${msg}`;
+							if (line && !lines.includes(line)) lines.push(line);
+						}
+						return `${t("validationFailedPrefix")}\n${lines.join("\n")}`;
+					}
+					function humanError(error, entityKind = "") {
+						if (Array.isArray(error?.issues) && error.issues.length > 0) return formatValidationIssues(error.issues);
 						const message = String(error?.message ?? error ?? "");
-						if (message.includes("STALE_REVISION")) return t("moveConflict");
+						const trimmed = message.trim();
+						if (trimmed.startsWith("[")) try {
+							const parsed = JSON.parse(trimmed);
+							if (Array.isArray(parsed) && parsed.length > 0 && (parsed[0]?.message || parsed[0]?.path || parsed[0]?.code)) return formatValidationIssues(parsed);
+						} catch {}
+						if (message.includes("STALE_REVISION")) {
+							if (entityKind === "team") return t("staleTeamConflict");
+							if (entityKind === "workflow") return t("staleWorkflowConflict");
+							if (entityKind === "run") return t("staleRunConflict");
+							if (entityKind === "item") return t("staleItemConflict");
+							return t("moveConflict");
+						}
 						if (/STALE_APPROVAL|PLAN_REVIEW|PLAN_HASH|PLAN_REVISION|NEEDS_NEW_REVIEW/.test(message)) return t("planChanged");
 						if (message.includes("NATIVE_TOTAL_TOKEN_BUDGET_REQUIRED")) return t("totalTokenMissing");
 						if (message.includes("STORE_RECOVERY_REQUIRED")) return t("storageRecoveryHelp");
 						if (message.includes("Choose an absolute project directory")) return t("absoluteProjectRequired");
-						const code = message.split(":")[0];
+						const code = String(error?.code ?? message.split(":")[0]).trim();
 						const translated = t(`action_${code}`);
 						return translated !== `action_${code}` ? translated : message;
 					}
@@ -7751,22 +10482,34 @@
 							"data-storage-unavailable": true
 						}, h("h2", null, t("storageUnavailable")), h("p", null, t("storageRecoveryHelp")), h("details", null, h("summary", null, t("technicalDetails")), h("pre", null, bounded(value?.storageSafety ?? value?.reason ?? "STORE_RECOVERY_REQUIRED"))), button(t("refresh"), onRefresh));
 					}
-					function ItemEditor({ data, record, setRecord, busy, work, reload, onClose, onSaved, onOpenDraft, error }) {
+					function ItemEditor({ data, record, setRecord, busy, work, reload, onClose, onSaved, onStarted, onItemPersisted, onOpenDraft, error, embeddedInDrawer = false }) {
 						const item = record.item;
 						const close = onClose;
-						const patch = (values) => setRecord({
-							...record,
+						const patch = (values) => setRecord((prev) => prev ? {
+							...prev,
 							item: {
-								...item,
+								...prev.item,
 								...values
 							}
-						});
+						} : prev);
 						const [triage, setTriage] = React.useState(null);
 						const [triaging, setTriaging] = React.useState(false);
 						const [creatingDraft, setCreatingDraft] = React.useState(false);
 						const [triageError, setTriageError] = React.useState("");
 						const [initialCol, setInitialCol] = React.useState("");
 						const [itemGitInfo, setItemGitInfo] = React.useState(null);
+						const mountedRef = React.useRef(true);
+						const persistedRecordRef = React.useRef(record);
+						persistedRecordRef.current = record;
+						const triageReqRef = React.useRef(0);
+						const triageAbortRef = React.useRef(null);
+						React.useEffect(() => {
+							mountedRef.current = true;
+							return () => {
+								mountedRef.current = false;
+								triageAbortRef.current?.abort?.();
+							};
+						}, []);
 						React.useEffect(() => {
 							if (!item.git?.enabled) return void 0;
 							const targetDir = String(item.git.repoRoot || item.cwd || "").trim();
@@ -7776,10 +10519,10 @@
 							}
 							let cancelled = false;
 							call("git_inspect", { cwd: targetDir }).then((info) => {
-								if (cancelled) return;
+								if (cancelled || !mountedRef.current) return;
 								setItemGitInfo(info ?? null);
 							}).catch(() => {
-								if (!cancelled) setItemGitInfo(null);
+								if (!cancelled && mountedRef.current) setItemGitInfo(null);
 							});
 							return () => {
 								cancelled = true;
@@ -7798,12 +10541,35 @@
 							criteria: item.criteria,
 							cwd: item.cwd
 						});
+						const latestItemRef = React.useRef({
+							record,
+							item,
+							signature
+						});
+						latestItemRef.current = {
+							record,
+							item,
+							signature
+						};
+						React.useEffect(() => {
+							triageReqRef.current += 1;
+							triageAbortRef.current?.abort?.();
+							triageAbortRef.current = null;
+							setTriaging(false);
+						}, [signature, record.id]);
 						const activeTriage = triage && triage.signature === signature ? triage : null;
 						const hasRealTeams = (data.teamRevisions ?? []).some((r) => !isSmokeFixture(r));
-						const prefillSources = !record.id ? [...data.items ?? []].filter((it) => !ITEM_SERVICE_RE.test(it.title ?? "")).sort((a, b) => Number(b.updatedAt ?? 0) - Number(a.updatedAt ?? 0)) : [];
+						const prefillSources = !record.id ? [...data.items ?? []].filter((it) => !it.externalTaskId && !ITEM_SERVICE_RE.test(it.title ?? "")).sort((a, b) => Number(b.updatedAt ?? 0) - Number(a.updatedAt ?? 0)) : [];
 						async function runItemTriage() {
 							const text = String(item.description || item.title || "").trim();
 							if (!text || triaging || busy) return;
+							const reqId = ++triageReqRef.current;
+							const sentSig = signature;
+							const sentItemId = record.id ?? null;
+							const sentTeamId = item.teamRevisionId ?? null;
+							triageAbortRef.current?.abort?.();
+							const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+							triageAbortRef.current = ctrl;
 							setTriaging(true);
 							setTriageError("");
 							try {
@@ -7812,33 +10578,49 @@
 									task: text,
 									criteria: item.criteria ?? "",
 									cwd: item.cwd ?? ""
-								});
-								const nextCriteria = !String(item.criteria ?? "").trim() && res.suggestedCriteria ? res.suggestedCriteria : item.criteria;
-								const nextTeam = res.recommendedTeamId || item.teamRevisionId;
-								const nextFlow = !item.workflowRevisionId ? res.recommendedWorkflowRevisionId || mapPipelineToWorkflowRevisionId(res.recommendedPipelineId, data.workflowRevisions) || "" : item.workflowRevisionId;
-								if (!String(item.criteria ?? "").trim() && res.suggestedCriteria || res.recommendedTeamId || !item.workflowRevisionId && nextFlow) setRecord({
-									...record,
-									item: {
-										...item,
-										criteria: nextCriteria,
-										teamRevisionId: nextTeam,
-										...nextFlow ? { workflowRevisionId: nextFlow } : {}
-									}
+								}, ctrl ? { signal: ctrl.signal } : {});
+								if (!mountedRef.current || triageReqRef.current !== reqId) return;
+								const cur = latestItemRef.current;
+								if (cur.signature !== sentSig || (cur.record?.id ?? null) !== sentItemId) return;
+								const nextCriteria = !String(cur.item.criteria ?? "").trim() && res.suggestedCriteria ? res.suggestedCriteria : cur.item.criteria;
+								const nextFlow = !cur.item.workflowRevisionId ? res.recommendedWorkflowRevisionId || mapPipelineToWorkflowRevisionId(res.recommendedPipelineId, data.workflowRevisions) || "" : cur.item.workflowRevisionId;
+								if (!String(cur.item.criteria ?? "").trim() && res.suggestedCriteria || res.recommendedTeamId || !cur.item.workflowRevisionId && nextFlow) setRecord((prev) => {
+									if (!prev) return prev;
+									if (buildTriageSignature({
+										title: prev.item.title,
+										task: prev.item.description,
+										criteria: prev.item.criteria,
+										cwd: prev.item.cwd
+									}) !== sentSig || (prev.id ?? null) !== sentItemId) return prev;
+									const applyCriteria = !String(prev.item.criteria ?? "").trim() && res.suggestedCriteria ? res.suggestedCriteria : prev.item.criteria;
+									const applyTeam = res.recommendedTeamId && (prev.item.teamRevisionId ?? null) === sentTeamId ? res.recommendedTeamId : prev.item.teamRevisionId;
+									const applyFlow = !prev.item.workflowRevisionId && nextFlow ? nextFlow : prev.item.workflowRevisionId;
+									return {
+										...prev,
+										item: {
+											...prev.item,
+											criteria: applyCriteria,
+											teamRevisionId: applyTeam,
+											...applyFlow ? { workflowRevisionId: applyFlow } : {}
+										}
+									};
 								});
 								const nextSig = buildTriageSignature({
-									title: item.title,
-									task: item.description,
+									title: cur.item.title,
+									task: cur.item.description,
 									criteria: nextCriteria,
-									cwd: item.cwd
+									cwd: cur.item.cwd
 								});
 								setTriage({
 									...res,
 									signature: nextSig
 								});
 							} catch (reason) {
-								setTriageError(humanError(reason));
+								if (reason?.name === "AbortError") return;
+								if (mountedRef.current && triageReqRef.current === reqId) setTriageError(humanError(reason));
 							} finally {
-								setTriaging(false);
+								if (triageAbortRef.current === ctrl) triageAbortRef.current = null;
+								if (mountedRef.current && triageReqRef.current === reqId) setTriaging(false);
 							}
 						}
 						async function createItemDraft() {
@@ -7851,25 +10633,39 @@
 									...activeTriage.proposedTeam,
 									defaultPipelineId: chosenDefaultPipeline
 								} : activeTriage.proposedTeam });
+								if (!mountedRef.current) return;
 								let savedItemId = record.id ?? null;
 								if (draft?.id) {
-									const titleText = String(item.title ?? "").trim() || String(item.description ?? "").trim().split(/\r?\n/)[0].slice(0, 160) || "Задача";
+									const isRuLocale = t("lead") === "Координатор";
+									const titleText = String(item.title ?? "").trim() || String(item.description ?? "").trim().split(/\r?\n/)[0].slice(0, 160) || (isRuLocale ? "Задача" : "Task");
 									const descText = String(item.description || titleText).trim();
-									const effectiveCriteria = String(item.criteria ?? "").trim() || activeTriage?.suggestedCriteria || "Проверить полноту решения и соответствие постановке задачи.";
-									if (String(item.cwd ?? "").trim() && descText) savedItemId = (await call("save_item", {
-										...record.id ? {
-											id: record.id,
-											expectedRevision: record.revision
-										} : { expectedRevision: 0 },
-										item: cleanItem({
-											...item,
-											title: titleText,
-											description: descText,
-											criteria: effectiveCriteria,
-											teamRevisionId: null,
-											pendingTeamDraftId: draft.id
-										})
-									}))?.id ?? savedItemId;
+									const effectiveCriteria = String(item.criteria ?? "").trim() || activeTriage?.suggestedCriteria || (isRuLocale ? "Проверить полноту решения и соответствие постановке задачи." : "Verify solution completeness and compliance with task requirements.");
+									if (String(item.cwd ?? "").trim() && descText) {
+										const savedItem = await call("save_item", {
+											...record.id ? {
+												id: record.id,
+												expectedRevision: record.revision
+											} : { expectedRevision: 0 },
+											item: cleanItem({
+												...item,
+												title: titleText,
+												description: descText,
+												criteria: effectiveCriteria,
+												teamRevisionId: null,
+												pendingTeamDraftId: draft.id
+											})
+										});
+										if (!mountedRef.current) return;
+										if (savedItem?.id) {
+											savedItemId = savedItem.id;
+											setRecord({
+												id: savedItem.id,
+												revision: savedItem.revision,
+												item: cleanItem(savedItem)
+											});
+											onItemPersisted?.(savedItem);
+										}
+									}
 									writeDraftContext(draft.id, {
 										draftId: draft.id,
 										sessionId: item.originSessionId ?? "",
@@ -7889,14 +10685,18 @@
 									} catch {}
 								}
 								await reload();
+								if (!mountedRef.current) return;
 								onOpenDraft?.(draft);
 							} catch (reason) {
-								setTriageError(humanError(reason));
+								if (mountedRef.current) setTriageError(humanError(reason));
 							} finally {
-								setCreatingDraft(false);
+								if (mountedRef.current) setCreatingDraft(false);
 							}
 						}
-						return h("section", { className: "card stack" }, h("div", { className: "row between" }, h("h2", null, t("task")), button(t("close"), close)), record.id && h("p", { className: "small muted" }, t("editResetsStatus")), record.sourceTitle && h("div", {
+						return h("section", { className: "card stack" }, !embeddedInDrawer && h("div", { className: "row between" }, h("h2", null, t("task")), button(t("close"), close)), record.id && record.initialStatus !== "backlog" && h("p", {
+							className: "small muted",
+							"data-edit-resets-warn": "true"
+						}, t("editResetsStatusSmart")), record.sourceTitle && h("div", {
 							className: "tsn-triage-card ok small",
 							"data-item-prefilled-banner": "true"
 						}, `${t("prefilledBanner")} «${record.sourceTitle}»`), !record.id && prefillSources.length > 0 && h("label", null, t("prefillFromExisting"), h("select", {
@@ -7946,12 +10746,16 @@
 							onChange: (e) => {
 								const enabled = Boolean(e.target.checked);
 								patch({ git: enabled ? {
+									...item.git && typeof item.git === "object" ? item.git : {},
 									enabled: true,
 									repoRoot: item.git?.repoRoot || item.cwd || "",
 									baseRef: item.git?.baseRef || itemGitInfo?.defaultBaseRef || "",
 									branch: item.git?.branch || "",
 									autoCommit: item.git?.autoCommit !== false,
 									cleanupOnDone: item.git?.cleanupOnDone !== false
+								} : item.git ? {
+									...item.git,
+									enabled: false
 								} : void 0 });
 							}
 						}), `🌿 ${t("bsGitEnable")}`), item.git?.enabled && itemGitInfo?.isGitRepo && h("span", { className: "badge badge-ok" }, `✓ Git · ${itemGitInfo.currentBranch || itemGitInfo.defaultBaseRef || "HEAD"}`), item.git?.enabled && itemGitInfo && !itemGitInfo.isGitRepo && h("span", { className: "badge badge-warn" }, `⚠ ${t("bsGitNotRepo")}`)), item.git?.enabled && h("div", {
@@ -7992,7 +10796,42 @@
 								...item.git,
 								cleanupOnDone: Boolean(e.target.checked)
 							} })
-						}), t("bsGitCleanupDone"))))), h("div", {
+						}), t("bsGitCleanupDone"))), h("div", {
+							className: "stack",
+							style: { gap: "4px" }
+						}, h("div", {
+							className: "row",
+							style: { alignItems: "flex-end" }
+						}, h("div", { style: { flex: "2 1 240px" } }, field(t("bsGitCleanupCommand"), item.git?.cleanupCommand ?? "", (cleanupCommand) => patch({ git: {
+							...item.git,
+							cleanupCommand
+						} }), {
+							placeholder: t("bsGitCleanupCmdPlaceholder"),
+							spellCheck: false,
+							autoComplete: "off",
+							"data-item-git-cleanup-command": "true",
+							style: { fontFamily: "ui-monospace, Consolas, monospace" }
+						})), Boolean(String(item.git?.cleanupCommand ?? "").trim()) && h("div", { style: { flex: "0 0 140px" } }, field(t("cleanupTimeoutLabel"), String(item.git?.cleanupTimeoutSeconds ?? 120), (val) => {
+							const digits = String(val ?? "").replace(/[^\d]/g, "");
+							const num = Number.parseInt(digits, 10);
+							patch({ git: {
+								...item.git,
+								cleanupTimeoutSeconds: Number.isFinite(num) ? num : ""
+							} });
+						}, {
+							type: "text",
+							inputMode: "numeric",
+							placeholder: "5–600",
+							"data-item-git-cleanup-timeout": "true",
+							onBlur: () => {
+								const num = Number.parseInt(String(item.git?.cleanupTimeoutSeconds ?? ""), 10);
+								const clamped = Number.isFinite(num) && num > 0 ? Math.max(5, Math.min(600, num)) : 120;
+								patch({ git: {
+									...item.git,
+									cleanupTimeoutSeconds: clamped
+								} });
+							}
+						}))), h("span", { className: "small muted" }, t("bsGitCleanupHelp"))))), h("div", {
 							className: `tsn-triage-card${activeTriage ? activeTriage.verdict === "match" ? " ok" : " warn" : ""}`,
 							"data-item-triage-helper": "true"
 						}, h("div", { className: "row between" }, h("div", { className: "row" }, h("span", { className: "badge badge-info" }, activeTriage ? activeTriage.source === "ai" ? t("triageAiBadge") : t("triageAutoBadge") : t("triageHelperBadge")), activeTriage && h("span", { className: `badge ${activeTriage.verdict === "match" ? "badge-ok" : "badge-warn"}` }, activeTriage.verdict === "match" ? t("triageMatchOk") : t("triageNeedCreate"))), button(triaging ? t("dockTriaging") : activeTriage ? t("triageReevaluate") : t("triageFindBtn"), runItemTriage, {
@@ -8026,7 +10865,19 @@
 							workflowRevisionId: item.workflowRevisionId || mapPipelineToWorkflowRevisionId(pickedTeamRev?.team?.defaultPipelineId, data.workflowRevisions),
 							workflowRevisions: data.workflowRevisions,
 							teamObj: pickedTeamRev?.team
-						}), field(t("priority"), item.priority ?? 5, (priority) => patch({ priority }), {
+						}), (() => {
+							const teamMode = pickedTeamRev?.team?.policy?.mode;
+							if (!teamMode || teamMode === "trusted-exec") return null;
+							const hasCleanupCmd = Boolean(item.git?.enabled && String(item.git?.cleanupCommand ?? "").trim());
+							const wfId = item.workflowRevisionId || mapPipelineToWorkflowRevisionId(pickedTeamRev?.team?.defaultPipelineId, data.workflowRevisions);
+							const wfRev = (data.workflowRevisions ?? []).find((r) => r.id === wfId);
+							const hasCheckCmd = Boolean((wfRev?.workflow?.stages ?? []).some((s) => String(s?.checkCommand ?? "").trim()) || (wfRev?.workflow?.nodes ?? []).some((n) => String(n?.config?.checkCommand ?? "").trim()));
+							if (!hasCleanupCmd && !hasCheckCmd) return null;
+							return h("div", {
+								className: "tsn-triage-card warn small",
+								"data-item-policy-warn": "true"
+							}, t("trustedExecPolicyHint"));
+						})(), field(t("priority"), item.priority ?? 5, (priority) => patch({ priority }), {
 							type: "number",
 							min: 0,
 							max: 9
@@ -8036,29 +10887,131 @@
 						} })), area(t("files"), (item.context?.files ?? []).join("\n"), (value) => patch({ context: {
 							...item.context,
 							files: value.split("\n").map((item) => item.trim()).filter(Boolean)
-						} })), h("p", { className: "small muted" }, t("readManifest")), error && h("p", {
+						} })), h("p", { className: "small muted" }, t("readManifest")), !embeddedInDrawer && error && h("p", {
 							className: "error",
 							role: "alert"
-						}, error), button(t("saveItem"), () => work(async () => {
+						}, error), h("div", { className: embeddedInDrawer ? "tsn-sticky-footer" : "row" }, embeddedInDrawer && error && h("div", {
+							className: "tsn-triage-card err",
+							role: "alert",
+							style: {
+								maxHeight: "110px",
+								overflow: "auto",
+								padding: "6px 10px",
+								margin: 0,
+								gap: "4px"
+							}
+						}, h("p", {
+							className: "error small",
+							style: { margin: 0 }
+						}, error)), h("div", { className: embeddedInDrawer ? "tsn-sticky-footer-actions" : "row" }, embeddedInDrawer && button(t("close"), close, { disabled: busy }), button(t("saveAndStartItem"), () => work(async () => {
+							const liveRec = persistedRecordRef.current ?? record;
+							const liveItem = latestItemRef.current?.item ?? item;
+							const wasNew = !liveRec.id;
 							const saved = await call("save_item", {
-								...record.id ? { id: record.id } : {},
-								expectedRevision: record.revision ?? 0,
-								item: cleanItem(item)
+								...liveRec.id ? { id: liveRec.id } : {},
+								expectedRevision: liveRec.revision ?? 0,
+								item: cleanItem(liveItem)
 							});
-							if (!record.id && effectiveInitialCol && saved?.id) await call("move_item", {
-								id: saved.id,
-								expectedRevision: saved.revision,
-								status: effectiveInitialCol
+							let targetRev = saved?.revision ?? liveRec.revision;
+							if (saved?.id) {
+								const nextRec = {
+									id: saved.id,
+									revision: saved.revision,
+									initialStatus: saved.status,
+									item: cleanItem(saved)
+								};
+								persistedRecordRef.current = nextRec;
+								if (mountedRef.current) setRecord(nextRec);
+								onItemPersisted?.(saved);
+							}
+							if (wasNew && effectiveInitialCol && saved?.id) {
+								const moved = await call("move_item", {
+									id: saved.id,
+									expectedRevision: saved.revision,
+									status: effectiveInitialCol
+								});
+								const movedItem = moved?.item ?? moved;
+								if (movedItem?.revision !== void 0) {
+									targetRev = movedItem.revision;
+									const movedRec = {
+										id: saved.id,
+										revision: movedItem.revision,
+										initialStatus: movedItem.status ?? effectiveInitialCol,
+										item: cleanItem(movedItem)
+									};
+									persistedRecordRef.current = movedRec;
+									if (mountedRef.current) setRecord(movedRec);
+									onItemPersisted?.(movedItem);
+								} else targetRev = moved?.revision ?? targetRev;
+								await reload();
+								if (moved?.triggeredRunId || moved?.activeRunId) {
+									const runId = moved.triggeredRunId ?? moved.activeRunId;
+									if (typeof onStarted === "function") await onStarted({ id: runId });
+									else (onSaved ?? onClose)();
+									return t("saved");
+								}
+							}
+							const started = await call("start_item", {
+								id: saved?.id ?? liveRec.id,
+								expectedRevision: targetRev,
+								idempotencyKey: identifier("save-start")
 							});
+							await reload();
+							if (typeof onStarted === "function") await onStarted(started.run ?? started);
+							else (onSaved ?? onClose)();
+							return t("saved");
+						}), {
+							disabled: busy || !item.teamRevisionId,
+							"data-save-and-start-item": "true"
+						}), button(t("saveItem"), () => work(async () => {
+							const liveRec = persistedRecordRef.current ?? record;
+							const liveItem = latestItemRef.current?.item ?? item;
+							const wasNew = !liveRec.id;
+							const saved = await call("save_item", {
+								...liveRec.id ? { id: liveRec.id } : {},
+								expectedRevision: liveRec.revision ?? 0,
+								item: cleanItem(liveItem)
+							});
+							if (saved?.id) {
+								const nextRec = {
+									id: saved.id,
+									revision: saved.revision,
+									initialStatus: saved.status,
+									item: cleanItem(saved)
+								};
+								persistedRecordRef.current = nextRec;
+								if (mountedRef.current) setRecord(nextRec);
+								onItemPersisted?.(saved);
+							}
+							if (wasNew && effectiveInitialCol && saved?.id) try {
+								await call("move_item", {
+									id: saved.id,
+									expectedRevision: saved.revision,
+									status: effectiveInitialCol
+								});
+							} catch (moveErr) {
+								let fresh = (await reload().catch(() => null))?.items?.find?.((it) => it.id === saved.id) ?? null;
+								if (!fresh) fresh = (await call("catalog").catch(() => null))?.items?.find?.((it) => it.id === saved.id) ?? null;
+								if (fresh) {
+									setRecord((prev) => !prev || !prev.id || prev.id === saved.id ? {
+										id: fresh.id,
+										revision: fresh.revision,
+										initialStatus: fresh.status,
+										item: cleanItem(fresh)
+									} : prev);
+									onItemPersisted?.(fresh);
+								}
+								throw new Error(`${t("itemSavedMoveFailed")} ${humanError(moveErr)}`);
+							}
 							await reload();
 							(onSaved ?? onClose)();
 							return t("saved");
 						}), {
 							disabled: busy,
 							className: "primary"
-						}));
+						}))));
 					}
-					function RunViewer({ record, artifacts, messages, executions, pendingCommands, actions, busy, work, refresh, onClose, fixRouteChoices, onFixRouteAndRetry, onOpenSession, onCloneItem = null, onMoveItem = null, onStopAndBacklog = null, item = null, itemActions = null, waitingChat = null, onRunUpdated = null }) {
+					function RunViewer({ record, artifacts, messages, executions, pendingCommands, actions, busy, work, refresh, onClose, fixRouteChoices, onFixRouteAndRetry, onOpenSession, onCloneItem = null, onMoveItem = null, onStopAndBacklog = null, onCancelItem = null, onConfirm = null, itemRuns = [], onSelectRun = null, item = null, itemActions = null, waitingChat = null, onRunUpdated = null, embeddedInDrawer = false }) {
 						const [decision, setDecision] = React.useState("");
 						const [reconciled, setReconciled] = React.useState(false);
 						const [reconciliationEvidence, setReconciliationEvidence] = React.useState("");
@@ -8067,6 +11020,7 @@
 						const [target, setTarget] = React.useState("lead");
 						const [kind, setKind] = React.useState("question");
 						const [selectedArtifact, setSelectedArtifact] = React.useState(null);
+						const [compareRunId, setCompareRunId] = React.useState("");
 						const [showRework, setShowRework] = React.useState(false);
 						const [reworkNotes, setReworkNotes] = React.useState("");
 						const [reworkTarget, setReworkTarget] = React.useState("");
@@ -8075,6 +11029,23 @@
 						const [detailsTab, setDetailsTab] = React.useState("overview");
 						const detailsId = React.useId();
 						const [selectedFixRoute, setSelectedFixRoute] = React.useState("");
+						const confirmInViewer = async (msg, title = t("confirmCancelBtn")) => {
+							if (typeof onConfirm === "function") return Boolean(await onConfirm({
+								title,
+								message: msg,
+								danger: true
+							}));
+							if (typeof window?.confirm === "function") return Boolean(window.confirm(msg));
+							return false;
+						};
+						const isHistoricalRun = Boolean(item && (item.activeRunId && item.activeRunId !== run.id || !item.activeRunId && Array.isArray(item.history) && item.history.length > 0 && item.history.at(-1) !== run.id));
+						const runAttemptIds = Array.isArray(itemRuns) ? itemRuns.map((r) => r.id) : [];
+						const historyAttemptIds = Array.isArray(item?.history) ? [...item.history].reverse() : [];
+						const normalizedAttemptIds = [...new Set([
+							run.id,
+							...runAttemptIds,
+							...historyAttemptIds
+						].filter(Boolean))];
 						const tree = buildStageTaskTree(run, executions);
 						const gateRows = [];
 						const isOpenableSid = (id) => {
@@ -8093,23 +11064,47 @@
 						const sessionPills = [...sessionMap.values()];
 						const primarySession = isOpenableSid(waitingChat?.sessionId) ? waitingChat.sessionId : sessionPills.at(-1)?.sessionId ?? "";
 						const uncertain = run.status === "recovery_required" && (String(run.error ?? "").includes("UNCERTAIN_EFFECT") || Object.values(run.nodes).some((node) => String(node.error ?? "").includes("UNCERTAIN_EFFECT")));
-						const zeroRecordedEffects = (run.effectReceipts ?? []).length === 0 && (run.deliveryReceipts ?? []).length === 0 && (run.events ?? []).length > 0;
+						const needsReconcile = run.status === "recovery_required";
 						const hasTransportFailure = run.status === "failed" && /DeepSeek Messages transport failed|deepseek-account\//i.test(`${run.error ?? ""}\n${Object.values(run.nodes ?? {}).map((node) => node?.error ?? "").join("\n")}`);
 						const chosenFixRoute = selectedFixRoute || fixRouteChoices?.[0]?.value || "";
+						React.useEffect(() => {
+							setSelectedArtifact(null);
+						}, [run.id]);
+						React.useEffect(() => {
+							if (!selectedArtifact?.id) return void 0;
+							const latest = (artifacts ?? []).find((a) => a.id === selectedArtifact.id);
+							if (!latest) {
+								setSelectedArtifact(null);
+								return;
+							}
+							if (latest.revision !== selectedArtifact.revision) {
+								let cancelled = false;
+								call("artifact_get", { id: latest.id }).then((fresh) => {
+									if (!cancelled) setSelectedArtifact(fresh);
+								}).catch(() => {});
+								return () => {
+									cancelled = true;
+								};
+							}
+						}, [artifacts]);
 						React.useEffect(() => {
 							setReconciled(false);
 							setReconciliationEvidence("");
 							setShowRework(false);
 							setReworkNotes("");
 							setReworkTarget("");
-						}, [
-							run.id,
-							run.status,
-							run.revision
-						]);
+							setCompareRunId("");
+						}, [run.id]);
+						const isRuLocale = t("lead") === "Координатор";
+						const localizeLabel = (id, rawLabel) => typeof localizedStageTitle === "function" ? localizedStageTitle({
+							id,
+							title: rawLabel
+						}, isRuLocale) : rawLabel || id;
+						const formatErr = (reason) => typeof humanError === "function" ? humanError(reason) : String(reason ?? "");
 						const nodeRows = tree.stages.map((stage) => {
 							const node = run.snapshot.workflow.nodes.find((value) => value.id === stage.nodeId);
 							if (!node) return null;
+							const nodeTitle = localizeLabel(node.id, node.label || node.id);
 							const state = run.nodes[node.id];
 							const actions = node.type === "approval" && state?.status === "waiting_input" ? h("div", null, h("p", null, node.config.prompt), field(t("decision"), decision, setDecision), h("div", { className: "row" }, ...[true, false].map((approved) => button(t(approved ? "approve" : "reject"), () => work(async () => {
 								await call("decide", {
@@ -8129,7 +11124,7 @@
 							if (actions) gateRows.push(h("section", {
 								className: "card",
 								key: stage.id
-							}, h("h3", null, node.label || node.id), actions));
+							}, h("h3", null, nodeTitle), actions));
 							if (node.type === "team" && state?.status === "waiting_input" && state?.waitingInput?.kind === "team-plan") gateRows.push(h(PlanReview, {
 								key: `plan-${stage.id}`,
 								run,
@@ -8146,7 +11141,7 @@
 								className: "run-node",
 								key: stage.id,
 								"data-status": state?.status
-							}, h("div", { className: "row between" }, h("strong", null, node.label || node.id), h("span", { className: "badge" }, status(state?.status ?? "pending"))), h("p", { className: "small muted" }, `${t(`node_${node.type}`)} · ${state?.attempt ?? 0} · ${state?.attemptId ?? ""}`), state?.error && h("pre", { className: "error" }, state.error), state?.output !== void 0 && h("details", null, h("summary", null, t("result")), h("pre", null, bounded(state.output))), ...stage.executions.map((execution) => h("div", {
+							}, h("div", { className: "row between" }, h("strong", null, nodeTitle), h("span", { className: "badge" }, status(state?.status ?? "pending"))), h("p", { className: "small muted" }, `${t(`node_${node.type}`)} · ${state?.attempt ?? 0} · ${state?.attemptId ?? ""}`), state?.error && h("pre", { className: "error" }, state.error), state?.output !== void 0 && h("details", null, h("summary", null, t("result")), h("pre", null, bounded(state.output))), ...stage.executions.map((execution) => h("div", {
 								className: "card",
 								key: execution.id
 							}, h("p", { className: "small muted" }, execution.stale ? t("staleExecution") : execution.executionId), execution.tasks.length ? execution.tasks.map((task) => h("div", {
@@ -8154,52 +11149,155 @@
 								className: "run-node"
 							}, h("strong", null, task.taskId), h("span", { className: "badge" }, status(task.status)), task.invalid && h("pre", { className: "error" }, bounded(task.warnings)))) : h("p", { className: "small muted" }, t("noInnerTasks")))));
 						});
+						if (needsReconcile && gateRows.length === 0) gateRows.push(h("section", {
+							className: "card stack",
+							key: "recovery-gate",
+							"data-recovery-gate": run.id
+						}, h("strong", { className: "small" }, t("recoveryAwaitDecision")), h("p", {
+							className: "small muted",
+							style: { margin: 0 }
+						}, t("recoveryResumeHint"))));
 						const runBadgeCls = run.status === "succeeded" ? "badge badge-ok" : run.status === "running" ? "badge badge-info" : [
 							"waiting_input",
 							"paused",
 							"recovery_required"
 						].includes(run.status) ? "badge badge-warn" : ["failed", "cancelled"].includes(run.status) ? "badge badge-danger" : "badge";
-						const itemColLabel = item ? typeof item.status === "string" && item.status.startsWith("col:") ? (run.snapshot?.team?.kanbanColumns ?? []).find((c) => `col:${c.id}` === item.status)?.title || item.status.slice(4) : status(item.status) : "";
-						const summaryStatusText = run.status === "waiting_input" || waitingChat ? t("awaitingYou") : item?.status?.startsWith?.("col:") && run.status === "succeeded" ? `${itemColLabel} · ${status("succeeded")}` : run.status === "succeeded" ? t("status_review") : status(run.status);
+						const effectiveItemStatus = item ? item.status === "running" && run.status === "recovery_required" ? "blocked" : item.status : "";
+						const itemColLabel = item ? typeof effectiveItemStatus === "string" && effectiveItemStatus.startsWith("col:") ? (run.snapshot?.team?.kanbanColumns ?? []).find((c) => `col:${c.id}` === effectiveItemStatus)?.title || effectiveItemStatus.slice(4) : status(effectiveItemStatus) : "";
+						const summaryStatusText = run.status === "recovery_required" ? status("recovery_required") : waitingChat ? t("waitingChatShort") : run.status === "waiting_input" ? status("waiting_input") : item?.status === "done" ? t("status_done") : item?.status?.startsWith?.("col:") && run.status === "succeeded" ? `${itemColLabel} · ${status("succeeded")}` : run.status === "succeeded" ? t("status_review") : status(run.status);
 						const canReturnBacklog = Boolean(item && !item.activeRunId && item.status !== "backlog" && itemActions?.move?.targets?.includes("backlog") && typeof onMoveItem === "function");
 						const canStopToBacklog = Boolean(item && item.status !== "backlog" && serverActions?.stop?.allowed === true && typeof onStopAndBacklog === "function");
-						return h("section", { className: "card stack" }, h("div", { className: "row between" }, h("div", null, h("h2", null, run.snapshot.item.title), h("div", {
+						const resumeActionBlockedReason = needsReconcile ? reconciliationMode !== "abandon" ? serverActions?.reconcile?.retryReason || null : null : serverActions?.resume?.reason || null;
+						const hasCwdConflict = serverActions?.reconcile?.retryReason === "CWD_WRITE_CONFLICT" || !needsReconcile && serverActions?.resume?.reason === "CWD_WRITE_CONFLICT" || itemActions?.continueStage?.reason === "CWD_WRITE_CONFLICT";
+						const interruptedStageTitle = itemActions?.continueStage ? localizeLabel(itemActions.continueStage.interruptedNodeId, itemActions.continueStage.interruptedLabel) : "";
+						const nextStageTitle = itemActions?.continueStage?.nextLabel ? localizeLabel(itemActions.continueStage.nextNodeId, itemActions.continueStage.nextLabel) : "";
+						const runElapsedSec = run.createdAt ? Math.max(0, Math.round(((run.updatedAt ?? Date.now()) - run.createdAt) / 1e3)) : null;
+						const runTokens = Number(run.budget?.totalTokens ?? 0);
+						const tabKeys = [
+							"overview",
+							"tasks",
+							"messages",
+							"artifacts",
+							"history"
+						];
+						const timelineEntries = (run.snapshot?.workflow?.nodes ?? []).filter((node) => !["start", "end"].includes(node.type)).map((node, idx) => {
+							const st = run.nodes?.[node.id] ?? {};
+							return {
+								id: node.id,
+								index: idx + 1,
+								title: localizeLabel(node.id, node.label || node.id),
+								type: node.type,
+								status: st.status ?? "pending",
+								attempt: st.attempt ?? 0,
+								error: st.error ?? ""
+							};
+						});
+						const renderResultBlock = () => {
+							if (run.result === void 0) return null;
+							const readable = typeof run.result === "string" ? run.result : run.result && typeof run.result === "object" ? String(run.result.summary ?? run.result.result ?? run.result.message ?? "") : "";
+							const showFormatted = Boolean(readable.trim());
+							const isObj = run.result && typeof run.result === "object";
+							return h("div", {
+								className: "tsn-triage-card ok stack",
+								"data-run-result-block": "true",
+								style: { gap: "6px" }
+							}, h("div", { className: "row between" }, h("h3", { style: { margin: 0 } }, t("result")), h("div", {
+								className: "row",
+								style: { gap: "4px" }
+							}, runElapsedSec !== null && h("span", {
+								className: "badge",
+								"data-run-duration": String(runElapsedSec)
+							}, `⏱ ${runElapsedSec}s`), runTokens > 0 && h("span", {
+								className: "badge",
+								"data-run-tokens": String(runTokens)
+							}, `🪙 ${runTokens}`))), showFormatted ? h("div", { style: {
+								whiteSpace: "pre-wrap",
+								overflowWrap: "anywhere",
+								lineHeight: 1.5
+							} }, bounded(readable)) : h("pre", null, bounded(run.result)), isObj && showFormatted && h("details", { className: "small muted" }, h("summary", null, t("rawJsonLabel")), h("pre", null, bounded(run.result))));
+						};
+						const targetExportDir = run.git?.worktreePath || run.snapshot?.item?.cwd || "";
+						const targetExportBranch = run.git?.branch || "";
+						return h("section", { className: "card stack" }, h("div", { className: "row between" }, h("div", null, !embeddedInDrawer && h("h2", null, run.snapshot.item.title), h("div", {
 							className: "row",
 							style: { gap: "6px" }
-						}, h("span", { className: runBadgeCls }, status(run.status)), itemColLabel && h("span", { className: "badge badge-info" }, `${t("cardStageBadgePrefix")} ${itemColLabel}`), h("span", { className: "badge" }, t(run.snapshot.executionBackend?.id === "session-first-v1" ? "sessionFirstBackend" : run.snapshot.executionBackend?.id === "agent-teams-studio-v1" ? "nativeBackend" : "legacyBackend")))), button(t("close"), onClose)), h("p", { className: "run-summary" }, summaryStatusText), h("details", null, h("summary", null, t("technicalDetails")), h("code", null, run.id)), h("div", {
+						}, h("span", { className: runBadgeCls }, status(run.status)), h("span", {
+							className: "badge",
+							"data-attempt-id": run.id
+						}, `${t("attemptLabel")}${run.reworkRound ? ` #${run.reworkRound}` : ""}`), itemColLabel && h("span", { className: "badge badge-info" }, `${t("cardStageBadgePrefix")} ${itemColLabel}`), h("span", { className: "badge" }, t(run.snapshot.executionBackend?.id === "session-first-v1" ? "sessionFirstBackend" : run.snapshot.executionBackend?.id === "agent-teams-studio-v1" ? "nativeBackend" : "legacyBackend")))), !embeddedInDrawer && button(t("close"), onClose)), normalizedAttemptIds.length > 1 && typeof onSelectRun === "function" && h("div", {
+							className: "row",
+							style: {
+								gap: "8px",
+								alignItems: "center"
+							}
+						}, h("span", { className: "small muted" }, `${t("attemptLabel")}:`), h("select", {
+							"data-attempt-switcher": "true",
+							"aria-label": t("attemptLabel"),
+							value: run.id,
+							disabled: busy,
+							style: {
+								width: "auto",
+								minWidth: "210px"
+							},
+							onChange: (event) => {
+								if (event.target.value && event.target.value !== run.id) onSelectRun(event.target.value);
+							}
+						}, ...normalizedAttemptIds.map((rid, idx) => {
+							const rObj = (Array.isArray(itemRuns) ? itemRuns : []).find((r) => r.id === rid);
+							const rStatus = rObj ? status(rObj.status) : "";
+							return h("option", {
+								key: rid,
+								value: rid
+							}, `${t("attemptLabel")} #${normalizedAttemptIds.length - idx}${rStatus ? ` · ${rStatus}` : ""}${rid === run.id ? " (current)" : ""}`);
+						}))), isHistoricalRun && h("div", {
+							className: "tsn-triage-card warn small",
+							"data-historical-run-banner": run.id
+						}, t("historicalRunHint")), h("p", { className: "run-summary" }, summaryStatusText), h("div", {
 							className: "row",
 							style: { gap: "6px" }
 						}, primarySession && typeof onOpenSession === "function" && button(t("openSessionDialog"), () => onOpenSession(primarySession), {
 							className: "primary tsn-pill-btn",
 							"data-run-open-session": primarySession
-						}), canReturnBacklog && button(t("returnToBacklogBtn"), () => work(() => onMoveItem("backlog")), {
+						}), !isHistoricalRun && canReturnBacklog && button(t("returnToBacklogBtn"), () => work(() => onMoveItem("backlog")), {
 							disabled: busy,
 							className: "tsn-pill-btn",
 							"data-run-return-backlog": item.id
-						}), canStopToBacklog && button(t("stopAndBacklogBtn"), () => {
-							if (window.confirm(t("stopConfirm"))) work(() => onStopAndBacklog());
+						}), !isHistoricalRun && canStopToBacklog && button(t("stopAndBacklogBtn"), () => {
+							const p = (async () => {
+								if (await confirmInViewer(t("stopConfirm"), t("stopAndBacklogBtn"))) return work(() => onStopAndBacklog());
+							})();
+							if ((typeof document === "undefined" || typeof document?.createElement !== "function") && (typeof window !== "undefined" ? typeof window?.confirm === "function" : typeof globalThis.window?.confirm === "function")) return p;
 						}, {
 							disabled: busy,
 							className: "danger tsn-pill-btn",
 							"data-run-stop-to-backlog": run.id
+						}), !isHistoricalRun && item && !item.archivedAt && !["done", "blocked"].includes(item.status) && typeof onCancelItem === "function" && button(t("cancelItemBtn"), () => {
+							const p = (async () => {
+								if (await confirmInViewer(t("cancelItemConfirm"), t("cancelItemBtn"))) return work(() => onCancelItem(item));
+							})();
+							if ((typeof document === "undefined" || typeof document?.createElement !== "function") && (typeof window !== "undefined" ? typeof window?.confirm === "function" : typeof globalThis.window?.confirm === "function")) return p;
+						}, {
+							disabled: busy,
+							className: "danger tsn-pill-btn",
+							"data-cancel-item": item.id
 						}), typeof onCloneItem === "function" && button(t("cloneFromRunBtn"), onCloneItem, {
 							className: "tsn-pill-btn",
 							"data-run-clone-item": run.itemId || run.id
 						}), button(t("refresh"), () => work(refresh), {
 							disabled: busy,
 							className: "tsn-pill-btn"
-						}), button(t("pause"), () => work(async () => {
+						}), !isHistoricalRun && button(t("pause"), () => work(async () => {
 							await callRunControl(call, "pause_run", run);
 							await refresh();
 						}), {
 							disabled: busy || serverActions?.pause?.allowed !== true,
-							title: serverActions?.pause?.reason ? humanError(serverActions.pause.reason) : void 0,
+							title: serverActions?.pause?.reason ? formatErr(serverActions.pause.reason) : void 0,
 							className: "tsn-pill-btn"
-						}), button(t(uncertain ? "reconcileAction" : "resume"), () => work(async () => {
-							await call(uncertain ? "reconcile_run" : "resume_run", {
+						}), !isHistoricalRun && button(t(needsReconcile ? "reconcileAction" : "resume"), () => work(async () => {
+							await call(needsReconcile ? "reconcile_run" : "resume_run", {
 								id: run.id,
 								expectedRevision: run.revision,
-								...uncertain ? {
+								...needsReconcile ? {
 									reconciled: true,
 									evidence: reconciliationEvidence.trim(),
 									mode: reconciliationMode
@@ -8207,27 +11305,34 @@
 							});
 							await refresh();
 						}), {
-							disabled: busy || (uncertain ? serverActions?.reconcile?.allowed : serverActions?.resume?.allowed) !== true || uncertain && (!reconciled || !reconciliationEvidence.trim()),
+							disabled: busy || (needsReconcile ? serverActions?.reconcile?.allowed : serverActions?.resume?.allowed) !== true || Boolean(resumeActionBlockedReason) || needsReconcile && (!reconciled || !reconciliationEvidence.trim()),
+							title: resumeActionBlockedReason ? formatErr(resumeActionBlockedReason) : needsReconcile && serverActions?.reconcile?.reason ? formatErr(serverActions.reconcile.reason) : void 0,
 							className: "tsn-pill-btn"
-						}), button(t("stop"), () => {
-							if (window.confirm(t("stopConfirm"))) work(async () => {
-								await callRunControl(call, "stop_run", run);
-								await refresh();
-							});
+						}), !isHistoricalRun && button(t("stop"), () => {
+							const p = (async () => {
+								if (await confirmInViewer(t("stopConfirm"), t("stop"))) return work(async () => {
+									await callRunControl(call, "stop_run", run);
+									await refresh();
+								});
+							})();
+							if ((typeof document === "undefined" || typeof document?.createElement !== "function") && (typeof window !== "undefined" ? typeof window?.confirm === "function" : typeof globalThis.window?.confirm === "function")) return p;
 						}, {
 							disabled: busy || serverActions?.stop?.allowed !== true,
-							title: serverActions?.stop?.reason ? humanError(serverActions.stop.reason) : void 0,
+							title: serverActions?.stop?.reason ? formatErr(serverActions.stop.reason) : void 0,
 							className: "danger tsn-pill-btn"
-						})), sessionPills.length > 1 && typeof onOpenSession === "function" && h("div", {
+						})), hasCwdConflict && h("div", {
+							className: "tsn-triage-card warn small",
+							"data-run-cwd-conflict": run.id
+						}, `⚠ ${formatErr("CWD_WRITE_CONFLICT")}`), sessionPills.length > 1 && typeof onOpenSession === "function" && h("div", {
 							className: "row",
 							"data-stage-dialogs": "true"
 						}, h("span", { className: "small muted" }, `${t("roleDialogs")}:`), ...sessionPills.map((entry) => button(`💬 ${entry.label} ↗`, () => onOpenSession(entry.sessionId), {
 							key: entry.sessionId,
 							className: "tsn-pill-btn"
-						}))), waitingChat && typeof onOpenSession === "function" && h("div", {
+						}))), !isHistoricalRun && waitingChat && typeof onOpenSession === "function" && h("div", {
 							className: "tsn-triage-card warn",
 							"data-waiting-chat-banner": "true"
-						}, h("span", { className: "small" }, waitingChat.question || waitingChat.tool ? `${t("waitingChatNotice")} (${waitingChat.question || waitingChat.tool})` : t("waitingChatNotice")), h("div", { className: "row" }, button(t("openWaitingChat"), () => onOpenSession(waitingChat.sessionId || primarySession), { className: "primary" }))), hasTransportFailure && typeof onFixRouteAndRetry === "function" && Array.isArray(fixRouteChoices) && fixRouteChoices.length > 0 && h("div", {
+						}, h("span", { className: "small" }, waitingChat.question || waitingChat.tool ? `${t("waitingChatNotice")} (${waitingChat.question || waitingChat.tool})` : t("waitingChatNotice")), h("div", { className: "row" }, button(t("openWaitingChat"), () => onOpenSession(waitingChat.sessionId || primarySession), { className: "primary" }))), !isHistoricalRun && hasTransportFailure && typeof onFixRouteAndRetry === "function" && Array.isArray(fixRouteChoices) && fixRouteChoices.length > 0 && h("div", {
 							className: "tsn-triage-card warn",
 							"data-fix-transport-card": "true"
 						}, h("span", { className: "small" }, t("transportFixHint")), h("div", { className: "row" }, h("select", {
@@ -8245,10 +11350,10 @@
 							disabled: busy,
 							className: "primary",
 							"data-fix-transport-retry": "true"
-						}))), item && itemActions?.continueStage?.allowed === true && h("div", {
+						}))), !isHistoricalRun && item && !uncertain && itemActions?.continueStage?.allowed === true && h("div", {
 							className: `tsn-triage-card ${itemActions.continueStage.hasChatTurn ? "ok" : "warn"} stack`,
 							"data-continue-stage-banner": itemActions.continueStage.interruptedNodeId
-						}, h("span", { className: "small" }, `${t(itemActions.continueStage.hasChatTurn ? "continueBannerWithChat" : "continueBannerInterrupted")} «${itemActions.continueStage.interruptedLabel}»`), h("div", { className: "row" }, (itemActions.continueStage.hasChatTurn || itemActions.continueStage.sessionId) && button(itemActions.continueStage.nextLabel ? `${t("continueAdoptRunBtn")} «${itemActions.continueStage.nextLabel}»` : t("continueAdoptFinishBtn"), () => work(async () => {
+						}, h("span", { className: "small" }, `${t(itemActions.continueStage.hasChatTurn ? "continueBannerWithChat" : "continueBannerInterrupted")} «${interruptedStageTitle}»`), h("div", { className: "row" }, !itemActions.continueStage.checkGateFailed && Boolean(itemActions.continueStage.hasChatTurn) && button(nextStageTitle ? `${t("continueAdoptRunBtn")} «${nextStageTitle}»` : t("continueAdoptFinishBtn"), () => work(async () => {
 							const next = await call("continue_item", {
 								id: item.id,
 								expectedRevision: item.revision,
@@ -8260,7 +11365,7 @@
 							disabled: busy,
 							className: "primary",
 							"data-run-continue-adopt": itemActions.continueStage.interruptedNodeId
-						}), button(`${t("continueRetryStageBtn")} «${itemActions.continueStage.interruptedLabel}»`, () => work(async () => {
+						}), button(`${t("continueRetryStageBtn")} «${interruptedStageTitle}»`, () => work(async () => {
 							const next = await call("continue_item", {
 								id: item.id,
 								expectedRevision: item.revision,
@@ -8272,23 +11377,10 @@
 							disabled: busy,
 							className: itemActions.continueStage.hasChatTurn ? "tsn-pill-btn" : "primary",
 							"data-run-continue-retry": itemActions.continueStage.interruptedNodeId
-						}))), run.status === "recovery_required" && h("div", null, h("p", { className: "error small" }, t("reconcileWarning")), uncertain && zeroRecordedEffects && h("div", {
-							className: "tsn-callout stack",
-							"data-zero-effects-recovery": "true",
-							style: { marginBottom: "8px" }
-						}, h("span", { className: "small" }, t("zeroEffectsHint")), h("div", { className: "row" }, button(t("quickRetryZeroEffects"), () => work(async () => {
-							await call("reconcile_run", {
-								id: run.id,
-								expectedRevision: run.revision,
-								reconciled: true,
-								mode: "retry",
-								evidence: "Автосверка: 0 внешних эффектов в журнале запуска"
-							});
-							await refresh();
-						}), {
-							disabled: busy || serverActions?.reconcile?.allowed !== true,
-							className: "primary"
-						}))), uncertain && h(React.Fragment, null, choose(t("reconciliationMode"), reconciliationMode, [{
+						}))), !isHistoricalRun && needsReconcile && h("div", {
+							className: "stack",
+							"data-recovery-controls": run.id
+						}, h("p", { className: "error small" }, t("reconcileWarning")), choose(t("reconciliationMode"), reconciliationMode, [{
 							value: "retry",
 							label: t("retryVerified")
 						}, {
@@ -8298,24 +11390,33 @@
 							type: "checkbox",
 							checked: reconciled,
 							onChange: (event) => setReconciled(event.target.checked)
-						}), t("reconcile")))), h("nav", {
+						}), t("reconcile"))), h("nav", {
 							className: "tabs",
 							role: "tablist",
 							"aria-label": t("run")
-						}, ...[
-							"overview",
-							"tasks",
-							"messages",
-							"artifacts",
-							"history"
-						].map((tab) => button(t(tab), () => setDetailsTab(tab), {
+						}, ...tabKeys.map((tab, tIdx) => button(t(tab), () => setDetailsTab(tab), {
 							key: tab,
 							role: "tab",
 							id: `tsn-${detailsId}-tab-${tab}`,
 							"aria-controls": `tsn-${detailsId}-panel-${tab}`,
 							"aria-selected": detailsTab === tab,
-							className: detailsTab === tab ? "selected" : ""
-						}))), h("section", {
+							className: detailsTab === tab ? "selected" : "",
+							onKeyDown: (event) => {
+								let nextIdx = -1;
+								if (event.key === "ArrowRight") nextIdx = (tIdx + 1) % tabKeys.length;
+								else if (event.key === "ArrowLeft") nextIdx = (tIdx - 1 + tabKeys.length) % tabKeys.length;
+								else if (event.key === "Home") nextIdx = 0;
+								else if (event.key === "End") nextIdx = tabKeys.length - 1;
+								if (nextIdx >= 0) {
+									event.preventDefault();
+									const nextTab = tabKeys[nextIdx];
+									setDetailsTab(nextTab);
+									try {
+										document.getElementById(`tsn-${detailsId}-tab-${nextTab}`)?.focus?.();
+									} catch {}
+								}
+							}
+						}))), !isHistoricalRun && h("section", {
 							className: "stack",
 							"aria-label": t("awaitingYou")
 						}, h("h3", null, t("awaitingYou")), ...gateRows, !gateRows.length && !pendingCommands.some((command) => command.status === "pending") && h("p", { className: "small muted" }, t("noPendingActions")), ...pendingCommands.filter((command) => command.status === "pending").map((command) => h("section", {
@@ -8339,56 +11440,73 @@
 						}, detailsTab === "tasks" && h(React.Fragment, null, ...nodeRows, (tree.warnings.length > 0 || tree.orphans.length > 0) && h("details", null, h("summary", null, t("projectionWarnings")), h("pre", null, bounded({
 							warnings: tree.warnings,
 							orphans: tree.orphans
-						})))), detailsTab === "overview" && h(React.Fragment, null, (() => {
-							const g = run.git ?? item?.worktreeState;
-							if (!g?.branch) return null;
-							const summaryText = typeof run.result === "string" ? run.result : run.result ? JSON.stringify(run.result) : "";
-							const mergePrompt = buildClientMergePrompt({
-								title: run.snapshot?.item?.title ?? "",
-								cardId: item?.id ?? run.itemId ?? "",
-								git: g,
-								summary: summaryText
-							});
-							return h("div", {
-								className: "tsn-triage-card ok stack",
-								"data-run-git-card": g.branch
-							}, h("div", { className: "row between" }, h("div", { className: "row" }, h("strong", { className: "small" }, `🌿 ${g.branch}`), g.baseRef && h("span", { className: "badge" }, `← ${g.baseRef}`), Number.isInteger(g.commitsAhead) && h("span", { className: "badge badge-ok" }, `+${g.commitsAhead} комм.`), Number.isInteger(g.changedFilesCount) && g.changedFilesCount > 0 && h("span", { className: "badge" }, `${g.changedFilesCount} файл.`), g.worktreeRemoved && h("span", { className: "badge" }, t("bsGitWtRemoved"))), h("div", { className: "row" }, button(t("bsGitCopyMerge"), async () => {
-								await copyTextToClipboard(mergePrompt);
-							}, {
-								className: "tsn-pill-btn",
-								"data-run-copy-merge": "true"
-							}), item && !item.activeRunId && !g.worktreeRemoved && button(t("bsGitCleanupBtn"), () => work(async () => {
-								await call("git_cleanup_worktree", { itemId: item.id });
-								await refresh();
+						})))), detailsTab === "overview" && h(React.Fragment, null, run.error && h("div", {
+							className: "tsn-triage-card err stack",
+							"data-run-error-banner": "true"
+						}, h("pre", {
+							className: "error tsn-log-pre",
+							style: { margin: 0 }
+						}, run.error), (() => {
+							const checkArt = [...artifacts ?? []].reverse().find((a) => a.author === "host-check");
+							return checkArt ? h("div", { className: "row" }, button(t("checkLogBtn"), () => work(async () => {
+								setSelectedArtifact(await call("artifact_get", { id: checkArt.id }));
+								setDetailsTab("artifacts");
 							}), {
-								disabled: busy,
 								className: "tsn-pill-btn",
-								"data-run-cleanup-wt": item.id
-							}))), !g.worktreeRemoved && g.worktreePath && h("code", { className: "small muted" }, g.worktreePath));
-						})(), item && (itemActions?.accept?.allowed || itemActions?.rework?.allowed) && h("div", {
+								disabled: busy,
+								"data-open-check-log": "true"
+							})) : null;
+						})()), !run.error && (() => {
+							const checkArt = [...artifacts ?? []].reverse().find((a) => a.author === "host-check");
+							if (!checkArt) return null;
+							return h("div", {
+								className: "tsn-triage-card ok",
+								"data-run-check-ok": "true"
+							}, h("div", { className: "row between" }, h("span", { className: "badge badge-ok" }, t("bsCheckPassBadge")), button(t("checkLogBtn"), () => work(async () => {
+								setSelectedArtifact(await call("artifact_get", { id: checkArt.id }));
+								setDetailsTab("artifacts");
+							}), {
+								className: "tsn-pill-btn",
+								disabled: busy,
+								"data-open-check-log": "true"
+							})));
+						})(), renderResultBlock(), !isHistoricalRun && item && (item.status !== "done" || itemActions?.rework?.allowed) && (itemActions?.accept?.allowed || itemActions?.rework?.allowed && !(run.status === "failed" && itemActions?.continueStage?.allowed)) && h("div", {
 							className: "tsn-triage-card stack",
 							"data-review-actions": item.id
 						}, h("strong", { className: "small" }, t("reviewSectionTitle")), h("div", { className: "row" }, itemActions?.nextColumn && typeof onMoveItem === "function" && button(itemActions.nextColumn.title ? `→ ${itemActions.nextColumn.title}` : t("advanceToReviewBtn"), () => work(() => onMoveItem(itemActions.nextColumn.status)), {
 							disabled: busy,
 							"data-run-advance-column": itemActions.nextColumn.status
-						}), itemActions?.accept?.allowed && button(t("accept"), () => work(async () => {
-							await call("accept_item", {
+						}), itemActions?.accept?.allowed && item.status !== "done" && button(t("accept"), () => work(async () => {
+							const accepted = await (typeof preserveActivePanelDuring === "function" ? preserveActivePanelDuring(() => call("accept_item", {
 								id: item.id,
 								expectedRevision: item.revision,
 								runId: run.id
-							});
+							})) : call("accept_item", {
+								id: item.id,
+								expectedRevision: item.revision,
+								runId: run.id
+							}));
 							await refresh();
+							if (accepted?.worktreeState?.cleanupResult && !accepted.worktreeState.cleanupResult.ok) return t("cleanupFailedNotice");
+							return t("acceptedNotice");
 						}), {
 							disabled: busy,
-							className: "primary"
-						}), itemActions?.rework?.allowed && button(t("reworkBtn"), () => setShowRework(!showRework), { disabled: busy })), showRework && h("div", { className: "stack" }, (run.snapshot?.team?.kanbanColumns?.length ?? 0) > 0 && h("label", null, t("reworkTargetColumn"), h("select", {
+							className: "primary",
+							"data-run-accept": item.id
+						}), itemActions?.rework?.allowed && button(t("reworkBtn"), () => setShowRework(!showRework), {
+							disabled: busy,
+							"data-run-rework-toggle": item.id
+						})), showRework && h("div", { className: "stack" }, (run.snapshot?.team?.kanbanColumns?.length ?? 0) > 0 && h("label", null, t("reworkTargetColumn"), h("select", {
 							"data-rework-target-column": "true",
 							value: reworkTarget,
 							onChange: (event) => setReworkTarget(event.target.value)
 						}, h("option", { value: "" }, t("reworkCurrentStage")), ...run.snapshot.team.kanbanColumns.map((c) => h("option", {
 							key: c.id,
 							value: `col:${c.id}`
-						}, `${c.title} (${c.role})`)))), area(t("reworkInstructions"), reworkNotes, setReworkNotes, { maxLength: 8e3 }), h("div", { className: "row" }, button(t("reworkSubmit"), () => work(async () => {
+						}, `${c.title} (${c.role})`)))), area(t("reworkInstructions"), reworkNotes, setReworkNotes, {
+							maxLength: 8e3,
+							"data-rework-notes": "true"
+						}), h("div", { className: "row" }, button(t("reworkSubmit"), () => work(async () => {
 							const nextRun = await call("rework_item", {
 								id: item.id,
 								expectedRevision: item.revision,
@@ -8399,40 +11517,114 @@
 							setShowRework(false);
 							setReworkNotes("");
 							setReworkTarget("");
-							if (typeof onRunUpdated === "function") await onRunUpdated(nextRun);
+							if (typeof onRunUpdated === "function") await onRunUpdated(nextRun?.run ?? nextRun);
 							else await refresh();
 						}), {
 							disabled: busy || !reworkNotes.trim(),
 							className: "primary"
-						})))), item?.lastChatTurn?.summary && h("div", {
+						})))), timelineEntries.length > 0 && h("div", {
+							className: "stack",
+							"data-run-timeline": "compact",
+							style: {
+								gap: "4px",
+								padding: "8px 10px",
+								borderRadius: "8px",
+								border: "1px solid var(--dsw-alias-border-l1)"
+							}
+						}, h("strong", { className: "small" }, t("stageTimelineTitle")), h("div", {
+							className: "row",
+							style: {
+								gap: "6px",
+								flexWrap: "wrap"
+							}
+						}, ...timelineEntries.map((entry) => h("span", {
+							key: entry.id,
+							className: `badge ${entry.status === "succeeded" ? "badge-ok" : ["running", "waiting_input"].includes(entry.status) ? "badge-info" : entry.status === "failed" ? "badge-danger" : ""}`
+						}, `${entry.index}. ${entry.title}: ${status(entry.status)}`)))), (() => {
+							const g = run.git ?? item?.worktreeState;
+							if (!g?.branch) return null;
+							const summaryText = typeof run.result === "string" ? run.result : run.result ? JSON.stringify(run.result) : "";
+							const mergePrompt = typeof buildClientMergePrompt === "function" ? buildClientMergePrompt({
+								title: run.snapshot?.item?.title ?? "",
+								cardId: item?.id ?? run.itemId ?? "",
+								git: g,
+								summary: summaryText
+							}) : `git merge ${g.branch}`;
+							const cleanupFailed = Boolean(g.cleanupResult && !g.cleanupResult.ok);
+							return h("div", {
+								className: `tsn-triage-card ${cleanupFailed ? "warn" : "ok"} stack`,
+								"data-run-git-card": g.branch
+							}, h("div", { className: "row between" }, h("div", { className: "row" }, h("strong", { className: "small" }, `🌿 ${g.branch}`), g.baseRef && h("span", { className: "badge" }, `← ${g.baseRef}`), Number.isInteger(g.commitsAhead) && h("span", { className: "badge badge-ok" }, `+${g.commitsAhead} ${t("commitsShort")}`), Number.isInteger(g.changedFilesCount) && g.changedFilesCount > 0 && h("span", { className: "badge" }, `${g.changedFilesCount} ${t("filesShort")}`), g.worktreeRemoved && h("span", { className: "badge" }, t("bsGitWtRemoved"))), h("div", { className: "row" }, button(t("bsGitCopyMerge"), async () => {
+								if (typeof copyTextToClipboard === "function") await copyTextToClipboard(mergePrompt);
+							}, {
+								className: "tsn-pill-btn",
+								"data-run-copy-merge": "true"
+							}), item && !item.activeRunId && !g.worktreeRemoved && button(t("bsGitCleanupBtn"), () => work(async () => {
+								const res = await call("git_cleanup_worktree", { itemId: item.id });
+								await refresh();
+								if (res && res.removed === false) throw new Error(res.reason === "DIRTY_WORKTREE" ? `${t("action_DIRTY_WORKTREE")} (${res.uncommittedCount ?? 0})` : String(res.reason || t("cleanupSkippedNotice")));
+								if (res?.cleanupResult && !res.cleanupResult.ok) throw new Error(res.cleanupResult.timedOut ? `${t("bsGitCleanupFail")} (${t("bsTimeoutShort")})` : `${t("bsGitCleanupFail")} (exit ${res.cleanupResult.exitCode})`);
+							}), {
+								disabled: busy,
+								className: "tsn-pill-btn",
+								"data-run-cleanup-wt": item.id
+							}))), !g.worktreeRemoved && g.worktreePath && h("code", {
+								className: "small muted",
+								style: { wordBreak: "break-all" }
+							}, g.worktreePath), g.cleanupResult && h("div", { className: `small ${g.cleanupResult.ok ? "success" : "error"}` }, h("span", null, g.cleanupResult.ok ? t("bsGitCleanupOk") : g.cleanupResult.timedOut ? `${t("bsGitCleanupFail")} (${t("bsTimeoutShort")})` : `${t("bsGitCleanupFail")} (exit ${g.cleanupResult.exitCode})`), g.cleanupResult.outputTail && h("details", { style: { marginTop: "4px" } }, h("summary", null, t("outputSummary")), h("pre", { className: "tsn-log-pre" }, g.cleanupResult.outputTail))));
+						})(), item?.lastChatTurn?.summary && h("div", {
 							className: "tsn-triage-card ok stack",
 							"data-last-chat-turn": "true"
-						}, h("strong", { className: "small" }, t("lastChatNote")), h("pre", { style: { margin: 0 } }, bounded(item.lastChatTurn.summary)), typeof onOpenSession === "function" && isOpenableSid(item.lastChatTurn.sessionId) && h("div", { className: "row" }, button(t("openSessionDialog"), () => onOpenSession(item.lastChatTurn.sessionId), { className: "tsn-pill-btn" }))), h("h3", null, run.snapshot.item.title), h("p", null, run.snapshot.item.description), h("h3", null, t("criteria")), h("pre", null, run.snapshot.item.criteria), h("p", null, `${t("currentTeam")}: ${run.snapshot.team?.name ?? run.snapshot.item.teamRevisionId}`), h("details", { className: "small muted" }, h("summary", null, t("technicalDetails")), h("p", null, t("teamVersion")), h("code", null, run.snapshot.item.teamRevisionId), h("p", null, t("flowVersion")), h("code", null, run.snapshot.item.workflowRevisionId || t("noWorkflow")), h("p", null, t("inputHash")), h("code", null, run.inputHash)), executions.length > 0 && h("details", null, h("summary", null, t("executions")), h("pre", null, bounded(executions))), run.error && h("pre", { className: "error" }, run.error), run.result !== void 0 && h("div", null, h("h3", null, t("result")), h("pre", null, bounded(run.result)))), detailsTab === "artifacts" && h("section", null, h("h3", null, `${t("artifacts")} · ${artifacts.length}`), ...artifacts.map((artifact) => button(`${artifact.title} · v${artifact.revision}`, () => work(async () => setSelectedArtifact(await call("artifact_get", { id: artifact.id }))), {
+						}, h("strong", { className: "small" }, t("lastChatNote")), h("pre", { style: { margin: 0 } }, bounded(item.lastChatTurn.summary)), typeof onOpenSession === "function" && isOpenableSid(item.lastChatTurn.sessionId) && h("div", { className: "row" }, button(t("openSessionDialog"), () => onOpenSession(item.lastChatTurn.sessionId), { className: "tsn-pill-btn" }))), !embeddedInDrawer && h("h3", null, run.snapshot.item.title), h("p", null, run.snapshot.item.description), h("h3", null, t("criteria")), h("pre", null, run.snapshot.item.criteria), h("p", null, `${t("currentTeam")}: ${run.snapshot.team?.name ?? run.snapshot.item.teamRevisionId}`), h("details", { className: "small muted" }, h("summary", null, t("technicalDetails")), h("p", null, "ID"), h("code", null, run.id), h("p", null, t("teamVersion")), h("code", null, run.snapshot.item.teamRevisionId), h("p", null, t("flowVersion")), h("code", null, run.snapshot.item.workflowRevisionId || t("noWorkflow")), h("p", null, t("inputHash")), h("code", null, run.inputHash)), executions.length > 0 && h("details", null, h("summary", null, t("executions")), h("pre", null, bounded(executions)))), detailsTab === "artifacts" && h("section", { className: "stack" }, h("h3", null, `${t("artifacts")} · ${artifacts.length}`), ...artifacts.map((artifact) => button(`${artifact.title} · v${artifact.revision} (${artifact.type})`, () => work(async () => setSelectedArtifact(await call("artifact_get", { id: artifact.id }))), {
 							key: artifact.id,
 							className: "list-button",
 							disabled: busy
-						})), selectedArtifact && h("div", null, h("h3", null, selectedArtifact.title), h("p", { className: "small muted" }, selectedArtifact.contentHash), h("pre", null, selectedArtifact.content), button(t("export"), () => {
-							if (window.confirm(t("exportConfirm"))) work(async () => {
-								await call("export_openspec", {
-									id: selectedArtifact.id,
-									cwd: run.snapshot.item.cwd
+						})), selectedArtifact && h("div", { className: "stack" }, h("h3", null, `${selectedArtifact.title} · v${selectedArtifact.revision}`), h("p", { className: "small muted" }, `${selectedArtifact.author || ""} · ${selectedArtifact.contentHash}`), h("p", {
+							className: "small muted",
+							"data-openspec-target": targetExportDir
+						}, `${t("openspecTargetPrefix")} ${targetExportDir}${targetExportBranch ? ` (${targetExportBranch})` : ""}`), h("pre", null, selectedArtifact.content), button(t("export"), () => {
+							const p = (async () => {
+								const targetNote = `${t("exportConfirm")}\n\n${t("openspecTargetPrefix")} ${targetExportDir}${targetExportBranch ? ` (${targetExportBranch})` : ""}`;
+								if (await confirmInViewer(targetNote, t("export"))) return work(async () => {
+									await call("export_openspec", {
+										id: selectedArtifact.id,
+										cwd: run.snapshot.item.cwd
+									});
 								});
-							});
-						}, { disabled: busy }))), detailsTab === "history" && h("details", { open: true }, h("summary", null, `${t("effects")} · ${(run.effectReceipts ?? []).length}`), h("p", { className: "small muted" }, t("effectEvidence")), ...(run.effectReceipts ?? []).map((effect) => h("div", {
+							})();
+							if ((typeof document === "undefined" || typeof document?.createElement !== "function") && (typeof window !== "undefined" ? typeof window?.confirm === "function" : typeof globalThis.window?.confirm === "function")) return p;
+						}, { disabled: busy }))), detailsTab === "history" && h("div", { className: "stack" }, timelineEntries.length > 0 && h("section", {
+							className: "stack",
+							"data-run-timeline": "full"
+						}, h("h3", null, t("stageTimelineTitle")), ...timelineEntries.map((entry) => h("div", {
+							key: entry.id,
+							className: "run-node",
+							"data-status": entry.status
+						}, h("div", { className: "row between" }, h("strong", null, `${entry.index}. ${entry.title}`), h("span", { className: "badge" }, status(entry.status))), entry.attempt > 0 && h("p", { className: "small muted" }, `${t("attemptLabel")}: ${entry.attempt}`), entry.error && h("pre", { className: "error" }, entry.error)))), Array.isArray(itemRuns) && itemRuns.length > 1 && h("details", { "data-run-compare": "true" }, h("summary", null, t("runCompareTitle")), choose(t("attemptLabel"), compareRunId || itemRuns.find((r) => r.id !== run.id)?.id || "", itemRuns.filter((r) => r.id !== run.id).map((r) => ({
+							value: r.id,
+							label: `${r.id.slice(0, 12)} · ${status(r.status)}`
+						})), setCompareRunId), (() => {
+							const other = itemRuns.find((r) => r.id === (compareRunId || itemRuns.find((r) => r.id !== run.id)?.id));
+							if (!other) return null;
+							return h("div", {
+								className: "tsn-grid-3",
+								style: { marginTop: "6px" }
+							}, h("div", { className: "card stack" }, h("strong", null, `Current (${status(run.status)})`), h("pre", null, bounded(run.result ?? run.error ?? ""))), h("div", { className: "card stack" }, h("strong", null, `Other (${status(other.status)})`), h("pre", null, bounded(other.result ?? other.error ?? ""))));
+						})()), h("details", { open: true }, h("summary", null, `${t("effects")} · ${(run.effectReceipts ?? []).length}`), h("p", { className: "small muted" }, t("effectEvidence")), ...(run.effectReceipts ?? []).map((effect) => h("div", {
 							key: effect.id,
 							className: "run-node"
-						}, h("strong", null, `${effect.member} · ${effect.kind} · ${effect.nodeId}`), h("div", { className: "badge" }, t(effect.status === "completed" ? "effectCompleted" : effect.status === "unknown" ? "effectUnknown" : "effectPending")), h("pre", null, effect.target), h("code", null, effect.requestHash), effect.result && h("pre", null, pretty(effect.result)), effect.error && h("pre", { className: "error" }, effect.error)))), detailsTab === "messages" && h("section", null, h("h3", null, t("messages")), h("p", { className: "small muted" }, t("deliveryEvidence")), ...messages.map((entry, index) => {
+						}, h("strong", null, `${effect.member} · ${effect.kind} · ${effect.nodeId}`), h("div", { className: "badge" }, t(effect.status === "completed" ? "effectCompleted" : effect.status === "unknown" ? "effectUnknown" : "effectPending")), h("pre", null, effect.target), h("code", null, effect.requestHash), effect.result && h("pre", null, pretty(effect.result)), effect.error && h("pre", { className: "error" }, effect.error)))), h("details", { open: true }, h("summary", null, t("events")), h("pre", null, bounded(run.events ?? [])))), detailsTab === "messages" && h("section", { className: "stack" }, h("h3", null, t("messages")), h("p", { className: "small muted" }, t("deliveryEvidence")), ...messages.map((entry, index) => {
 							const evidence = buildMessageView(entry);
 							return h("div", {
 								key: entry.id ?? index,
 								className: "run-node"
 							}, h("strong", null, `${entry.from ?? ""} → ${entry.target ?? ""} · ${entry.kind ?? ""}`), h("div", { className: "badge" }, t(evidence.delivery === "accepted" ? "deliveryAccepted" : evidence.delivery === "unknown" || evidence.delivery === "failed" ? "deliveryUnknown" : "deliveryPending")), entry.messageId && h("code", null, entry.messageId), entry.error && h("pre", { className: "error" }, entry.error), h("pre", null, bounded(entry.content ?? entry)), evidence.warnings.length > 0 && h("p", { className: "small muted" }, t("projectionWarnings")));
-						}), choose(t("messageTarget"), target, [{
+						}), !isHistoricalRun && ACTIVE.includes(run.status) ? h(React.Fragment, null, choose(t("messageTarget"), target, [{
 							value: "lead",
 							label: t("lead")
 						}, ...run.snapshot.workflow.nodes.filter((node) => ["role", "team"].includes(node.type)).map((node) => ({
 							value: node.id,
-							label: node.label || node.id
+							label: localizeLabel(node.id, node.label || node.id)
 						}))], (value) => {
 							if (value) setTarget(value);
 						}), choose(t("messageKind"), kind, [
@@ -8445,7 +11637,7 @@
 							label: t(value)
 						})), (value) => {
 							if (value) setKind(value);
-						}), area(t("message"), message, setMessage), button(t("send"), () => work(async () => {
+						}), area(t("message"), message, setMessage, { placeholder: t("sendMessagePlaceholder") }), h("div", { className: "row" }, button(t("send"), () => work(async () => {
 							await call("send_run_message", {
 								runId: run.id,
 								target,
@@ -8454,59 +11646,217 @@
 							});
 							setMessage("");
 							await refresh();
-						}), { disabled: busy || !message.trim() || !ACTIVE.includes(run.status) })), detailsTab === "history" && h("details", { open: true }, h("summary", null, t("events")), h("pre", null, bounded(run.events ?? [])))));
+						}), { disabled: busy || !message.trim() }))) : h("p", {
+							className: "small muted",
+							"data-messages-terminal-hint": "true"
+						}, t("messagesTerminalHint")))));
 					}
-					function Assistant({ teamRecord, flowRecord, busy, work, reload, onApplied, dirty = false }) {
-						const [prompt, setPrompt] = React.useState("");
-						const [proposal, setProposal] = React.useState(null);
+					function Assistant({ teamRecord, flowRecord, busy, work, reload, onApplied, onConfirm = null, assistantState = null, setAssistantState = null, teamDirty = false, flowDirty = false, dirty = false }) {
+						const [localPrompt, setLocalPrompt] = React.useState("");
+						const [localProposal, setLocalProposal] = React.useState(null);
+						const [localScope, setLocalScope] = React.useState("both");
+						const [localStartedAt, setLocalStartedAt] = React.useState(0);
+						const prompt = assistantState ? assistantState.prompt ?? "" : localPrompt;
+						const setPrompt = (val) => setAssistantState ? setAssistantState((prev) => ({
+							...prev ?? {},
+							prompt: val
+						})) : setLocalPrompt(val);
+						const proposal = assistantState ? assistantState.proposal ?? null : localProposal;
+						const setProposal = (val) => setAssistantState ? setAssistantState((prev) => {
+							const cur = prev ?? {};
+							const nextProp = typeof val === "function" ? val(cur.proposal ?? null) : val;
+							return {
+								...cur,
+								proposal: nextProp,
+								targetKey
+							};
+						}) : setLocalProposal(val);
+						const scope = assistantState ? assistantState.scope ?? "both" : localScope;
+						const setScope = (val) => setAssistantState ? setAssistantState((prev) => ({
+							...prev ?? {},
+							scope: val
+						})) : setLocalScope(val);
+						const startedAt = assistantState ? assistantState.startedAt ?? 0 : localStartedAt;
+						const setStartedAt = (val) => setAssistantState ? setAssistantState((prev) => ({
+							...prev ?? {},
+							startedAt: val
+						})) : setLocalStartedAt(val);
+						const [nowTick, setNowTick] = React.useState(Date.now());
+						const effectiveTeamDirty = Boolean(teamDirty || !flowDirty && dirty);
+						const effectiveFlowDirty = Boolean(flowDirty || !teamDirty && dirty);
 						const targetKey = JSON.stringify([teamRecord?.id ?? null, flowRecord?.id ?? null]);
 						const targetRef = React.useRef(targetKey);
 						targetRef.current = targetKey;
-						const dirtyRef = React.useRef(dirty);
-						dirtyRef.current = dirty;
+						const teamDirtyRef = React.useRef(effectiveTeamDirty);
+						teamDirtyRef.current = effectiveTeamDirty;
+						const flowDirtyRef = React.useRef(effectiveFlowDirty);
+						flowDirtyRef.current = effectiveFlowDirty;
+						const hasTarget = scope === "team" ? Boolean(teamRecord?.id) : scope === "workflow" ? Boolean(flowRecord?.id) : Boolean(teamRecord?.id || flowRecord?.id);
+						const startBlocked = scope !== "workflow" && effectiveTeamDirty || scope !== "team" && effectiveFlowDirty;
+						const appliesTeam = scope !== "workflow" && Boolean(proposal?.result?.team);
+						const appliesFlow = scope !== "team" && Boolean(proposal?.result?.workflow);
+						const applyBlocked = appliesTeam && effectiveTeamDirty || appliesFlow && effectiveFlowDirty;
 						React.useEffect(() => {
-							setProposal(null);
+							if (assistantState && assistantState.targetKey && assistantState.targetKey !== targetKey) setAssistantState((prev) => ({
+								...prev ?? {},
+								proposal: null,
+								targetKey,
+								startedAt: 0
+							}));
+							else if (!assistantState) setLocalProposal(null);
 						}, [targetKey]);
 						const id = proposal?.id ?? proposal?.runId;
+						const cancelledIdsRef = React.useRef(/* @__PURE__ */ new Set());
+						const isAssistantActive = Boolean(id && proposal && ACTIVE.includes(proposal.status) && !cancelledIdsRef.current.has(id));
+						React.useEffect(() => {
+							if (!isAssistantActive) return void 0;
+							let cancelled = false;
+							const pollOnce = async () => {
+								if (cancelled || cancelledIdsRef.current.has(id)) return;
+								setNowTick(Date.now());
+								try {
+									const fresh = await call("assistant_status", { id });
+									if (!cancelled && !cancelledIdsRef.current.has(id) && targetRef.current === targetKey) setProposal(fresh);
+								} catch {}
+							};
+							const kickTimer = setTimeout(pollOnce, 120);
+							kickTimer.unref?.();
+							const timer = setInterval(pollOnce, 1200);
+							timer.unref?.();
+							return () => {
+								cancelled = true;
+								clearTimeout(kickTimer);
+								clearInterval(timer);
+							};
+						}, [
+							isAssistantActive,
+							id,
+							targetKey
+						]);
+						const escalations = [];
+						if (appliesTeam && teamRecord?.team && proposal?.result?.team) {
+							const rank = {
+								analysis: 0,
+								"project-edit": 1,
+								"trusted-exec": 2
+							};
+							const curMode = teamRecord.team.policy?.mode ?? "analysis";
+							const propMode = proposal.result.team.policy?.mode ?? "analysis";
+							if ((rank[propMode] ?? 0) > (rank[curMode] ?? 0)) escalations.push(`${t("policy")}: ${curMode} → ${propMode}`);
+							const curTools = new Set([teamRecord.team.coordinator, ...teamRecord.team.roles ?? []].flatMap((r) => r?.tools ?? []));
+							const propTools = new Set([proposal.result.team.coordinator, ...proposal.result.team.roles ?? []].flatMap((r) => r?.tools ?? []));
+							const newHighTools = [
+								"pwsh",
+								"write",
+								"edit"
+							].filter((tool) => propTools.has(tool) && !curTools.has(tool));
+							if (newHighTools.length > 0) escalations.push(`+ ${t("tools")}: ${newHighTools.join(", ")}`);
+							const curCoordModel = `${teamRecord.team.coordinator?.provider}:${teamRecord.team.coordinator?.model}`;
+							const propCoordModel = `${proposal.result.team.coordinator?.provider}:${proposal.result.team.coordinator?.model}`;
+							if (curCoordModel !== propCoordModel) escalations.push(`${t("model")}: ${curCoordModel} → ${propCoordModel}`);
+						}
 						const changes = [];
 						function diff(before, after, path) {
 							if (changes.length >= 60 || JSON.stringify(before) === JSON.stringify(after)) return;
 							if (before && after && typeof before === "object" && typeof after === "object" && Array.isArray(before) === Array.isArray(after)) for (const key of /* @__PURE__ */ new Set([...Object.keys(before), ...Object.keys(after)])) diff(before[key], after[key], `${path}.${key}`);
 							else changes.push(`${path}\n− ${pretty(before) ?? t("empty")}\n+ ${pretty(after) ?? t("empty")}`);
 						}
-						if (proposal?.result?.team) diff(teamRecord?.team, proposal.result.team, t("teams"));
-						if (proposal?.result?.workflow) diff(flowRecord?.workflow, proposal.result.workflow, t("workflows"));
-						return h("aside", { className: "card helper stack" }, h("h2", null, t("helper")), h("p", { className: "small muted" }, t("helperIntro")), dirty && h("p", { className: "error small" }, t("saveBeforeHelper")), area(t("helperPrompt"), prompt, setPrompt), button(t("helperStart"), () => work(async () => {
+						if (appliesTeam) diff(teamRecord?.team, proposal.result.team, t("teams"));
+						if (appliesFlow) diff(flowRecord?.workflow, proposal.result.workflow, t("workflows"));
+						const confirmApply = async () => {
+							if (typeof onConfirm === "function") return Boolean(await onConfirm({
+								title: t("helperApply"),
+								message: t("applyConfirm")
+							}));
+							if (typeof globalThis.window?.confirm === "function") return Boolean(globalThis.window.confirm(t("applyConfirm")));
+							return false;
+						};
+						return h("aside", { className: "card helper stack" }, h("h2", null, t("helper")), h("p", { className: "small muted" }, t("helperIntro")), h("label", null, t("assistantScopeLabel"), h("select", {
+							"data-assistant-scope": "true",
+							value: scope,
+							disabled: busy,
+							onChange: (e) => setScope(e.target.value)
+						}, h("option", { value: "both" }, t("assistantScopeBoth")), h("option", { value: "team" }, t("assistantScopeTeam")), h("option", { value: "workflow" }, t("assistantScopeWorkflow")))), effectiveTeamDirty && scope !== "workflow" && h("p", {
+							className: "error small",
+							"data-assistant-dirty-team": "true"
+						}, t("assistantDirtyTeamWarn")), effectiveFlowDirty && scope !== "team" && h("p", {
+							className: "error small",
+							"data-assistant-dirty-workflow": "true"
+						}, t("assistantDirtyWorkflowWarn")), area(t("helperPrompt"), prompt, setPrompt, { disabled: busy || startBlocked || !hasTarget }), button(t("helperStart"), () => work(async () => {
+							if (scope !== "workflow" && teamDirtyRef.current || scope !== "team" && flowDirtyRef.current) throw new Error(t("saveBeforeHelper"));
 							const key = targetKey;
 							const started = await call("assistant_start", {
 								prompt,
-								...teamRecord?.id ? {
+								scope,
+								...scope !== "workflow" && teamRecord?.id ? {
 									teamDraftId: teamRecord.id,
 									expectedTeamRevision: teamRecord.revision
 								} : {},
-								...flowRecord?.id ? {
+								...scope !== "team" && flowRecord?.id ? {
 									workflowDraftId: flowRecord.id,
 									expectedWorkflowRevision: flowRecord.revision
 								} : {}
 							});
-							if (targetRef.current === key) setProposal(started);
+							if (targetRef.current === key) {
+								setProposal(started);
+								setStartedAt(Date.now());
+							}
 						}), {
-							disabled: busy || dirty || !prompt.trim() || !teamRecord?.id,
+							disabled: busy || startBlocked || !prompt.trim() || !hasTarget,
 							className: "primary"
-						}), !teamRecord?.id && h("p", { className: "small muted" }, t("chooseSaved")), proposal && h(React.Fragment, null, h("h3", null, `${t("proposed")}: ${proposal.status ?? ""}`), id && button(t("helperStatus"), () => work(async () => setProposal(await call("assistant_status", { id }))), { disabled: busy }), changes.length > 0 && h("details", { open: true }, h("summary", null, t("changes")), h("pre", null, bounded(changes.join("\n\n")))), h("pre", null, bounded(proposal.diff ?? proposal.proposal ?? proposal.result ?? proposal)), proposal.error && h("pre", { className: "error" }, proposal.error), id && button(t("helperApply"), () => {
-							if (window.confirm(t("applyConfirm"))) work(async () => {
+						}), !hasTarget && h("p", { className: "small muted" }, t("chooseSaved")), proposal && h(React.Fragment, null, h("div", { className: "row between" }, h("h3", { style: { margin: 0 } }, `${t("proposed")}: ${status(proposal.status ?? "")}`), proposal.contextCompacted && h("span", {
+							className: "badge badge-info",
+							"data-assistant-compacted": "true"
+						}, t("assistantCompactedNote"))), isAssistantActive && startedAt > 0 && nowTick - startedAt > 3e4 && h("p", { className: "small muted" }, t("assistantTimeoutHint")), h("div", { className: "row" }, id && button(t("helperStatus"), () => work(async () => setProposal(await call("assistant_status", { id }))), { disabled: busy }), isAssistantActive && button(t("assistantCancelBtn"), () => {
+							cancelledIdsRef.current.add(id);
+							setProposal((prev) => prev && (prev.id ?? prev.runId) === id ? {
+								...prev,
+								status: "cancelled"
+							} : prev);
+							return work(async () => {
+								const stoppedRes = await call("stop_run", { id });
+								setProposal((prev) => prev && (prev.id ?? prev.runId) === id ? {
+									...prev,
+									...stoppedRes ?? {},
+									status: stoppedRes?.status || "cancelled"
+								} : prev);
+							});
+						}, {
+							disabled: busy,
+							className: "danger",
+							"data-assistant-cancel": id
+						}), button(t("assistantDiscardBtn"), () => setProposal(null), {
+							disabled: busy,
+							"data-assistant-discard": "true"
+						})), escalations.length > 0 && h("div", {
+							className: "tsn-triage-card warn small",
+							"data-assistant-escalation": "true"
+						}, h("strong", null, t("assistantEscalationWarn")), ...escalations.map((line, i) => h("div", { key: i }, line))), proposal.result?.explanation && h("div", { className: "tsn-triage-card small" }, proposal.result.explanation), changes.length > 0 && h("details", { open: true }, h("summary", null, t("changes")), h("pre", null, bounded(changes.join("\n\n")))), h("details", null, h("summary", null, t("rawJsonLabel")), h("pre", null, bounded(proposal.diff ?? proposal.proposal ?? proposal.result ?? proposal))), proposal.error && h("pre", { className: "error" }, proposal.error), id && !ACTIVE.includes(proposal.status) && button(t("helperApply"), fireConfirm(async () => {
+							if (!await confirmApply()) return;
+							return work(async () => {
+								const liveAppliesTeam = scope !== "workflow" && Boolean(proposal?.result?.team);
+								const liveAppliesFlow = scope !== "team" && Boolean(proposal?.result?.workflow);
+								if (liveAppliesTeam && teamDirtyRef.current) throw new Error(t("assistantDirtyTeamWarn"));
+								if (liveAppliesFlow && flowDirtyRef.current) throw new Error(t("assistantDirtyWorkflowWarn"));
 								const key = targetKey;
-								const result = await call("assistant_apply", { id });
+								const result = await call("assistant_apply", {
+									id,
+									scope
+								});
 								await reload();
-								if (targetRef.current === key && !dirtyRef.current) {
-									onApplied(result);
+								if (targetRef.current === key) {
+									onApplied(result, {
+										scope,
+										appliesTeam: liveAppliesTeam && !teamDirtyRef.current,
+										appliesFlow: liveAppliesFlow && !flowDirtyRef.current
+									});
 									setProposal((current) => current?.id === id ? {
 										...current,
 										status: "applied"
 									} : current);
 								}
 							});
-						}, { disabled: busy || dirty || ![
+						}), { disabled: busy || applyBlocked || !appliesTeam && !appliesFlow || ![
 							"ready",
 							"completed",
 							"succeeded",
@@ -8540,14 +11890,43 @@
 							}
 						});
 						const [helper, setHelper] = React.useState(false);
-						const [busy, setBusy] = React.useState(false);
+						const [busyAreas, setBusyAreas] = React.useState({});
+						const busyAreasRef = React.useRef({});
+						const busy = Boolean(busyAreas.app || busyAreas.teams || busyAreas.workflows || busyAreas.board || busyAreas.drawer || busyAreas.assistant);
 						const [error, setError] = React.useState("");
+						const [drawerError, setDrawerError] = React.useState("");
 						const [notice, setNotice] = React.useState("");
+						const [archiveMode, setArchiveMode] = React.useState(false);
+						const archiveModeRef = React.useRef(false);
 						const [teamRecord, setTeamRecord] = React.useState(null);
 						const [teamDirty, setTeamDirty] = React.useState(false);
+						const teamDirtyRef = React.useRef(false);
+						teamDirtyRef.current = teamDirty;
 						const [flowRecord, setFlowRecord] = React.useState(null);
 						const [flowDirty, setFlowDirty] = React.useState(false);
+						const flowDirtyRef = React.useRef(false);
+						flowDirtyRef.current = flowDirty;
 						const [itemRecord, setItemRecord] = React.useState(null);
+						const [confirmState, setConfirmState] = React.useState(null);
+						const [showArchivedTeams, setShowArchivedTeams] = React.useState(false);
+						const [undoArchiveInfo, setUndoArchiveInfo] = React.useState(null);
+						const [assistantState, setAssistantState] = React.useState({
+							prompt: "",
+							scope: "both",
+							proposal: null,
+							targetKey: "",
+							startedAt: 0
+						});
+						const [staleConflict, setStaleConflict] = React.useState(false);
+						React.useEffect(() => {
+							activeConfirmHandler = (opts) => new Promise((resolve) => setConfirmState({
+								...opts ?? {},
+								resolve
+							}));
+							return () => {
+								activeConfirmHandler = null;
+							};
+						}, []);
 						const [run, setRun] = React.useState(null);
 						const [storageIssue, setStorageIssue] = React.useState(null);
 						const [runActions, setRunActions] = React.useState(null);
@@ -8560,8 +11939,15 @@
 						const [pendingCommands, setPendingCommands] = React.useState([]);
 						const mounted = React.useRef(true);
 						const selectedRunId = React.useRef(null);
+						const openRunItemIdRef = React.useRef(null);
+						const openItemLatestRunRef = React.useRef(null);
+						const userPinnedHistoryRef = React.useRef(false);
 						const runRequest = React.useRef(0);
 						const catalogRequest = React.useRef(0);
+						const appErrorRef = React.useRef(null);
+						React.useEffect(() => {
+							if (error && tab !== "teams") appErrorRef.current?.scrollIntoView?.({ block: "nearest" });
+						}, [error, tab]);
 						React.useEffect(() => {
 							try {
 								window.localStorage.setItem("teamStudio.view", tab);
@@ -8575,6 +11961,7 @@
 							if (!targetId) return false;
 							const found = (teamsList ?? []).find((item) => item.id === targetId);
 							if (!found) return false;
+							if (teamDirtyRef.current && typeof globalThis.window?.confirm === "function" && !globalThis.window.confirm(t("discard"))) return false;
 							try {
 								window.localStorage.removeItem("teamStudio.focusDraftId");
 							} catch {}
@@ -8584,9 +11971,9 @@
 							setNotice(t("triageDraftFocusedNotice"));
 							return true;
 						}
-						async function reload() {
+						async function reload(opts = {}) {
 							const request = ++catalogRequest.current;
-							const value = await call("catalog");
+							const value = await call("catalog", opts?.includeArchived ?? archiveModeRef.current ? { includeArchived: true } : {});
 							if (value.readOnly || value.recoveryRequired) {
 								if (mounted.current && request === catalogRequest.current) {
 									setStorageIssue(value);
@@ -8611,20 +11998,46 @@
 							if (mounted.current && request === catalogRequest.current) {
 								setStorageIssue(null);
 								setData(next);
+								if (!(next.archivedItemCount > 0) && archiveModeRef.current) {
+									archiveModeRef.current = false;
+									setArchiveMode(false);
+								}
 								focused = applyFocusDraft(next.teams);
-								if (!focused) setTeamRecord((current) => current ?? (next.teams[0] ? clone(next.teams[0]) : {
-									revision: 0,
-									team: freshTeam(next)
-								}));
+								if (!focused) setTeamRecord((current) => {
+									if (!current) return next.teams[0] ? clone(next.teams[0]) : {
+										revision: 0,
+										team: freshTeam(next)
+									};
+									if (!teamDirtyRef.current && current.id) {
+										const updated = next.teams.find((t) => t.id === current.id);
+										if (updated && updated.revision !== current.revision) return clone(updated);
+									}
+									return current;
+								});
 								const preferredWorkflow = next.workflows.find((w) => ![
 									"builtin-coordination",
 									"builtin-development",
 									"builtin-self-test-flow"
 								].includes(w.id)) ?? next.workflows[0];
-								setFlowRecord((current) => current ?? (preferredWorkflow ? clone(preferredWorkflow) : {
-									revision: 0,
-									workflow: freshWorkflow()
-								}));
+								setFlowRecord((current) => {
+									if (!current) return preferredWorkflow ? clone(preferredWorkflow) : {
+										revision: 0,
+										workflow: freshWorkflow()
+									};
+									if (!flowDirtyRef.current && current.id) {
+										const updated = next.workflows.find((w) => w.id === current.id);
+										if (updated && updated.revision !== current.revision) return clone(updated);
+									}
+									return current;
+								});
+								if (selectedRunId.current && !userPinnedHistoryRef.current && openRunItemIdRef.current) {
+									const trackedIt = (next.items ?? []).find((it) => it.id === openRunItemIdRef.current);
+									const nextLatest = trackedIt ? trackedIt.activeRunId ?? trackedIt.history?.at(-1) : null;
+									if (nextLatest && nextLatest !== openItemLatestRunRef.current && nextLatest !== selectedRunId.current) {
+										openItemLatestRunRef.current = nextLatest;
+										openRun(nextLatest);
+									}
+								}
 							}
 							return {
 								...next,
@@ -8671,37 +12084,125 @@
 								window.removeEventListener("team-studio:open-tab", onOpenTab);
 							};
 						}, []);
-						async function work(fn) {
-							if (busy) return;
-							setBusy(true);
+						React.useEffect(() => {
+							const onKeyDown = (event) => {
+								if (confirmState || itemRecord || run) return;
+								if ((event.ctrlKey || event.metaKey) && String(event.key ?? "").toLowerCase() === "s") {
+									event.preventDefault();
+									if (tab === "teams") document.querySelector(".team-save-bar button.primary")?.click?.();
+									else if (tab === "workflows") document.querySelector(".tsn-page button.primary")?.click?.();
+									return;
+								}
+								const activeTag = document.activeElement?.tagName?.toUpperCase?.() ?? "";
+								if ([
+									"INPUT",
+									"TEXTAREA",
+									"SELECT"
+								].includes(activeTag) || document.activeElement?.isContentEditable) return;
+								if (tab === "board" && event.key === "/") {
+									event.preventDefault();
+									document.querySelector("[data-board-search]")?.focus?.();
+								} else if (tab === "board" && !event.ctrlKey && !event.metaKey && !event.altKey && String(event.key ?? "").toLowerCase() === "n") {
+									event.preventDefault();
+									if (!busy && data) openItemEditor({
+										revision: 0,
+										initialStatus: "backlog",
+										item: freshItem(data)
+									});
+								}
+							};
+							window.addEventListener("keydown", onKeyDown);
+							return () => window.removeEventListener("keydown", onKeyDown);
+						}, [
+							tab,
+							busy,
+							confirmState,
+							itemRecord,
+							run,
+							data
+						]);
+						async function workArea(areaKey, fn, entityKind = "") {
+							if (busyAreasRef.current[areaKey]) return;
+							busyAreasRef.current = {
+								...busyAreasRef.current,
+								[areaKey]: true
+							};
+							setBusyAreas(busyAreasRef.current);
 							setError("");
 							setNotice("");
+							setStaleConflict(false);
 							try {
 								const value = await fn();
 								if (mounted.current && typeof value === "string") setNotice(value);
 							} catch (reason) {
-								if (mounted.current) setError(humanError(reason));
+								if (mounted.current) {
+									const kind = entityKind || (areaKey === "teams" ? "team" : areaKey === "workflows" ? "workflow" : "item");
+									if (String(reason?.message ?? reason).includes("STALE_REVISION")) setStaleConflict(true);
+									setError(humanError(reason, kind));
+								}
 							} finally {
-								if (mounted.current) setBusy(false);
+								if (mounted.current) {
+									busyAreasRef.current = {
+										...busyAreasRef.current,
+										[areaKey]: false
+									};
+									setBusyAreas(busyAreasRef.current);
+								}
 							}
 						}
-						async function inspectRun(id, background = false) {
-							if (!background) selectedRunId.current = id;
+						const work = (fn, entityKind = "") => workArea(tab === "teams" ? "teams" : tab === "workflows" ? "workflows" : tab === "board" ? "board" : "app", fn, entityKind);
+						async function workDrawer(fn) {
+							if (busyAreasRef.current.drawer) return;
+							busyAreasRef.current = {
+								...busyAreasRef.current,
+								drawer: true
+							};
+							setBusyAreas(busyAreasRef.current);
+							setDrawerError("");
+							setNotice("");
+							setStaleConflict(false);
+							try {
+								const value = await fn();
+								if (mounted.current && typeof value === "string") setNotice(value);
+							} catch (reason) {
+								if (mounted.current) {
+									if (String(reason?.message ?? reason).includes("STALE_REVISION")) setStaleConflict(true);
+									setDrawerError(humanError(reason, run ? "run" : "item"));
+								}
+							} finally {
+								if (mounted.current) {
+									busyAreasRef.current = {
+										...busyAreasRef.current,
+										drawer: false
+									};
+									setBusyAreas(busyAreasRef.current);
+								}
+							}
+						}
+						async function fetchRun(id, { explicit = false } = {}) {
+							if (!id) return;
+							if (explicit) {
+								selectedRunId.current = id;
+								setDrawerError("");
+							} else if (selectedRunId.current !== id) return;
 							const request = ++runRequest.current;
 							const value = await call("run_status", { id });
+							if (!mounted.current || request !== runRequest.current || selectedRunId.current !== id) return;
 							if (value.readOnly || value.recoveryRequired) {
-								if (mounted.current && request === runRequest.current) {
-									setStorageIssue(value);
-									setRun(null);
-									setArtifacts([]);
-									setMessages([]);
-									setExecutions([]);
-								}
+								setStorageIssue(value);
+								setRun(null);
+								setArtifacts([]);
+								setMessages([]);
+								setExecutions([]);
 								return;
 							}
 							const current = value.run ?? value;
 							const availableArtifacts = value.artifacts ?? await call("artifacts", { runId: id });
 							if (!mounted.current || request !== runRequest.current || selectedRunId.current !== id) return;
+							if (explicit && current?.itemId) {
+								openRunItemIdRef.current = current.itemId;
+								if (!userPinnedHistoryRef.current) openItemLatestRunRef.current = current.id;
+							}
 							setStorageIssue(null);
 							setRun(current);
 							setRunActions(value.actions ?? null);
@@ -8710,26 +12211,36 @@
 							setMessages(value.messages ?? current.messages ?? (current.events ?? []).filter((event) => event.type === "message").map((event) => event.detail ?? event));
 							setArtifacts(Array.isArray(availableArtifacts) ? availableArtifacts : availableArtifacts.artifacts ?? []);
 						}
-						useStudioChanges(async () => {
-							await reload();
+						const openRun = (id) => fetchRun(id, { explicit: true });
+						const refreshSelectedRun = () => {
 							const id = selectedRunId.current;
-							if (id) await inspectRun(id, true);
+							return id ? fetchRun(id, { explicit: false }) : Promise.resolve();
+						};
+						const sseState = useStudioChanges(async () => {
+							await reload();
+							await refreshSelectedRun();
 						});
 						const loadTeam = (record) => {
 							if (teamDirty && !window.confirm(t("discard"))) return;
+							setError("");
+							setNotice("");
 							setTeamRecord(clone(record));
 							setTeamDirty(false);
 						};
 						const loadFlow = (record) => {
 							if (flowDirty && !window.confirm(t("discard"))) return;
+							setError("");
+							setNotice("");
 							setFlowRecord(clone(record));
 							setFlowDirty(false);
 						};
 						function library(kind) {
 							const isTeam = kind === "team";
+							const areaKey = isTeam ? "teams" : "workflows";
+							const libBusy = Boolean(busyAreas[areaKey]);
 							const rawValues = isTeam ? data.teams : data.workflows;
 							const current = isTeam ? teamRecord : flowRecord;
-							const values = isTeam ? rawValues : [...rawValues].filter((r) => r?.id !== "builtin-self-test-flow").sort((a, b) => {
+							const allValues = isTeam ? rawValues : [...rawValues].filter((r) => r?.id !== "builtin-self-test-flow").sort((a, b) => {
 								const aLegacy = ["builtin-coordination", "builtin-development"].includes(a?.id) ? 1 : 0;
 								const bLegacy = ["builtin-coordination", "builtin-development"].includes(b?.id) ? 1 : 0;
 								if (aLegacy !== bLegacy) return aLegacy - bLegacy;
@@ -8738,26 +12249,110 @@
 								return (ap ? PRESET_ORDER.indexOf(ap) : -1) - (bp ? PRESET_ORDER.indexOf(bp) : -1);
 							});
 							const revList = isTeam ? data.teamRevisions ?? [] : data.workflowRevisions ?? [];
-							return h("aside", { className: "card stack" }, h("div", { className: "row between" }, h("h2", { style: { margin: 0 } }, t(isTeam ? "teams" : "pipelinesTab")), button(`+ ${t("new")}`, () => isTeam ? loadTeam({
+							const isAllRevsArchived = (rec) => {
+								const revs = revList.filter((r) => r.draftId === rec.id);
+								return revs.length > 0 && revs.every((r) => Boolean(r.archived));
+							};
+							const archivedTeamCount = isTeam ? allValues.filter(isAllRevsArchived).length : 0;
+							const values = isTeam && !showArchivedTeams ? allValues.filter((rec) => !isAllRevsArchived(rec) || rec.id === current?.id) : allValues;
+							const isBuiltinDef = (id) => !id || id.startsWith("builtin-") || id.startsWith("helper-") || !isTeam && ([
+								"builtin-coordination",
+								"builtin-development",
+								"builtin-self-test-flow"
+							].includes(id) || Boolean(presetIdForDraftId(id)));
+							return h("aside", { className: "card stack" }, h("div", { className: "row between" }, h("h2", { style: { margin: 0 } }, t(isTeam ? "teams" : "pipelinesTab")), h("div", {
+								className: "row",
+								style: { gap: "6px" }
+							}, button(`+ ${t("new")}`, () => isTeam ? loadTeam({
 								revision: 0,
 								team: freshTeam(data)
 							}) : loadFlow({
 								revision: 0,
 								workflow: freshWorkflow()
-							}), { disabled: busy })), ...values.map((record) => {
-								const latestPub = revList.filter((rev) => rev.draftId === record.id).sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0))[0];
-								const name = (isTeam ? record.team : record.workflow).name || t("unnamedTeam");
-								return h("button", {
-									type: "button",
+							}), { disabled: libBusy }), isTeam && (data?.agentPresets ?? []).some((p) => String(p?.id ?? "").startsWith("gt-1c-")) && button(t("new1cTeamBtn"), () => loadTeam({
+								revision: 0,
+								team: build1cTeamTemplate(data, { isRu: t("lead") === "Координатор" })
+							}), {
+								disabled: libBusy,
+								className: "tsn-pill-btn",
+								"data-new-1c-team": "true"
+							}))), archivedTeamCount > 0 && h("label", {
+								className: "check small",
+								style: { margin: 0 }
+							}, h("input", {
+								type: "checkbox",
+								"data-show-archived-teams": "true",
+								checked: showArchivedTeams,
+								onChange: (e) => setShowArchivedTeams(e.target.checked)
+							}), `${t("showArchivedTeams")} (${archivedTeamCount})`), ...values.map((record) => {
+								const latestPub = revList.filter((rev) => rev.draftId === record.id && !rev.archived).sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0))[0] ?? revList.filter((rev) => rev.draftId === record.id).sort((a, b) => Number(b.revision ?? 0) - Number(a.revision ?? 0))[0];
+								const isRuLocale = t("lead") === "Координатор";
+								const name = isTeam ? record.team?.name || t("unnamedTeam") : localizedPipelineName(record, isRuLocale) || t("unnamedTeam");
+								const builtin = isBuiltinDef(record.id);
+								return h("div", {
 									key: record.id,
-									disabled: busy,
+									className: "tsn-library-row"
+								}, h("button", {
+									type: "button",
+									disabled: libBusy,
 									className: `list-button${current?.id === record.id ? " selected" : ""}`,
 									"aria-pressed": current?.id === record.id,
 									onClick: () => isTeam ? loadTeam(record) : loadFlow(record)
 								}, h("span", { style: {
 									overflow: "hidden",
 									textOverflow: "ellipsis"
-								} }, name), h("span", { className: latestPub ? "badge badge-ok" : "badge" }, latestPub ? `✓ v${latestPub.revision}` : `r${record.revision}`));
+								} }, name), h("span", { className: latestPub ? latestPub.archived ? "badge" : "badge badge-ok" : "badge" }, latestPub ? latestPub.archived ? t("archiveTeamLabel") : `✓ v${latestPub.revision}` : `r${record.revision}`)), button("⧉", () => workArea(areaKey, async () => {
+									const cloned = await call(isTeam ? "clone_team" : "clone_workflow", { id: record.id });
+									await reload();
+									if (isTeam) {
+										setTeamRecord(clone(cloned));
+										setTeamDirty(false);
+									} else {
+										setFlowRecord(clone(cloned));
+										setFlowDirty(false);
+									}
+									return t("saved");
+								}, isTeam ? "team" : "workflow"), {
+									disabled: libBusy,
+									className: "tsn-library-icon-btn",
+									title: t("cloneBtn"),
+									"aria-label": `${t("cloneBtn")}: ${name}`,
+									...isTeam ? current?.id === record.id ? { "data-clone-team": record.id } : { "data-clone-team-row": record.id } : current?.id === record.id ? { "data-clone-workflow": record.id } : { "data-clone-workflow-row": record.id }
+								}), !builtin && button("🗑", fireConfirm(async () => {
+									if (!await confirmAction({
+										title: t("deleteBtn"),
+										message: isTeam ? t("deleteTeamConfirm") : t("deleteWorkflowConfirm"),
+										danger: true
+									})) return;
+									return workArea(areaKey, async () => {
+										await call(isTeam ? "delete_team" : "delete_workflow", {
+											id: record.id,
+											expectedRevision: record.revision
+										});
+										const freshCat = await reload();
+										const remaining = (isTeam ? freshCat?.teams : freshCat?.workflows) ?? [];
+										if (current?.id === record.id) if (isTeam) {
+											setTeamRecord(remaining[0] ? clone(remaining[0]) : {
+												revision: 0,
+												team: freshTeam(freshCat)
+											});
+											setTeamDirty(false);
+										} else {
+											setFlowRecord(remaining[0] ? clone(remaining[0]) : {
+												revision: 0,
+												workflow: freshWorkflow()
+											});
+											setFlowDirty(false);
+										}
+										return t("deletedNotice");
+									}, isTeam ? "team" : "workflow");
+								}), {
+									disabled: libBusy,
+									className: "danger tsn-library-icon-btn",
+									title: t("deleteBtn"),
+									"aria-label": `${t("deleteBtn")}: ${name}`,
+									...isTeam ? current?.id === record.id ? { "data-delete-team": record.id } : { "data-delete-team-row": record.id } : current?.id === record.id ? { "data-delete-workflow": record.id } : { "data-delete-workflow-row": record.id }
+								}));
 							}));
 						}
 						function backToCard() {
@@ -8772,19 +12367,24 @@
 							}
 						}
 						function openItemEditor(record) {
-							setError("");
+							setDrawerError("");
 							returnFocus.current = document.activeElement;
 							itemDraftBaseline.current = JSON.stringify(record.item);
 							setItemRecord(record);
 						}
 						function closeItemEditor() {
 							if (itemRecord && JSON.stringify(itemRecord.item) !== itemDraftBaseline.current && !window.confirm(t("discard"))) return false;
+							setDrawerError("");
 							setItemRecord(null);
 							return true;
 						}
 						function closeRunDetails() {
 							selectedRunId.current = null;
+							openRunItemIdRef.current = null;
+							openItemLatestRunRef.current = null;
+							userPinnedHistoryRef.current = false;
 							runRequest.current++;
+							setDrawerError("");
 							setRun(null);
 						}
 						if (storageIssue) return h("div", { className: "tsn tsn-page" }, h("style", null, CSS), h(StorageUnavailable, {
@@ -8838,7 +12438,7 @@
 								await reload();
 								setSelectedItemId(matchedStudioItem.id);
 								setTab("board");
-								await inspectRun((started.run ?? started).id);
+								await openRun((started.run ?? started).id);
 								return t("dockCreated");
 							}) : hasExternalBoard && matchedBoardCard && boundTeamRevisionId && !matchedBoardCard.integrations?.["team-studio"]?.run?.active && matchedBoardCard.status !== "done" ? () => work(async () => {
 								await getBoardService()?.dispatch?.({
@@ -8859,9 +12459,10 @@
 							setRecord: setTeamRecord,
 							dirty: teamDirty,
 							setDirty: setTeamDirty,
-							busy,
-							work,
+							busy: Boolean(busyAreas.teams),
+							work: (fn) => workArea("teams", fn, "team"),
 							reload,
+							error,
 							linkedTask,
 							onOpenPipelines: () => {
 								setError("");
@@ -8891,8 +12492,8 @@
 							setRecord: setFlowRecord,
 							dirty: flowDirty,
 							setDirty: setFlowDirty,
-							busy,
-							work,
+							busy: Boolean(busyAreas.workflows),
+							work: (fn) => workArea("workflows", fn, "workflow"),
 							reload,
 							onError: setError,
 							renderRawDag: () => h(FlowEditor, {
@@ -8902,8 +12503,8 @@
 								setRecord: setFlowRecord,
 								dirty: flowDirty,
 								setDirty: setFlowDirty,
-								busy,
-								work,
+								busy: Boolean(busyAreas.workflows),
+								work: (fn) => workArea("workflows", fn, "workflow"),
 								reload,
 								onError: setError
 							}),
@@ -8913,221 +12514,405 @@
 								kind: "workflow"
 							})
 						}));
-						if (tab === "board") content = h("div", { className: "stack" }, h("div", { className: "row between" }, h("p", { className: "muted" }, t("boardHelp")), button(t("createItem"), () => openItemEditor({
-							revision: 0,
-							item: freshItem(data)
-						}), { disabled: busy })), h(DetailDrawer, {
-							open: !!itemRecord,
-							title: t("task"),
-							onClose: closeItemEditor,
-							returnFocus: backToCard
-						}, itemRecord && h(ItemEditor, {
-							key: itemRecord.id ?? "new-item",
-							data,
-							record: itemRecord,
-							setRecord: setItemRecord,
-							busy,
-							work,
-							reload,
-							error,
-							onClose: closeItemEditor,
-							onSaved: () => setItemRecord(null),
-							onOpenDraft: (draft) => {
-								if (draft?.team) {
-									setTeamRecord(clone(draft));
-									setTeamDirty(false);
+						if (tab === "board") {
+							const rawStudioItems = (data.items ?? []).filter((it) => !it.externalTaskId);
+							const archivedList = (data.archivedItems ?? []).filter((it) => !it.externalTaskId);
+							const seenItemIds = new Set(rawStudioItems.map((it) => it.id));
+							const studioItems = [...rawStudioItems, ...archivedList.filter((it) => !seenItemIds.has(it.id))];
+							const externalItemIds = new Set((data.items ?? []).filter((it) => it.externalTaskId).map((it) => it.id));
+							const studioRuns = (data.runs ?? []).filter((r) => !externalItemIds.has(r.itemId) && !r.snapshot?.item?.externalTaskId);
+							const archivedIds = new Set(studioItems.filter((it) => it.archivedAt).map((it) => it.id));
+							const effectiveArchive = archiveMode && archivedIds.size > 0;
+							const visibleRuns = studioRuns.filter((r) => effectiveArchive ? archivedIds.has(r.itemId) : !archivedIds.has(r.itemId)).slice(0, 30);
+							const boardBusy = Boolean(busyAreas.board);
+							const drawerBusy = Boolean(busyAreas.drawer);
+							content = h("div", { className: "stack" }, h("div", { className: "row between" }, h("p", { className: "muted" }, t("boardHelp")), button(t("createItem"), () => openItemEditor({
+								revision: 0,
+								initialStatus: "backlog",
+								item: freshItem(data)
+							}), { disabled: boardBusy })), h(DetailDrawer, {
+								open: !!itemRecord,
+								title: itemRecord?.id ? itemRecord.item?.title || t("task") : t("createItem"),
+								onClose: closeItemEditor,
+								returnFocus: backToCard
+							}, itemRecord && h(ItemEditor, {
+								key: itemRecord.id ?? "new-item",
+								data,
+								record: itemRecord,
+								setRecord: setItemRecord,
+								busy: drawerBusy,
+								work: workDrawer,
+								reload,
+								error: drawerError,
+								embeddedInDrawer: true,
+								onClose: closeItemEditor,
+								onItemPersisted: (saved) => {
+									itemDraftBaseline.current = JSON.stringify(cleanItem(saved));
+								},
+								onSaved: () => {
+									setDrawerError("");
+									setItemRecord(null);
+								},
+								onStarted: async (startedRun) => {
+									setDrawerError("");
+									setItemRecord(null);
+									if (startedRun?.id) await openRun(startedRun.id);
+								},
+								onOpenDraft: (draft) => {
+									if (teamDirty && typeof globalThis.window?.confirm === "function" && !globalThis.window.confirm(t("discard"))) return;
+									if (draft?.team) {
+										setTeamRecord(clone(draft));
+										setTeamDirty(false);
+									}
+									setDrawerError("");
+									setItemRecord(null);
+									setTab("teams");
 								}
-								setItemRecord(null);
-								setTab("teams");
-							}
-						})), h(TaskBoard, {
-							items: data.items,
-							runs: data.runs,
-							teamRevisions: data.teamRevisions,
-							workflowRevisions: data.workflowRevisions,
-							actionsByItem: data.itemActions,
-							pendingCommandRunIds: data.pendingCommandRunIds ?? [],
-							waitingChatByItem: data.waitingChatByItem ?? {},
-							activeChatByItem: data.activeChatByItem ?? {},
-							busy,
-							selectedItemId,
-							onMove: async (payload) => {
-								setError("");
-								let failure;
-								try {
-									await call("move_item", payload);
-								} catch (error) {
-									failure = error;
-								}
-								try {
-									await reload();
-								} catch (error) {
-									failure ??= error;
-								}
-								if (failure) throw new Error(humanError(failure));
-							},
-							onEdit: (item) => {
-								setSelectedItemId(item.id);
-								openItemEditor({
-									id: item.id,
-									revision: item.revision,
-									item: cleanItem(item)
-								});
-							},
-							onClone: (item) => {
-								setSelectedItemId(item.id);
-								openItemEditor({
-									revision: 0,
-									sourceTitle: item.title,
-									item: prefillItemFrom(item, data)
-								});
-							},
-							onStart: (item) => work(async () => {
-								returnFocus.current = document.activeElement;
-								setSelectedItemId(item.id);
-								const started = await call("start_item", {
-									id: item.id,
-									expectedRevision: item.revision,
-									idempotencyKey: identifier("start")
-								});
-								await reload();
-								await inspectRun((started.run ?? started).id);
-							}),
-							onContinue: (item, opts = {}) => work(async () => {
-								returnFocus.current = document.activeElement;
-								setSelectedItemId(item.id);
-								const continued = await call("continue_item", {
-									id: item.id,
-									expectedRevision: item.revision,
-									adoptChatTurn: opts?.adoptChatTurn === true,
-									idempotencyKey: identifier("continue")
-								});
-								await reload();
-								const nextRunId = (continued?.run ?? continued)?.id;
-								if (nextRunId) await inspectRun(nextRunId);
-							}),
-							onInspect: (item) => {
-								returnFocus.current = document.activeElement;
-								setSelectedItemId(item.id);
-								return work(() => inspectRun(item.activeRunId ?? item.history.at(-1)));
-							},
-							onAccept: (item) => work(async () => {
-								await call("accept_item", {
-									id: item.id,
-									expectedRevision: item.revision,
-									runId: item.history.at(-1)
-								});
-								await reload();
-								if (run) await inspectRun(run.id);
-							}),
-							onUpgradeTeam: (item, latestRev) => work(async () => {
-								await call("save_item", {
-									id: item.id,
-									expectedRevision: item.revision,
-									item: cleanItem({
-										...item,
-										teamRevisionId: latestRev.id
-									})
-								});
-								await reload();
-								return t("saved");
-							}),
-							onOpenSession: openSession
-						}), h(DetailDrawer, {
-							open: !!run,
-							title: run?.snapshot?.item?.title ?? t("run"),
-							onClose: closeRunDetails,
-							returnFocus: backToCard
-						}, run && h(React.Fragment, null, error && h("p", {
-							className: "error",
-							role: "alert"
-						}, error), h(RunViewer, {
-							key: run.id,
-							record: run,
-							artifacts,
-							messages,
-							executions,
-							pendingCommands,
-							actions: runActions,
-							busy,
-							work,
-							refresh: async () => {
-								await inspectRun(run.id, true);
-								await reload();
-							},
-							onClose: closeRunDetails,
-							onOpenSession: openSession,
-							onCloneItem: () => {
-								const src = (data.items ?? []).find((it) => it.id === run.itemId) ?? run.snapshot?.item;
-								if (!src) return;
-								closeRunDetails();
-								openItemEditor({
-									revision: 0,
-									sourceTitle: src.title,
-									item: prefillItemFrom(src, data)
-								});
-							},
-							onMoveItem: async (nextStatus) => {
-								const curItem = (data.items ?? []).find((it) => it.id === run.itemId);
-								if (!curItem) return;
-								const moved = await call("move_item", {
-									id: curItem.id,
-									expectedRevision: curItem.revision,
-									status: nextStatus
-								});
-								await reload();
-								if (nextStatus === "backlog") {
-									setNotice(t("returnedToBacklogNotice"));
-									closeRunDetails();
-									return;
-								}
-								if (moved?.triggeredRunId) await inspectRun(moved.triggeredRunId, true);
-								else if (moved?.activeRunId) await inspectRun(moved.activeRunId, true);
-								else await inspectRun(run.id, true);
-							},
-							onStopAndBacklog: async () => {
-								await callRunControl(call, "stop_run", run);
-								const freshIt = ((await reload())?.items ?? []).find((it) => it.id === run.itemId);
-								if (freshIt && !freshIt.activeRunId && freshIt.status !== "backlog") {
-									await call("move_item", {
-										id: freshIt.id,
-										expectedRevision: freshIt.revision,
-										status: "backlog"
+							})), h(TaskBoard, {
+								items: studioItems,
+								runs: studioRuns,
+								teamRevisions: data.teamRevisions,
+								workflowRevisions: data.workflowRevisions,
+								actionsByItem: data.itemActions,
+								pendingCommandRunIds: data.pendingCommandRunIds ?? [],
+								waitingChatByItem: data.waitingChatByItem ?? {},
+								activeChatByItem: data.activeChatByItem ?? {},
+								busy: boardBusy,
+								selectedItemId,
+								boardLayouts: data.boardLayouts ?? {},
+								boardSettings: data.boardSettings ?? {},
+								archivedCount: data.archivedItemCount,
+								undoArchiveInfo,
+								onConfirm: confirmAction,
+								onArchiveChange: (nextArch) => {
+									const nextBool = Boolean(nextArch);
+									archiveModeRef.current = nextBool;
+									setArchiveMode(nextBool);
+									if (nextBool) reload({ includeArchived: true }).catch(() => {});
+								},
+								onSaveLayout: async ({ scope, layout, expectedRevision }) => {
+									await call("save_board_layout", {
+										scope,
+										layout,
+										...expectedRevision !== void 0 ? { expectedRevision } : {}
 									});
 									await reload();
-								}
-								setNotice(t("returnedToBacklogNotice"));
-								closeRunDetails();
-							},
-							item: (data.items ?? []).find((it) => it.id === run.itemId) ?? null,
-							itemActions: data.itemActions?.[run.itemId] ?? null,
-							waitingChat: data.waitingChatByItem?.[run.itemId] ?? null,
-							onRunUpdated: async (nextRun) => {
-								await reload();
-								if (nextRun?.id) await inspectRun(nextRun.id, true);
-							},
-							...buildFixRouteProps(run, data, reload, inspectRun)
-						}))), h("section", { className: "card" }, h("h3", null, t("run")), ...data.runs.slice(0, 30).map((record) => button(`${record.snapshot?.item?.title ?? record.id} · ${status(record.status)}`, () => work(() => inspectRun(record.id)), {
-							key: record.id,
-							disabled: busy,
-							className: "list-button"
-						}))));
+								},
+								onSaveSettings: async (settings) => {
+									await call("save_board_settings", { settings });
+									await reload();
+								},
+								onQuickAdd: async ({ title }) => {
+									const defaultCwd = data?.workspaces?.[0]?.path || data?.items?.[0]?.cwd || "/";
+									await call("save_item", {
+										expectedRevision: 0,
+										item: {
+											title: String(title ?? "").trim().slice(0, 160),
+											description: String(title ?? "").trim(),
+											criteria: t("lead") === "Координатор" ? "По описанию задачи." : "Per task description.",
+											cwd: defaultCwd,
+											teamRevisionId: null,
+											context: {
+												text: "",
+												files: []
+											},
+											priority: 5
+										}
+									});
+									await reload();
+								},
+								onBulkArchiveDone: () => workArea("board", async () => {
+									const res = await preserveActivePanelDuring(() => call("archive_done_items", {}));
+									const list = Array.isArray(res?.items) ? res.items : Array.isArray(res?.archived) ? res.archived : [];
+									if (list.length > 0) setUndoArchiveInfo({
+										ids: list.map((it) => ({
+											id: it.id,
+											expectedRevision: it.revision
+										})),
+										label: String(list.length)
+									});
+									if (run && list.some((it) => it.id === run.itemId)) closeRunDetails();
+									await reload();
+									return t("archivedNotice");
+								}, "item"),
+								onClearArchive: () => workArea("board", async () => {
+									await call("clear_archive", {});
+									setUndoArchiveInfo(null);
+									if (run && archivedIds.has(run.itemId)) closeRunDetails();
+									await reload();
+									return t("deletedNotice");
+								}, "item"),
+								onCancelItem: (item) => workArea("board", async () => {
+									await call("cancel_item", {
+										id: item.id,
+										expectedRevision: item.revision
+									});
+									await reload();
+									if (selectedRunId.current) await refreshSelectedRun();
+									return t("status_cancelled");
+								}, "item"),
+								onUndoArchive: () => workArea("board", async () => {
+									const info = undoArchiveInfo;
+									if (!info?.ids?.length) return;
+									for (const entry of info.ids) await call("restore_item", {
+										id: entry.id,
+										expectedRevision: entry.expectedRevision
+									});
+									setUndoArchiveInfo(null);
+									await reload();
+									return t("restoredNotice");
+								}, "item"),
+								onArchiveItem: (item) => workArea("board", async () => {
+									const archived = await preserveActivePanelDuring(() => call("archive_item", {
+										id: item.id,
+										expectedRevision: item.revision
+									}));
+									setUndoArchiveInfo({
+										ids: [{
+											id: item.id,
+											expectedRevision: archived?.revision ?? item.revision + 1
+										}],
+										label: item.title
+									});
+									if (run?.itemId === item.id) closeRunDetails();
+									await reload();
+									return t("archivedNotice");
+								}, "item"),
+								onDeleteItem: (item) => workArea("board", async () => {
+									await preserveActivePanelDuring(() => call("delete_item", {
+										id: item.id,
+										expectedRevision: item.revision
+									}));
+									if (run?.itemId === item.id) closeRunDetails();
+									await reload();
+									return t("deletedNotice");
+								}, "item"),
+								onRestoreArchive: (item) => workArea("board", async () => {
+									await call("restore_item", {
+										id: item.id,
+										expectedRevision: item.revision
+									});
+									setUndoArchiveInfo(null);
+									await reload();
+									return t("restoredNotice");
+								}, "item"),
+								onMove: async (payload) => {
+									setError("");
+									let failure;
+									try {
+										await call("move_item", payload);
+									} catch (error) {
+										failure = error;
+									}
+									try {
+										await reload();
+									} catch (error) {
+										failure ??= error;
+									}
+									if (failure) throw new Error(humanError(failure, "move"));
+								},
+								onEdit: (item) => {
+									setSelectedItemId(item.id);
+									openItemEditor({
+										id: item.id,
+										revision: item.revision,
+										initialStatus: item.status,
+										item: cleanItem(item)
+									});
+								},
+								onClone: (item) => {
+									setSelectedItemId(item.id);
+									openItemEditor({
+										revision: 0,
+										initialStatus: "backlog",
+										sourceTitle: item.title,
+										item: prefillItemFrom(item, data)
+									});
+								},
+								onStart: (item) => workArea("board", async () => {
+									returnFocus.current = document.activeElement;
+									setSelectedItemId(item.id);
+									const started = await call("start_item", {
+										id: item.id,
+										expectedRevision: item.revision,
+										idempotencyKey: identifier("start")
+									});
+									await reload();
+									await openRun((started.run ?? started).id);
+								}, "item"),
+								onContinue: (item, opts = {}) => workArea("board", async () => {
+									returnFocus.current = document.activeElement;
+									setSelectedItemId(item.id);
+									const continued = await call("continue_item", {
+										id: item.id,
+										expectedRevision: item.revision,
+										adoptChatTurn: opts?.adoptChatTurn === true,
+										idempotencyKey: identifier("continue")
+									});
+									await reload();
+									const nextRunId = (continued?.run ?? continued)?.id;
+									if (nextRunId) await openRun(nextRunId);
+								}, "item"),
+								onInspect: (item, targetRun) => {
+									returnFocus.current = document.activeElement;
+									setSelectedItemId(item.id);
+									userPinnedHistoryRef.current = false;
+									return workArea("board", () => openRun(targetRun?.id ?? item.activeRunId ?? item.history.at(-1)), "run");
+								},
+								onAccept: (item) => workArea("board", async () => {
+									const accepted = await preserveActivePanelDuring(() => call("accept_item", {
+										id: item.id,
+										expectedRevision: item.revision,
+										runId: item.history.at(-1)
+									}));
+									await reload();
+									if (selectedRunId.current) await refreshSelectedRun();
+									if (accepted?.worktreeState?.cleanupResult && !accepted.worktreeState.cleanupResult.ok) return t("cleanupFailedNotice");
+									return t("acceptedNotice");
+								}, "item"),
+								onUpgradeTeam: (item, latestRev) => workArea("board", async () => {
+									await call("save_item", {
+										id: item.id,
+										expectedRevision: item.revision,
+										item: cleanItem({
+											...item,
+											teamRevisionId: latestRev.id
+										})
+									});
+									await reload();
+									return t("saved");
+								}, "item"),
+								onOpenSession: openSession
+							}), h(DetailDrawer, {
+								open: !!run,
+								title: run?.snapshot?.item?.title ?? t("run"),
+								onClose: closeRunDetails,
+								returnFocus: backToCard
+							}, run && h(React.Fragment, null, drawerError && h("p", {
+								className: "error",
+								role: "alert"
+							}, drawerError), h(RunViewer, {
+								key: run.id,
+								record: run,
+								artifacts,
+								messages,
+								executions,
+								pendingCommands,
+								actions: runActions,
+								busy: drawerBusy,
+								work: workDrawer,
+								embeddedInDrawer: true,
+								onConfirm: confirmAction,
+								itemRuns: studioRuns.filter((r) => r.itemId === run.itemId).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)),
+								onSelectRun: (rid) => {
+									const curIt = studioItems.find((it) => it.id === run.itemId);
+									const latestForIt = curIt ? curIt.activeRunId ?? curIt.history?.at(-1) : null;
+									userPinnedHistoryRef.current = Boolean(latestForIt && rid !== latestForIt);
+									return workDrawer(() => openRun(rid));
+								},
+								onCancelItem: async (it) => {
+									await call("cancel_item", {
+										id: it.id,
+										expectedRevision: it.revision
+									});
+									await reload();
+									await refreshSelectedRun();
+									return t("status_cancelled");
+								},
+								refresh: async () => {
+									await refreshSelectedRun();
+									await reload();
+								},
+								onClose: closeRunDetails,
+								onOpenSession: openSession,
+								onCloneItem: () => {
+									const src = studioItems.find((it) => it.id === run.itemId) ?? run.snapshot?.item;
+									if (!src) return;
+									closeRunDetails();
+									openItemEditor({
+										revision: 0,
+										initialStatus: "backlog",
+										sourceTitle: src.title,
+										item: prefillItemFrom(src, data)
+									});
+								},
+								onMoveItem: async (nextStatus) => {
+									const curItem = studioItems.find((it) => it.id === run.itemId);
+									if (!curItem) return;
+									const moved = await call("move_item", {
+										id: curItem.id,
+										expectedRevision: curItem.revision,
+										status: nextStatus
+									});
+									await reload();
+									if (nextStatus === "backlog") {
+										setNotice(t("returnedToBacklogNotice"));
+										closeRunDetails();
+										return;
+									}
+									const movedRunId = moved?.triggeredRunId ?? moved?.activeRunId;
+									if (movedRunId) await openRun(movedRunId);
+									else await refreshSelectedRun();
+								},
+								onStopAndBacklog: async () => {
+									await callRunControl(call, "stop_run", run);
+									let freshCat = await reload();
+									let freshIt = (freshCat?.items ?? []).find((it) => it.id === run.itemId);
+									if (freshIt && !freshIt.activeRunId && freshIt.status !== "backlog") {
+										await call("move_item", {
+											id: freshIt.id,
+											expectedRevision: freshIt.revision,
+											status: "backlog"
+										});
+										freshCat = await reload();
+										freshIt = (freshCat?.items ?? []).find((it) => it.id === run.itemId);
+									}
+									if (!freshIt || freshIt.activeRunId || freshIt.status !== "backlog") throw new Error(t("action_RUN_NOT_STOPPABLE"));
+									setNotice(t("returnedToBacklogNotice"));
+									closeRunDetails();
+								},
+								item: studioItems.find((it) => it.id === run.itemId) ?? null,
+								itemActions: data.itemActions?.[run.itemId] ?? null,
+								waitingChat: data.waitingChatByItem?.[run.itemId] ?? null,
+								onRunUpdated: async (nextRun) => {
+									await reload();
+									const nextId = nextRun?.run?.id ?? nextRun?.id;
+									if (nextId) await openRun(nextId);
+									else await refreshSelectedRun();
+								},
+								...buildFixRouteProps(run, data, reload, openRun)
+							}))), visibleRuns.length > 0 && h("section", { className: "card" }, h("h3", null, t("run")), ...visibleRuns.map((record) => button(`${record.snapshot?.item?.title ?? record.id} · ${status(record.status)}`, () => workArea("board", () => openRun(record.id), "run"), {
+								key: record.id,
+								disabled: boardBusy,
+								className: "list-button"
+							}))));
+						}
+						const visibleTabs = [
+							"teams",
+							"workflows",
+							"board"
+						];
+						const sseBadgeCls = sseState.status === "error" || sseState.lastError ? "badge badge-danger" : sseState.status === "connected" ? "badge badge-ok" : sseState.status === "polling" ? "badge badge-info" : "badge badge-warn";
+						const sseTimeLabel = sseState.lastSyncedAt ? ` · ${new Date(sseState.lastSyncedAt).toLocaleTimeString()}` : "";
+						const sseBadgeLabel = sseState.status === "error" || sseState.lastError ? t("sseError") : sseState.status === "connected" ? `${t("sseLive")}${sseTimeLabel}` : sseState.status === "polling" ? `${t("ssePolling")}${sseTimeLabel}` : t(sseState.status === "connecting" ? "sseConnecting" : "sseReconnecting");
 						return h("div", {
 							className: "tsn tsn-page",
 							"data-build": buildId
-						}, h("style", null, CSS), h("div", { className: "tsn-wrap stack" }, h("header", { className: "card row between" }, h("div", null, h("div", { className: "row" }, h("h1", null, t("title")), h("span", { className: "badge badge-info" }, "Studio 2.0")), h("p", {
+						}, h("style", null, CSS), h("div", { className: "tsn-wrap stack" }, h("header", { className: "card row between" }, h("div", null, h("div", { className: "row" }, h("h1", null, t("title")), h("span", { className: "badge badge-info" }, data?.version || "0.2.6"), h("span", {
+							className: sseBadgeCls,
+							"data-sse-status": sseState.status,
+							"data-last-synced": sseState.lastSyncedAt ?? "",
+							title: sseState.lastError || ""
+						}, sseBadgeLabel)), h("p", {
 							className: "small muted",
 							style: { margin: "2px 0 0" }
 						}, t("localOnly"))), h("div", { className: "row" }, h("nav", {
 							className: "tabs",
 							"aria-label": t("title")
-						}, ...[
-							"teams",
-							"workflows",
-							"board"
-						].map((value) => button(value === "workflows" ? t("pipelinesTab") : t(value), () => {
+						}, ...visibleTabs.map((value) => button(value === "workflows" ? t("pipelinesTab") : t(value), () => {
 							setError("");
 							setNotice("");
+							setStaleConflict(false);
 							setTab(value);
 						}, {
 							key: value,
@@ -9136,33 +12921,48 @@
 						}))), hasExternalBoard && button(t("openTaskBoard"), openBoardPanel, {
 							key: "task-board-link",
 							className: "primary"
-						}), button(t("helper"), () => setHelper(!helper), { "aria-pressed": helper }), button(t("refresh"), () => work(reload), { disabled: busy }))), error && h("div", {
+						}), button(t("helper"), () => setHelper(!helper), { "aria-pressed": helper }), button(t("refresh"), () => workArea("app", async () => {
+							await reload();
+							await refreshSelectedRun();
+							sseState.markSynced?.();
+						}), { disabled: Boolean(busyAreas.app) }))), tab !== "teams" && error && h("div", {
+							ref: appErrorRef,
 							role: "alert",
-							className: "card error"
-						}, error), notice && h("div", {
+							className: "card error row between"
+						}, h("span", null, error), staleConflict && button(t("staleConflictRefreshBtn"), () => workArea("app", async () => {
+							await reload();
+							await refreshSelectedRun();
+						}), { className: "tsn-pill-btn" })), notice && h("div", {
 							role: "status",
 							className: "success"
 						}, notice), h("div", { className: helper ? "workspace" : "" }, content, helper && h(Assistant, {
 							teamRecord,
 							flowRecord,
-							busy,
-							work,
+							busy: Boolean(busyAreas.assistant),
+							work: (fn) => workArea("assistant", fn, "assistant"),
 							reload,
-							dirty: teamDirty || flowDirty,
-							onApplied: (result) => {
+							onConfirm: confirmAction,
+							assistantState,
+							setAssistantState,
+							teamDirty,
+							flowDirty,
+							onApplied: (result, meta = {}) => {
 								const nextTeam = result.teamDraft ?? result.team;
 								const nextFlow = result.workflowDraft ?? result.workflow;
-								if (nextTeam?.team) {
+								if (nextTeam?.team && meta.appliesTeam !== false && !teamDirtyRef.current) {
 									setTeamRecord(nextTeam);
 									setTeamDirty(false);
 								}
-								if (nextFlow?.workflow) {
+								if (nextFlow?.workflow && meta.appliesFlow !== false && !flowDirtyRef.current) {
 									setFlowRecord(nextFlow);
 									setFlowDirty(false);
 								}
 								setNotice(t("saved"));
 							}
-						}))));
+						}))), h(ConfirmDialog, {
+							state: confirmState,
+							onResolve: setConfirmState
+						}));
 					}
 					function Dock(props) {
 						useLocale();
@@ -9176,6 +12976,8 @@
 								workflowRevisionId: typeof saved?.workflowRevisionId === "string" ? saved.workflowRevisionId : "",
 								pipelineId: typeof saved?.pipelineId === "string" && saved.pipelineId ? saved.pipelineId : "preset:quick",
 								columnStatus: saved?.columnStatus === "backlog" ? "backlog" : "todo",
+								kanbanCol: typeof saved?.kanbanCol === "string" ? saved.kanbanCol : "",
+								boardTarget: saved?.boardTarget === "studio" ? "studio" : "taskBoard",
 								policy: saved?.policy === "auto" ? "auto" : "review",
 								task: typeof saved?.task === "string" ? saved.task : "",
 								cwd: typeof saved?.cwd === "string" ? saved.cwd : "",
@@ -9193,7 +12995,8 @@
 						const initRef = React.useRef(null);
 						if (!initRef.current) initRef.current = initialDraftState(sessionId);
 						const initState = initRef.current;
-						const [open, setOpen] = React.useState(initState.open);
+						const normalizeDockCwd = (v) => String(v ?? "").trim().replace(/[\\/]+$/, "").replace(/\\/g, "/").toLowerCase();
+						const [open, setOpen] = React.useState(Boolean(props.defaultOpen || initState.open));
 						const [data, setData] = React.useState({
 							teamRevisions: [],
 							workflowRevisions: [],
@@ -9204,8 +13007,15 @@
 						const [workflowRevisionId, setFlow] = React.useState(initState.workflowRevisionId);
 						const [pipelineId, setPipelineId] = React.useState(initState.pipelineId);
 						const [columnStatus, setColumnStatus] = React.useState(initState.columnStatus);
-						const [kanbanCol, setKanbanCol] = React.useState("");
+						const [kanbanCol, setKanbanCol] = React.useState(initState.kanbanCol);
+						const [dockBoardTarget, setDockBoardTarget] = React.useState(initState.boardTarget);
 						const [policy, setPolicy] = React.useState(initState.policy);
+						const [draftSaveError, setDraftSaveError] = React.useState(false);
+						const [dockConfirmState, setDockConfirmState] = React.useState(null);
+						const dockConfirmAction = (opts) => new Promise((resolve) => setDockConfirmState({
+							...opts ?? {},
+							resolve
+						}));
 						const [task, setTask] = React.useState(initState.task);
 						const [cwd, setCwd] = React.useState(initState.cwd);
 						const [workspaceTitle, setWorkspaceTitle] = React.useState("");
@@ -9233,12 +13043,21 @@
 						const [view, setView] = React.useState(null);
 						const mounted = React.useRef(true);
 						const selectedRunId = React.useRef(null);
+						React.useRef(null);
+						React.useRef(null);
+						React.useRef(false);
 						const runRequest = React.useRef(0);
 						const catalogRequest = React.useRef(0);
 						const workspaceRequest = React.useRef(0);
 						const manualCwdRef = React.useRef(initState.manualCwd);
+						const triageReqRef = React.useRef(0);
+						const triageAbortRef = React.useRef(null);
+						const pendingItemRevRef = React.useRef(0);
+						const latestSessionRef = React.useRef(sessionId);
+						latestSessionRef.current = sessionId;
 						const prevSessionRef = React.useRef(sessionId);
 						const hydratedSessionRef = React.useRef(sessionId);
+						const prevGitCwdRef = React.useRef(normalizeDockCwd(initState.cwd));
 						const latestDraftRef = React.useRef({
 							task,
 							criteria,
@@ -9259,12 +13078,14 @@
 							mounted.current = true;
 							return () => {
 								mounted.current = false;
+								triageAbortRef.current?.abort?.();
 							};
 						}, []);
 						async function load() {
+							const sentSid = sessionId;
 							const request = ++catalogRequest.current;
 							const value = await call("catalog");
-							if (mounted.current && request === catalogRequest.current) {
+							if (mounted.current && request === catalogRequest.current && latestSessionRef.current === sentSid) {
 								const revs = [...value.teamRevisions ?? value.revisions ?? []].sort(compareTeamRevs);
 								const wfRevs = value.workflowRevisions ?? [];
 								setData({
@@ -9282,7 +13103,10 @@
 								}));
 								const cur = latestDraftRef.current;
 								const linkedItem = cur.pendingItemId ? (value.items ?? []).find((it) => it.id === cur.pendingItemId) : null;
-								if (cur.pendingItemId && (!linkedItem || linkedItem.activeRunId || !["backlog", "ready"].includes(linkedItem.status))) setPendingItemId("");
+								if (cur.pendingItemId) if (!linkedItem || linkedItem.activeRunId || linkedItem.archivedAt || ["review", "done"].includes(linkedItem.status)) {
+									setPendingItemId("");
+									pendingItemRevRef.current = 0;
+								} else pendingItemRevRef.current = linkedItem.revision;
 								if (cur.pendingCardId) {
 									const linkedCard = (getBoardService()?.snapshot?.()?.tasks ?? []).find((c) => c.id === cur.pendingCardId);
 									if (!linkedCard || linkedCard.archivedAt || !["backlog", "todo"].includes(linkedCard.status)) setPendingCardId("");
@@ -9310,23 +13134,25 @@
 											verdict: "match",
 											recommendedTeamId: publishedNew.id,
 											missingCapabilities: [],
-											summary: `Опубликована новая команда «${publishedNew.team?.name ?? ""} · v${publishedNew.revision}». Можно подтверждать запуск.`
+											summary: `${t("triagePublishedReady")} «${publishedNew.team?.name ?? ""} · v${publishedNew.revision}». ${t("canConfirmStart")}`
 										} : null);
 										return;
 									}
 								}
 								if (linkedItem?.teamRevisionId && revs.some((r) => r.id === linkedItem.teamRevisionId)) {
 									setTeam(linkedItem.teamRevisionId);
-									return;
+									return value;
 								}
 								setTeam((current) => current === "" && cur.pendingItemId ? "" : current && revs.some((r) => r.id === current) ? current : revs[0]?.id || "");
 							}
+							return value;
 						}
 						async function loadWorkspace() {
+							const sentSid = sessionId;
 							const request = ++workspaceRequest.current;
 							try {
-								const ws = await call("session_workspace", { sessionId: sessionId ?? "" });
-								if (mounted.current && request === workspaceRequest.current) {
+								const ws = await call("session_workspace", { sessionId: sentSid ?? "" });
+								if (mounted.current && request === workspaceRequest.current && latestSessionRef.current === sentSid) {
 									setWorkspaceTitle(ws?.title ?? "");
 									setWsInfo((cur) => ({
 										workspaces: Array.isArray(ws?.workspaces) && ws.workspaces.length ? ws.workspaces : cur.workspaces,
@@ -9336,8 +13162,10 @@
 								}
 							} catch {}
 						}
-						async function inspect(id, background = false) {
-							if (!background) selectedRunId.current = id;
+						async function fetchRun(id, { explicit = false } = {}) {
+							if (!id) return;
+							if (explicit) selectedRunId.current = id;
+							else if (selectedRunId.current !== id) return;
 							const request = ++runRequest.current;
 							const value = await call("run_status", { id });
 							if (mounted.current && request === runRequest.current && selectedRunId.current === id) setView(value.readOnly || value.recoveryRequired ? value : value.run ? value : {
@@ -9348,15 +13176,25 @@
 								pendingCommands: []
 							});
 						}
-						useStudioChanges(async () => {
-							await load();
+						const openRun = (id) => fetchRun(id, { explicit: true });
+						const refreshSelectedRun = () => {
 							const id = selectedRunId.current;
-							if (id) await inspect(id, true);
+							return id ? fetchRun(id, { explicit: false }) : Promise.resolve();
+						};
+						const dockSync = useStudioChanges(async () => {
+							await load();
+							await refreshSelectedRun();
 						}, open);
 						React.useEffect(() => {
 							if (prevSessionRef.current === sessionId) return;
 							prevSessionRef.current = sessionId;
 							hydratedSessionRef.current = "__SWITCHING__";
+							triageReqRef.current += 1;
+							triageAbortRef.current?.abort?.();
+							triageAbortRef.current = null;
+							catalogRequest.current += 1;
+							workspaceRequest.current += 1;
+							pendingItemRevRef.current = 0;
 							const next = initialDraftState(sessionId);
 							setOpen(next.open);
 							setTask(next.task);
@@ -9373,12 +13211,15 @@
 							setPendingItemId(next.pendingItemId);
 							setPendingCardId(next.pendingCardId);
 							manualCwdRef.current = next.manualCwd;
+							prevGitCwdRef.current = normalizeDockCwd(next.cwd);
 							setTeam(next.teamRevisionId);
 							setFlow(next.workflowRevisionId);
 							setPipelineId(next.pipelineId);
 							setColumnStatus(next.columnStatus);
-							setKanbanCol("");
+							setKanbanCol(next.kanbanCol);
+							setDockBoardTarget(next.boardTarget);
 							setPolicy(next.policy);
+							setDraftSaveError(false);
 							setGitWorktree(next.gitWorktree);
 							setGitBaseRef(next.gitBaseRef);
 							setGitBranch(next.gitBranch);
@@ -9391,14 +13232,25 @@
 						}, [sessionId]);
 						React.useEffect(() => {
 							if (!open || !gitWorktree || !cwd.trim()) {
-								if (!cwd.trim()) setDockGitInfo(null);
+								if (!cwd.trim()) {
+									setDockGitInfo(null);
+									prevGitCwdRef.current = "";
+									setGitBaseRef("");
+								}
 								return;
+							}
+							const normCwd = normalizeDockCwd(cwd);
+							const cwdChanged = normCwd !== prevGitCwdRef.current;
+							if (cwdChanged) {
+								prevGitCwdRef.current = normCwd;
+								setGitBaseRef("");
 							}
 							let cancelled = false;
 							call("git_inspect", { cwd: cwd.trim() }).then((info) => {
 								if (cancelled || !mounted.current) return;
 								setDockGitInfo(info ?? null);
-								if (info?.isGitRepo && info.defaultBaseRef && !gitBaseRef) setGitBaseRef(info.defaultBaseRef);
+								if (info?.isGitRepo && info.defaultBaseRef && (cwdChanged || !gitBaseRef)) setGitBaseRef(info.defaultBaseRef);
+								else if (cwdChanged && !info?.isGitRepo) setGitBaseRef("");
 							}).catch(() => {
 								if (!cancelled && mounted.current) setDockGitInfo(null);
 							});
@@ -9410,21 +13262,30 @@
 							gitWorktree,
 							cwd
 						]);
+						const saveDockDraftNow = (sid, payload) => {
+							const res = writeDockDraft(sid, payload);
+							if (mounted.current && latestSessionRef.current === sid) setDraftSaveError(!res?.ok);
+							return res;
+						};
 						React.useEffect(() => {
 							if (hydratedSessionRef.current !== sessionId) {
 								hydratedSessionRef.current = sessionId;
 								return;
 							}
-							if (!Boolean(open || task.trim() || criteria.trim() || pendingDraftId || pendingItemId || pendingCardId || triage || gitWorktree)) {
+							if (!Boolean(open || task.trim() || criteria.trim() || pendingDraftId || pendingItemId || pendingCardId || triage || gitWorktree || kanbanCol)) {
 								clearDockDraft(sessionId);
+								setDraftSaveError(false);
 								return;
 							}
-							writeDockDraft(sessionId, {
+							const targetSid = sessionId;
+							const payload = {
 								open,
 								teamRevisionId,
 								workflowRevisionId,
 								pipelineId,
 								columnStatus,
+								kanbanCol,
+								boardTarget: dockBoardTarget,
 								policy,
 								task,
 								cwd,
@@ -9437,7 +13298,13 @@
 								gitWorktree,
 								gitBaseRef,
 								gitBranch
-							});
+							};
+							const timer = setTimeout(() => {
+								if (!mounted.current || latestSessionRef.current !== targetSid) return;
+								saveDockDraftNow(targetSid, payload);
+							}, 350);
+							timer.unref?.();
+							return () => clearTimeout(timer);
 						}, [
 							sessionId,
 							open,
@@ -9445,6 +13312,8 @@
 							workflowRevisionId,
 							pipelineId,
 							columnStatus,
+							kanbanCol,
+							dockBoardTarget,
 							policy,
 							task,
 							cwd,
@@ -9484,6 +13353,28 @@
 							criteria,
 							cwd
 						});
+						const latestTriageSnapRef = React.useRef({
+							signature,
+							teamRevisionId,
+							workflowRevisionId,
+							pipelineId,
+							policy,
+							sessionId
+						});
+						latestTriageSnapRef.current = {
+							signature,
+							teamRevisionId,
+							workflowRevisionId,
+							pipelineId,
+							policy,
+							sessionId
+						};
+						React.useEffect(() => {
+							triageReqRef.current += 1;
+							triageAbortRef.current?.abort?.();
+							triageAbortRef.current = null;
+							setTriaging(false);
+						}, [signature, sessionId]);
 						const activeTriage = triage && triage.signature === signature ? triage : null;
 						function buildDockGit() {
 							if (!gitWorktree) return null;
@@ -9506,14 +13397,28 @@
 							setTriage(null);
 							setPendingDraftId("");
 							setPendingItemId("");
+							pendingItemRevRef.current = 0;
 							setPendingCardId("");
 							setDockBrowseData(null);
 							setKanbanCol("");
+							setGitWorktree(false);
+							setGitBaseRef("");
 							setGitBranch("");
+							setDockGitInfo(null);
 							clearDockDraft(sessionId);
 						}
 						async function runTriage() {
 							if (!task.trim() || triaging || busy) return;
+							const reqId = ++triageReqRef.current;
+							const sentSessionId = sessionId;
+							const sentSig = signature;
+							const sentTeam = teamRevisionId;
+							const sentFlow = workflowRevisionId;
+							const sentPipe = pipelineId;
+							const sentPolicy = policy;
+							triageAbortRef.current?.abort?.();
+							const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+							triageAbortRef.current = ctrl;
 							setTriaging(true);
 							setError("");
 							setNotice("");
@@ -9523,34 +13428,40 @@
 									criteria: criteria.trim(),
 									cwd: cwd.trim(),
 									sessionId: sessionId ?? ""
-								});
-								if (!mounted.current) return;
-								const nextCriteria = !criteria.trim() && res.suggestedCriteria ? res.suggestedCriteria : criteria;
-								if (!criteria.trim() && res.suggestedCriteria) setCriteria(res.suggestedCriteria);
+								}, ctrl ? { signal: ctrl.signal } : {});
+								if (!mounted.current || triageReqRef.current !== reqId || latestSessionRef.current !== sentSessionId) return;
+								const snap = latestTriageSnapRef.current;
+								if (snap.signature !== sentSig) return;
+								const cur = latestDraftRef.current;
+								const nextCriteria = !cur.criteria.trim() && res.suggestedCriteria ? res.suggestedCriteria : cur.criteria;
+								if (res.suggestedCriteria) setCriteria((prev) => !prev.trim() ? res.suggestedCriteria : prev);
 								const nextSig = buildTriageSignature({
-									task,
+									task: cur.task,
 									criteria: nextCriteria,
-									cwd
+									cwd: cur.cwd
 								});
 								setTriage({
 									...res,
 									signature: nextSig
 								});
-								if (res.recommendedTeamId) setTeam(res.recommendedTeamId);
+								if (res.recommendedTeamId && snap.teamRevisionId === sentTeam) setTeam(res.recommendedTeamId);
 								if (res.recommendedPipelineId) {
-									setPipelineId(res.recommendedPipelineId);
+									if (snap.pipelineId === sentPipe) setPipelineId(res.recommendedPipelineId);
 									const nextWfId = res.recommendedWorkflowRevisionId || mapPipelineToWorkflowRevisionId(res.recommendedPipelineId, data.workflowRevisions);
-									if (nextWfId) setFlow(nextWfId);
+									if (nextWfId && snap.workflowRevisionId === sentFlow) setFlow(nextWfId);
 								}
-								if (res.recommendedPolicy) setPolicy(res.recommendedPolicy);
+								if (res.recommendedPolicy && snap.policy === sentPolicy) setPolicy(res.recommendedPolicy);
 							} catch (reason) {
-								if (mounted.current) setError(humanError(reason));
+								if (reason?.name === "AbortError") return;
+								if (mounted.current && triageReqRef.current === reqId && latestSessionRef.current === sentSessionId) setError(humanError(reason));
 							} finally {
-								if (mounted.current) setTriaging(false);
+								if (triageAbortRef.current === ctrl) triageAbortRef.current = null;
+								if (mounted.current && triageReqRef.current === reqId && latestSessionRef.current === sentSessionId) setTriaging(false);
 							}
 						}
 						async function createDraftInStudio() {
 							if (!activeTriage?.proposedTeam || creatingDraft || busy) return;
+							const sentSid = sessionId;
 							setCreatingDraft(true);
 							setError("");
 							try {
@@ -9559,16 +13470,17 @@
 									...activeTriage.proposedTeam,
 									defaultPipelineId: chosenDefaultPipeline
 								} : activeTriage.proposedTeam });
-								if (!mounted.current) return;
+								if (!mounted.current || latestSessionRef.current !== sentSid) return;
 								let nextItemId = pendingItemId;
 								let nextCardId = pendingCardId;
-								const effectiveCriteria = criteria.trim() || activeTriage?.suggestedCriteria || "Проверить полноту решения и соответствие постановке задачи.";
+								const isRuLocale = t("lead") === "Координатор";
+								const effectiveCriteria = criteria.trim() || activeTriage?.suggestedCriteria || (isRuLocale ? "Проверить полноту решения и соответствие постановке задачи." : "Verify solution completeness and compliance with task requirements.");
 								if (draft?.id) {
-									if (hasExternalBoard && cwd.trim() && task.trim()) {
+									if (hasExternalBoard && dockBoardTarget === "taskBoard" && cwd.trim() && task.trim()) {
 										const dockGit = buildDockGit();
 										const created = await call("card_create", {
 											...pendingCardId ? { cardId: pendingCardId } : {},
-											sessionId: sessionId ?? "",
+											sessionId: sentSid ?? "",
 											teamRevisionId: "",
 											pendingTeamDraftId: draft.id,
 											pipelineId,
@@ -9587,10 +13499,10 @@
 											},
 											requireTriage: false
 										});
-										if (!mounted.current) return;
+										if (!mounted.current || latestSessionRef.current !== sentSid) return;
 										nextCardId = created?.cardId ?? nextCardId;
 										setPendingCardId(nextCardId);
-									} else if (!hasExternalBoard && cwd.trim() && task.trim()) {
+									} else if (cwd.trim() && task.trim()) {
 										const existingPending = pendingItemId ? data.items.find((it) => it.id === pendingItemId && !it.activeRunId && it.status === "backlog") : null;
 										const dockGit = buildDockGit();
 										const savedItem = await call("save_item", {
@@ -9606,7 +13518,7 @@
 												teamRevisionId: null,
 												pendingTeamDraftId: draft.id,
 												...workflowRevisionId ? { workflowRevisionId } : {},
-												...sessionId ? { originSessionId: sessionId } : {},
+												...sentSid ? { originSessionId: sentSid } : {},
 												...dockGit ? { git: dockGit } : {},
 												context: {
 													text: "",
@@ -9615,7 +13527,7 @@
 												priority: 5
 											}
 										});
-										if (!mounted.current) return;
+										if (!mounted.current || latestSessionRef.current !== sentSid) return;
 										nextItemId = savedItem?.id ?? nextItemId;
 										setPendingItemId(nextItemId);
 									}
@@ -9623,7 +13535,7 @@
 									if (!criteria.trim() && effectiveCriteria) setCriteria(effectiveCriteria);
 									writeDraftContext(draft.id, {
 										draftId: draft.id,
-										sessionId: sessionId ?? "",
+										sessionId: sentSid ?? "",
 										itemId: nextItemId || null,
 										cardId: nextCardId || null,
 										title: task.trim().slice(0, 140),
@@ -9632,12 +13544,14 @@
 										cwd: cwd.trim(),
 										savedAt: Date.now()
 									});
-									writeDockDraft(sessionId, {
+									saveDockDraftNow(sentSid, {
 										open: true,
 										teamRevisionId,
 										workflowRevisionId,
 										pipelineId,
 										columnStatus,
+										kanbanCol,
+										boardTarget: dockBoardTarget,
 										policy,
 										task,
 										cwd,
@@ -9652,27 +13566,33 @@
 										window.localStorage.setItem("teamStudio.focusDraftId", draft.id);
 									} catch {}
 									try {
+										window.localStorage.setItem("teamStudio.view", "teams");
+									} catch {}
+									try {
 										window.dispatchEvent(new CustomEvent("team-studio:focus-draft", { detail: { draftId: draft.id } }));
 									} catch {}
 								}
 								setNotice(t("triageDraftCreatedWait"));
 								openStudio();
 							} catch (reason) {
-								if (mounted.current) setError(humanError(reason));
+								if (mounted.current && latestSessionRef.current === sentSid) setError(humanError(reason));
 							} finally {
-								if (mounted.current) setCreatingDraft(false);
+								if (mounted.current && latestSessionRef.current === sentSid) setCreatingDraft(false);
 							}
 						}
 						async function submit() {
 							if (!sessionId || !teamRevisionId) return;
-							const effectiveCriteria = criteria.trim() || activeTriage?.suggestedCriteria || "Проверить полноту решения и соответствие постановке задачи.";
+							const sentSid = sessionId;
+							const isRuLocale = t("lead") === "Координатор";
+							const effectiveCriteria = criteria.trim() || activeTriage?.suggestedCriteria || (isRuLocale ? "Проверить полноту решения и соответствие постановке задачи." : "Verify solution completeness and compliance with task requirements.");
 							await work(async () => {
-								const existingPending = pendingItemId ? data.items.find((it) => it.id === pendingItemId && !it.activeRunId && it.status === "backlog") : null;
+								const existingPending = pendingItemId ? data.items.find((it) => it.id === pendingItemId && !it.activeRunId && !it.archivedAt && !["done", "review"].includes(it.status)) : null;
+								const expectedRev = existingPending ? existingPending.revision : pendingItemId ? pendingItemRevRef.current : 0;
 								const dockGit = buildDockGit();
 								const item = await call("save_item", {
-									...existingPending ? {
-										id: existingPending.id,
-										expectedRevision: existingPending.revision
+									...pendingItemId ? {
+										id: pendingItemId,
+										expectedRevision: expectedRev
 									} : { expectedRevision: 0 },
 									item: {
 										title: task.trim().slice(0, 160),
@@ -9682,7 +13602,7 @@
 										teamRevisionId,
 										...workflowRevisionId ? { workflowRevisionId } : {},
 										...dockGit ? { git: dockGit } : {},
-										originSessionId: sessionId,
+										originSessionId: sentSid,
 										context: {
 											text: "",
 											files: []
@@ -9690,27 +13610,64 @@
 										priority: 5
 									}
 								});
-								const started = await call("start_item", {
-									id: item.id,
-									expectedRevision: item.revision,
-									idempotencyKey: identifier("chat-start")
-								});
-								if (!mounted.current) return;
+								if (item?.id && mounted.current && latestSessionRef.current === sentSid) {
+									setPendingItemId(item.id);
+									latestDraftRef.current.pendingItemId = item.id;
+									pendingItemRevRef.current = item.revision;
+									saveDockDraftNow(sentSid, {
+										open,
+										teamRevisionId,
+										workflowRevisionId,
+										pipelineId,
+										columnStatus,
+										kanbanCol,
+										boardTarget: dockBoardTarget,
+										policy,
+										task,
+										cwd,
+										manualCwd: manualCwdRef.current,
+										criteria: effectiveCriteria,
+										triage,
+										pendingDraftId,
+										pendingItemId: item.id,
+										pendingCardId,
+										gitWorktree,
+										gitBaseRef,
+										gitBranch
+									});
+								}
+								let started;
+								try {
+									started = await call("start_item", {
+										id: item.id,
+										expectedRevision: item.revision,
+										idempotencyKey: identifier("chat-start")
+									});
+								} catch (startErr) {
+									let fresh = (await load().catch(() => null))?.items?.find?.((it) => it.id === item.id) ?? null;
+									if (!fresh) fresh = (await call("catalog").catch(() => null))?.items?.find?.((it) => it.id === item.id) ?? null;
+									if (fresh && !fresh.activeRunId && !fresh.archivedAt && !["review", "done"].includes(fresh.status) && latestSessionRef.current === sentSid) pendingItemRevRef.current = fresh.revision;
+									throw new Error(`${t("itemSavedStartFailed")} ${humanError(startErr)}`);
+								}
+								if (!mounted.current || latestSessionRef.current !== sentSid) return;
 								setNotice(t("dockCreated"));
 								resetFormDraft();
 								await load();
-								await inspect((started.run ?? started).id);
+								await openRun((started.run ?? started).id);
 							});
 						}
 						async function saveToStudioBoard(startKanbanStatus = kanbanCol) {
-							const effectiveCriteria = criteria.trim() || activeTriage?.suggestedCriteria || "Проверить результат и соответствие постановке.";
+							const sentSid = sessionId;
+							const isRuLocale = t("lead") === "Координатор";
+							const effectiveCriteria = criteria.trim() || activeTriage?.suggestedCriteria || (isRuLocale ? "Проверить результат и соответствие постановке." : "Verify result and compliance with task requirements.");
 							await work(async () => {
-								const existingPending = pendingItemId ? data.items.find((it) => it.id === pendingItemId && !it.activeRunId && it.status === "backlog") : null;
+								const existingPending = pendingItemId ? data.items.find((it) => it.id === pendingItemId && !it.activeRunId && !it.archivedAt && !["done", "review"].includes(it.status)) : null;
+								const expectedRev = existingPending ? existingPending.revision : pendingItemId ? pendingItemRevRef.current : 0;
 								const dockGit = buildDockGit();
 								const saved = await call("save_item", {
-									...existingPending ? {
-										id: existingPending.id,
-										expectedRevision: existingPending.revision
+									...pendingItemId ? {
+										id: pendingItemId,
+										expectedRevision: expectedRev
 									} : { expectedRevision: 0 },
 									item: {
 										title: task.trim().slice(0, 160),
@@ -9720,7 +13677,7 @@
 										teamRevisionId: teamRevisionId || null,
 										...!teamRevisionId && pendingDraftId ? { pendingTeamDraftId: pendingDraftId } : {},
 										...workflowRevisionId ? { workflowRevisionId } : {},
-										...sessionId ? { originSessionId: sessionId } : {},
+										...sentSid ? { originSessionId: sentSid } : {},
 										...dockGit ? { git: dockGit } : {},
 										context: {
 											text: "",
@@ -9729,19 +13686,53 @@
 										priority: 5
 									}
 								});
+								if (saved?.id && mounted.current && latestSessionRef.current === sentSid) {
+									setPendingItemId(saved.id);
+									latestDraftRef.current.pendingItemId = saved.id;
+									pendingItemRevRef.current = saved.revision;
+									saveDockDraftNow(sentSid, {
+										open,
+										teamRevisionId,
+										workflowRevisionId,
+										pipelineId,
+										columnStatus,
+										kanbanCol,
+										boardTarget: dockBoardTarget,
+										policy,
+										task,
+										cwd,
+										manualCwd: manualCwdRef.current,
+										criteria: effectiveCriteria,
+										triage,
+										pendingDraftId,
+										pendingItemId: saved.id,
+										pendingCardId,
+										gitWorktree,
+										gitBaseRef,
+										gitBranch
+									});
+								}
 								const colToMove = typeof startKanbanStatus === "string" && startKanbanStatus.startsWith("col:") && teamRevisionId ? startKanbanStatus : "";
-								if (colToMove && saved?.id) await call("move_item", {
-									id: saved.id,
-									expectedRevision: saved.revision,
-									status: colToMove
-								});
-								if (!mounted.current) return;
+								if (colToMove && saved?.id) try {
+									await call("move_item", {
+										id: saved.id,
+										expectedRevision: saved.revision,
+										status: colToMove
+									});
+								} catch (moveErr) {
+									let fresh = (await load().catch(() => null))?.items?.find?.((it) => it.id === saved.id) ?? null;
+									if (!fresh) fresh = (await call("catalog").catch(() => null))?.items?.find?.((it) => it.id === saved.id) ?? null;
+									if (fresh && !fresh.activeRunId && !fresh.archivedAt && !["review", "done"].includes(fresh.status) && latestSessionRef.current === sentSid) pendingItemRevRef.current = fresh.revision;
+									throw new Error(`${t("itemSavedMoveFailed")} ${humanError(moveErr)}`);
+								}
+								if (!mounted.current || latestSessionRef.current !== sentSid) return;
 								setNotice(`${t("dockToBoardCreated")} ${task.trim().slice(0, 80)}`);
 								resetFormDraft();
 								await load();
 							});
 						}
 						async function toBoard(backlogOnly = false) {
+							const sentSid = sessionId;
 							await work(async () => {
 								const triageMeta = activeTriage && !backlogOnly ? {
 									confirmedAt: Date.now(),
@@ -9753,7 +13744,7 @@
 								const dockGit = buildDockGit();
 								const created = await call("card_create", {
 									...pendingCardId ? { cardId: pendingCardId } : {},
-									sessionId: sessionId ?? "",
+									sessionId: sentSid ?? "",
 									teamRevisionId,
 									...!teamRevisionId && pendingDraftId ? { pendingTeamDraftId: pendingDraftId } : {},
 									pipelineId,
@@ -9766,7 +13757,7 @@
 									...triageMeta ? { triage: triageMeta } : {},
 									requireTriage: Boolean(backlogOnly && teamRevisionId)
 								});
-								if (!mounted.current) return;
+								if (!mounted.current || latestSessionRef.current !== sentSid) return;
 								setNotice(`${t("dockToBoardCreated")} ${created.title} (${created.cardId})`);
 								resetFormDraft();
 							});
@@ -9839,12 +13830,16 @@
 								if (mounted.current) setError(humanError(err));
 							}
 						}
+						const isRuLocale = t("lead") === "Координатор";
 						const pipelineOptions = [...BUILTIN_PIPELINES.map((p) => ({
 							value: p.id,
-							label: p.name
+							label: localizedPipelineName(p, isRuLocale)
 						})), ...revisions(data, "workflow").filter((record) => !presetIdForDraftId(record.draftId)).map((record) => ({
 							value: record.id,
-							label: `${record.workflow.name} · v${record.revision}`
+							label: `${localizedPipelineName({
+								id: record.draftId || record.id,
+								name: record.workflow.name
+							}, isRuLocale)} · v${record.revision}`
 						}))];
 						const workflowOptions = [{
 							value: "",
@@ -9854,15 +13849,32 @@
 						const selectedKanbanCols = selectedTeamObj?.kanbanColumns ?? [];
 						const effectiveDockKanbanCol = selectedKanbanCols.some((c) => `col:${c.id}` === kanbanCol) ? kanbanCol : "";
 						const selectedCoordMode = selectedTeamObj?.coordinatorMode ?? "gatekeeper";
-						const itemIds = new Set(data.items.filter((item) => item.originSessionId === sessionId).map((item) => item.id));
-						const chatRuns = data.runs.filter((run) => itemIds.has(run.itemId) || run.snapshot?.item?.originSessionId === sessionId).slice(0, 10);
+						const archivedIds = new Set((data.items ?? []).filter((item) => item.archivedAt).map((item) => item.id));
+						const externalDockIds = new Set((data.items ?? []).filter((item) => item.externalTaskId).map((item) => item.id));
+						const itemIds = new Set(data.items.filter((item) => !item.externalTaskId && !item.archivedAt && item.originSessionId === sessionId).map((item) => item.id));
+						const chatRuns = data.runs.filter((run) => !externalDockIds.has(run.itemId) && !archivedIds.has(run.itemId) && (itemIds.has(run.itemId) || !run.snapshot?.item?.externalTaskId && run.snapshot?.item?.originSessionId === sessionId)).slice(0, 10);
+						const dockSseBadgeCls = dockSync.status === "error" || dockSync.lastError ? "badge badge-danger" : dockSync.status === "connected" ? "badge badge-ok" : dockSync.status === "polling" ? "badge badge-info" : "badge badge-warn";
+						const dockSseLabel = dockSync.status === "error" || dockSync.lastError ? t("sseError") : dockSync.status === "connected" ? t("sseLive") : dockSync.status === "polling" ? t("ssePolling") : t(dockSync.status === "connecting" ? "sseConnecting" : "sseReconnecting");
+						const useExternalTarget = hasExternalBoard && dockBoardTarget === "taskBoard";
 						return h("div", {
 							className: "tsn tsn-dock",
-							"data-build": buildId
-						}, h("style", null, CSS), h("div", { className: "dock-card stack" }, h("div", { className: "row between" }, h("div", { className: "row" }, button(t("dockTitle"), toggle, { "aria-expanded": open }), open && h("span", { className: "badge badge-info" }, t("triageHelperBadge"))), open && h("div", { className: "row" }, h("span", { className: "small muted" }, t("dockContextNote")), button(t("dockOpenStudioBtn"), openStudio, { className: "tsn-pill-btn" }))), open && h("div", {
+							"data-build": buildId,
+							"data-dock-open": open ? "true" : "false"
+						}, h("style", null, CSS), h("div", { className: "dock-card stack" }, h("div", { className: "row between" }, h("div", { className: "row" }, !props.heroMode && button(t("dockTitle"), toggle, { "aria-expanded": open }), open && h("span", { className: "badge badge-info" }, t("triageHelperBadge")), open && h("span", {
+							className: dockSseBadgeCls,
+							"data-dock-sse-status": dockSync.status,
+							"data-last-synced": dockSync.lastSyncedAt ?? "",
+							title: dockSync.lastError || ""
+						}, dockSseLabel), open && draftSaveError && h("span", {
+							className: "badge badge-danger",
+							"data-dock-draft-error": "true"
+						}, t("dockDraftSaveError"))), open && h("div", { className: "row" }, h("span", { className: "small muted" }, t("dockContextNote")), button(t("dockOpenStudioBtn"), () => {
+							if (typeof props.onCloseHero === "function") props.onCloseHero();
+							openStudio();
+						}, { className: "tsn-pill-btn" }))), open && h("div", {
 							className: "stack",
-							"data-dock-mode": hasExternalBoard ? "task-board" : "studio"
-						}, !hasExternalBoard && !sessionId && h("p", { className: "error" }, t("noOrigin")), !hasRealTeams && !activeTriage && h("div", { className: "tsn-callout stack" }, h("span", { className: "small" }, t("dockNoTeamsHint")), h("div", { className: "row" }, button(t("dockCreateTeamBtn"), openStudio), button(t("refresh"), () => work(async () => {
+							"data-dock-mode": useExternalTarget ? "task-board" : "studio"
+						}, !useExternalTarget && !sessionId && h("p", { className: "error" }, t("noOrigin")), !hasRealTeams && !activeTriage && h("div", { className: "tsn-callout stack" }, h("span", { className: "small" }, t("dockNoTeamsHint")), h("div", { className: "row" }, button(t("dockCreateTeamBtn"), openStudio), button(t("refresh"), () => work(async () => {
 							await load();
 							await loadWorkspace();
 						}), { disabled: busy }))), error && h("p", {
@@ -9871,7 +13883,15 @@
 						}, error), notice && h("p", {
 							role: "status",
 							className: "success"
-						}, notice), h("div", { className: "tsn-pill-bar" }, h("select", {
+						}, notice), h("div", { className: "tsn-pill-bar" }, hasExternalBoard && h("select", {
+							className: "tsn-pill-select",
+							"data-dock-board-target": "true",
+							"aria-label": t("dockBoardTargetLabel"),
+							value: dockBoardTarget,
+							onChange: (e) => {
+								if (e.target.value) setDockBoardTarget(e.target.value);
+							}
+						}, h("option", { value: "taskBoard" }, t("dockBoardTargetExternal")), h("option", { value: "studio" }, t("dockBoardTargetStudio"))), h("select", {
 							className: "tsn-pill-select accent",
 							"aria-label": t("teamVersion"),
 							value: teamRevisionId,
@@ -9881,7 +13901,7 @@
 								if (val) {
 									setPendingDraftId("");
 									const pickedTeam = (data.teamRevisions ?? []).find((r) => r.id === val)?.team;
-									if (pickedTeam?.defaultPipelineId) if (hasExternalBoard) setPipelineId(pickedTeam.defaultPipelineId);
+									if (pickedTeam?.defaultPipelineId) if (useExternalTarget) setPipelineId(pickedTeam.defaultPipelineId);
 									else {
 										const mappedWf = mapPipelineToWorkflowRevisionId(pickedTeam.defaultPipelineId, data.workflowRevisions);
 										if (mappedWf) setFlow(mappedWf);
@@ -9894,7 +13914,7 @@
 						}, o.label)), h("option", {
 							key: "__unassigned__",
 							value: ""
-						}, t("noTeamUnassigned"))), hasExternalBoard ? h("select", {
+						}, t("noTeamUnassigned"))), useExternalTarget ? h("select", {
 							className: "tsn-pill-select",
 							"aria-label": t("dockPipeline"),
 							value: pipelineId,
@@ -9912,21 +13932,21 @@
 						}, workflowOptions.map((o) => h("option", {
 							key: o.value,
 							value: o.value
-						}, o.label))), hasExternalBoard && h("select", {
+						}, o.label))), useExternalTarget && h("select", {
 							className: "tsn-pill-select",
 							"aria-label": t("dockPolicy"),
 							value: policy,
 							onChange: (e) => {
 								if (e.target.value) setPolicy(e.target.value);
 							}
-						}, h("option", { value: "review" }, t("dockPolicyReview")), h("option", { value: "auto" }, t("dockPolicyAuto"))), hasExternalBoard && selectedKanbanCols.length === 0 && h("select", {
+						}, h("option", { value: "review" }, t("dockPolicyReview")), h("option", { value: "auto" }, t("dockPolicyAuto"))), useExternalTarget && selectedKanbanCols.length === 0 && h("select", {
 							className: "tsn-pill-select",
 							"aria-label": t("dockColumn"),
 							value: columnStatus,
 							onChange: (e) => {
 								if (e.target.value) setColumnStatus(e.target.value);
 							}
-						}, h("option", { value: "todo" }, t("dockTodo")), h("option", { value: "backlog" }, t("dockBacklog"))), selectedKanbanCols.length > 0 && h("select", {
+						}, h("option", { value: "todo" }, t("dockTodo")), h("option", { value: "backlog" }, t("dockBacklog"))), !useExternalTarget && selectedKanbanCols.length > 0 && h("select", {
 							className: "tsn-pill-select",
 							"data-dock-kanban-column": "true",
 							"aria-label": t("initialColumnLabel"),
@@ -9935,7 +13955,7 @@
 						}, h("option", { value: "" }, t("initialColumnBacklog")), ...selectedKanbanCols.map((c) => h("option", {
 							key: c.id,
 							value: `col:${c.id}`
-						}, `▶ ${c.title} (${c.role})`))), selectedTeamObj && h("span", { className: "badge" }, COORDINATOR_MODE_PRESETS[selectedCoordMode]?.badgeRu ?? selectedCoordMode), dockWorkspaces.length > 0 ? h("select", {
+						}, `▶ ${c.title} (${c.role})`))), selectedTeamObj && h("span", { className: "badge" }, (isRuLocale ? COORDINATOR_MODE_PRESETS[selectedCoordMode]?.badgeRu : COORDINATOR_MODE_PRESETS[selectedCoordMode]?.badgeEn || COORDINATOR_MODE_PRESETS[selectedCoordMode]?.badgeRu) ?? selectedCoordMode), dockWorkspaces.length > 0 ? h("select", {
 							className: "tsn-pill-select",
 							"data-dock-workspace-select": "true",
 							"aria-label": t("workspaceSelectLabel"),
@@ -9988,7 +14008,7 @@
 							className: "tsn-pill-btn",
 							title: t("workspaceBrowseBtn"),
 							disabled: busy
-						}), button(gitWorktree ? "🌿 В ветке ✓" : "🌿 В ветке", () => setGitWorktree(!gitWorktree), {
+						}), button(gitWorktree ? t("dockGitToggleActive") : t("dockGitToggle"), () => setGitWorktree(!gitWorktree), {
 							className: `tsn-pill-btn${gitWorktree ? " selected" : ""}`,
 							"data-dock-git-toggle": "true",
 							"aria-pressed": gitWorktree,
@@ -10003,11 +14023,14 @@
 							key: it.id,
 							value: it.id
 						}, `📋 ${String(it.title ?? "").slice(0, 48)}`)))), renderStageChain({
-							pipelineId: hasExternalBoard ? pipelineId : selectedTeamObj?.defaultPipelineId || "preset:quick",
-							workflowRevisionId: hasExternalBoard ? "" : workflowRevisionId || mapPipelineToWorkflowRevisionId(selectedTeamObj?.defaultPipelineId, data.workflowRevisions),
+							pipelineId: useExternalTarget ? pipelineId : selectedTeamObj?.defaultPipelineId || "preset:quick",
+							workflowRevisionId: useExternalTarget ? "" : workflowRevisionId || mapPipelineToWorkflowRevisionId(selectedTeamObj?.defaultPipelineId, data.workflowRevisions),
 							workflowRevisions: data.workflowRevisions,
 							teamObj: selectedTeamObj,
 							onCustomize: () => {
+								try {
+									window.localStorage.setItem("teamStudio.view", "workflows");
+								} catch {}
 								try {
 									window.dispatchEvent(new CustomEvent("team-studio:open-tab", { detail: { tab: "workflows" } }));
 								} catch {}
@@ -10026,7 +14049,7 @@
 						}, h("span", {
 							className: "small",
 							style: { fontWeight: 600 }
-						}, "🌿 Git worktree:"), Array.isArray(dockGitInfo?.branches) && dockGitInfo.branches.length > 0 ? h("select", {
+						}, t("dockGitBarLabel")), Array.isArray(dockGitInfo?.branches) && dockGitInfo.branches.length > 0 ? h("select", {
 							"data-dock-git-base": "true",
 							value: gitBaseRef || dockGitInfo.defaultBaseRef || dockGitInfo.branches[0] || "",
 							onChange: (e) => setGitBaseRef(e.target.value),
@@ -10038,10 +14061,10 @@
 						}, ...dockGitInfo.branches.map((br) => h("option", {
 							key: br,
 							value: br
-						}, `от ${br}`))) : h("input", {
+						}, `${t("dockGitBasePrefix")} ${br}`))) : h("input", {
 							"data-dock-git-base": "true",
 							value: gitBaseRef,
-							placeholder: "база: main",
+							placeholder: t("dockGitBasePlaceholder"),
 							onChange: (e) => setGitBaseRef(e.target.value),
 							style: {
 								width: "130px",
@@ -10111,12 +14134,9 @@
 						}, h("div", { className: "row between" }, h("span", { className: "badge badge-info" }, t("triageHelperBadge")), button(triaging ? t("dockTriaging") : t("triageFindBtn"), runTriage, {
 							disabled: busy || triaging || !task.trim(),
 							className: "primary"
-						})), h("div", { className: "small muted" }, task.trim() ? t("triageHelperIdleHint") : t("triageHelperEmptyHint"))), hasExternalBoard ? h("div", { className: "row" }, button(t("dockStep2Confirm"), () => toBoard(false), {
+						})), h("div", { className: "small muted" }, task.trim() ? t("triageHelperIdleHint") : t("triageHelperEmptyHint"))), useExternalTarget ? h("div", { className: "row" }, button(t("dockStep2Confirm"), () => toBoard(false), {
 							disabled: busy || triaging || creatingDraft || !activeTriage || !teamRevisionId || !task.trim() || !cwd.trim(),
 							className: activeTriage && activeTriage.verdict === "match" ? "primary" : ""
-						}), selectedKanbanCols.length > 0 && teamRevisionId && button(t("dockKanbanSend"), () => saveToStudioBoard(effectiveDockKanbanCol || `col:${selectedKanbanCols[0].id}`), {
-							disabled: busy || triaging || creatingDraft || !task.trim() || !cwd.trim(),
-							"data-dock-kanban-send": "true"
 						}), (columnStatus === "backlog" || !teamRevisionId) && button(teamRevisionId ? t("dockSaveBacklogOnly") : t("dockSaveUnassigned"), () => toBoard(true), { disabled: busy || triaging || creatingDraft || !task.trim() || !cwd.trim() }), button(t("dockOpenBoard"), openBoardPanel), (task.trim() || criteria.trim() || pendingDraftId) && button(t("dockClearDraft"), resetFormDraft, { disabled: busy }), button(t("refresh"), () => work(async () => {
 							await load();
 							await loadWorkspace();
@@ -10126,12 +14146,13 @@
 						}), button(teamRevisionId ? t("dockSaveStudioBoard") : t("dockSaveUnassigned"), () => saveToStudioBoard(effectiveDockKanbanCol), { disabled: busy || triaging || creatingDraft || !task.trim() || !cwd.trim() }), button(`${t("board")} ↗`, openStudioBoard), (task.trim() || criteria.trim() || pendingDraftId) && button(t("dockClearDraft"), resetFormDraft, { disabled: busy }), button(t("refresh"), () => work(async () => {
 							await load();
 							await loadWorkspace();
-							if (selectedRunId.current) await inspect(selectedRunId.current, true);
-						}), { disabled: busy })), !hasExternalBoard && chatRuns.map((run) => button(`${run.snapshot?.item?.title ?? run.id} · ${status(run.status)}`, () => work(() => inspect(run.id)), {
+							await refreshSelectedRun();
+							dockSync.markSynced?.();
+						}), { disabled: busy })), !useExternalTarget && chatRuns.map((run) => button(`${run.snapshot?.item?.title ?? run.id} · ${status(run.status)}`, () => work(() => openRun(run.id)), {
 							key: run.id,
 							disabled: busy,
 							className: "list-button"
-						})), !hasExternalBoard && view && h(RunViewer, {
+						})), !useExternalTarget && view && h(RunViewer, {
 							key: view.run.id,
 							record: view.run,
 							artifacts: view.artifacts ?? [],
@@ -10141,8 +14162,9 @@
 							actions: view.actions,
 							busy,
 							work,
+							onConfirm: dockConfirmAction,
 							refresh: async () => {
-								await inspect(view.run.id, true);
+								await refreshSelectedRun();
 								await load();
 							},
 							onClose: () => {
@@ -10156,15 +14178,67 @@
 							waitingChat: data.waitingChatByItem?.[view.run.itemId] ?? null,
 							onRunUpdated: async (nextRun) => {
 								await load();
-								if (nextRun?.id) await inspect(nextRun.id, true);
+								const nextId = nextRun?.run?.id ?? nextRun?.id;
+								if (nextId) await openRun(nextId);
+								else await refreshSelectedRun();
 							},
-							...buildFixRouteProps(view.run, data, load, inspect)
-						}))));
+							...buildFixRouteProps(view.run, data, load, openRun)
+						})), h(ConfirmDialog, {
+							state: dockConfirmState,
+							onResolve: setDockConfirmState
+						})));
 					}
+					function HeroDock(props) {
+						useLocale();
+						const [drawerOpen, setDrawerOpen] = React.useState(false);
+						return h("div", {
+							className: "tsn tsn-hero-dock",
+							"data-build": buildId
+						}, h("style", null, CSS), button(`👥 ${t("heroOpenDock")}`, () => setDrawerOpen(true), {
+							className: "tsn-pill-btn",
+							"data-hero-open-dock": "true",
+							"aria-expanded": drawerOpen
+						}), h(DetailDrawer, {
+							open: drawerOpen,
+							title: t("dockTitle"),
+							onClose: () => setDrawerOpen(false)
+						}, drawerOpen && h(Dock, {
+							...props,
+							heroMode: true,
+							defaultOpen: true,
+							onCloseHero: () => setDrawerOpen(false)
+						})));
+					}
+					const StudioErrorBoundary = typeof React?.Component === "function" ? class StudioErrorBoundary extends React.Component {
+						constructor(props) {
+							super(props);
+							this.state = { error: null };
+						}
+						static getDerivedStateFromError(error) {
+							return { error: error ?? /* @__PURE__ */ new Error("Render error") };
+						}
+						render() {
+							if (this.state.error) return h("div", {
+								className: "tsn",
+								role: "alert",
+								"data-ts-error-boundary": this.props.slotName || "team-studio"
+							}, h("style", null, CSS), h("div", {
+								className: "tsn-triage-card err stack",
+								style: { margin: "8px 0" }
+							}, h("strong", null, t("errorBoundaryTitle")), h("span", { className: "small" }, String(this.state.error?.message || t("errorBoundaryBody"))), h("div", { className: "row" }, button(t("errorBoundaryRetry"), () => this.setState({ error: null }), { className: "tsn-pill-btn" }))));
+							return this.props.children;
+						}
+					} : null;
+					const wrapWithBoundary = (Component, slotName) => {
+						if (!Component || !StudioErrorBoundary) return Component;
+						return function WrappedStudioSlot(props) {
+							return h(StudioErrorBoundary, { slotName }, h(Component, props));
+						};
+					};
 					ctx.slots.inject("main", () => ctx.slots.register({
 						name: "main",
 						key: "team-studio"
-					}, App));
+					}, wrapWithBoundary(App, "main")));
 					ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
 						name: "sidebar.panellist",
 						id: "team-studio",
@@ -10175,22 +14249,27 @@
 						name: "conversation.composer.dock",
 						id: "team-studio",
 						order: 15
-					}, Dock));
+					}, wrapWithBoundary(Dock, "conversation.composer.dock")));
+					ctx.slots.inject("conversation.hero.options", () => ctx.slots.register({
+						name: "conversation.hero.options",
+						id: "team-studio-hero",
+						order: 15
+					}, wrapWithBoundary(HeroDock, "conversation.hero.options")));
 					ctx.slots.inject("task-board.detail.section", () => ctx.slots.register({
 						name: "task-board.detail.section",
 						id: "team-studio",
 						order: 20
-					}, BoardSeats.DetailSection));
+					}, wrapWithBoundary(BoardSeats.DetailSection, "task-board.detail.section")));
 					ctx.slots.inject("task-board.card.decoration", () => ctx.slots.register({
 						name: "task-board.card.decoration",
 						id: "team-studio",
 						order: 20
-					}, BoardSeats.CardDecoration));
+					}, wrapWithBoundary(BoardSeats.CardDecoration, "task-board.card.decoration")));
 					if (BoardSeats.SettingsSection) ctx.slots.inject("task-board.settings.section", () => ctx.slots.register({
 						name: "task-board.settings.section",
 						id: "team-studio",
 						order: 20
-					}, BoardSeats.SettingsSection));
+					}, wrapWithBoundary(BoardSeats.SettingsSection, "task-board.settings.section")));
 				}
 			};
 		}
