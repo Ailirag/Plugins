@@ -18,6 +18,37 @@ import { inspectGitRepo, ensureCardWorktree, finalizeCardWorktree, removeCardWor
 
 const terminal = status => TERMINAL_RUN_STATUSES.includes(status);
 const isKanbanColStatus = status => typeof status === 'string' && status.startsWith('col:');
+function assertSaveItemInput(input, { validateRequiredStrings = true } = {}) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new Error('INVALID_ITEM: save_item input must be an object with { expectedRevision, item }');
+  }
+  const item = input.item;
+  if (!item || typeof item !== 'object' || Array.isArray(item)) {
+    throw new Error('INVALID_ITEM: missing or invalid required field "item" (expected an object with title, description, criteria, cwd)');
+  }
+  const requiredFields = validateRequiredStrings ? ['title', 'description', 'criteria', 'cwd'] : ['cwd'];
+  for (const field of requiredFields) {
+    if (typeof item[field] !== 'string' || !item[field].trim()) {
+      throw new Error(`INVALID_ITEM: missing or invalid required field "item.${field}" (expected non-empty string)`);
+    }
+  }
+  for (const idField of ['teamRevisionId', 'workflowRevisionId', 'pendingTeamDraftId', 'originSessionId']) {
+    if (item[idField] !== undefined && item[idField] !== null && typeof item[idField] !== 'string') {
+      throw new Error(`INVALID_ITEM: invalid field "item.${idField}" (expected string)`);
+    }
+  }
+  if (item.git !== undefined && item.git !== null) {
+    if (typeof item.git !== 'object' || Array.isArray(item.git)) {
+      throw new Error('INVALID_ITEM: invalid field "item.git" (expected object)');
+    }
+    for (const pathField of ['repoRoot', 'worktreeBaseDir']) {
+      if (item.git[pathField] !== undefined && item.git[pathField] !== null && typeof item.git[pathField] !== 'string') {
+        throw new Error(`INVALID_ITEM: invalid field "item.git.${pathField}" (expected string)`);
+      }
+    }
+  }
+  return item;
+}
 function boundCleanupResult(res) {
   if (!res || typeof res !== 'object') return undefined;
   return {
@@ -1985,10 +2016,17 @@ export class StudioService {
       if (root.snapshot.item.originSessionId !== caller.id) throw new Error('Run data belongs to another chat; select context explicitly in the UI');
       return run;
     };
-    const checkProject = async cwd => {
+    const checkProject = async (cwd, fieldName = 'item.cwd') => {
+      if (typeof cwd !== 'string' || !cwd.trim()) {
+        throw new Error(`INVALID_ITEM: missing or invalid required field "${fieldName}" (expected non-empty path string)`);
+      }
       const root = await this.ctx.workingDirectory.ensure(caller);
+      if (typeof root !== 'string' || !root.trim()) {
+        throw new Error('INVALID_ITEM: initiating project working directory is unavailable');
+      }
       const fs = this.ctx.get('fs'); if (!fs) throw new Error('Filesystem capability unavailable');
-      const rootTarget = await fs.resolve(root); const target = await fs.resolve(cwd, { cwd: root });
+      const rootTarget = await fs.resolve(root.trim());
+      const target = await fs.resolve(cwd.trim(), { cwd: root.trim() });
       if (!inside(fs.processPath(rootTarget), fs.processPath(target))) throw new Error('Agent-created work cannot widen its initiating project root');
       return fs.processPath(target);
     };
@@ -2053,16 +2091,21 @@ export class StudioService {
       }
     }
     if (action === 'save_item') {
+      const rawItem = assertSaveItemInput(input);
       if (input.id) ownItem(input.id);
-      if (input.item?.originSessionId && input.item.originSessionId !== caller.id) throw new Error('Cannot assign another chat identity');
-      if (String(input.item?.git?.cleanupCommand ?? '').trim()) {
+      if (rawItem.originSessionId && rawItem.originSessionId !== caller.id) throw new Error('Cannot assign another chat identity');
+      if (String(rawItem.git?.cleanupCommand ?? '').trim()) {
         throw new Error('USER_ONLY: git.cleanupCommand can only be configured by the user');
       }
-      const nextGit = input.item?.git ? { ...input.item.git } : undefined;
-      if (nextGit?.repoRoot) nextGit.repoRoot = await checkProject(nextGit.repoRoot);
-      if (nextGit?.worktreeBaseDir) nextGit.worktreeBaseDir = await checkProject(nextGit.worktreeBaseDir);
-      const cwd = await checkProject(input.item.cwd);
-      return this.operate(action, { ...input, item: { ...input.item, ...(nextGit ? { git: nextGit } : {}), cwd, originSessionId: caller.id } }, 'agent');
+      const nextGit = rawItem.git ? { ...rawItem.git } : undefined;
+      if (typeof nextGit?.repoRoot === 'string' && nextGit.repoRoot.trim()) {
+        nextGit.repoRoot = await checkProject(nextGit.repoRoot, 'item.git.repoRoot');
+      }
+      if (typeof nextGit?.worktreeBaseDir === 'string' && nextGit.worktreeBaseDir.trim()) {
+        nextGit.worktreeBaseDir = await checkProject(nextGit.worktreeBaseDir, 'item.git.worktreeBaseDir');
+      }
+      const cwd = await checkProject(rawItem.cwd, 'item.cwd');
+      return this.operate(action, { ...input, item: { ...rawItem, ...(nextGit ? { git: nextGit } : {}), cwd, originSessionId: caller.id } }, 'agent');
     }
     if (['start_item', 'move_item'].includes(action)) {
       const item = ownItem(input.id);
@@ -2191,13 +2234,15 @@ export class StudioService {
       case 'delete_workflow': { const result = await this.store.deleteWorkflow(input); this.emit(); return result; }
       case 'validate_workflow': return { valid: true, workflow: validateWorkflow(input.workflow) };
       case 'save_item': {
-        if (actor !== 'user' && String(input.item?.git?.cleanupCommand ?? '').trim()) {
+        const rawItem = assertSaveItemInput(input, { validateRequiredStrings: false });
+        if (actor !== 'user' && String(rawItem.git?.cleanupCommand ?? '').trim()) {
           throw new Error('USER_ONLY: git.cleanupCommand can only be configured by the user');
         }
-        if (!path.isAbsolute(input.item?.cwd ?? '')) throw new Error('Choose an absolute project directory');
-        const cleanItem = { ...input.item };
-        if (input.item?.git !== undefined) {
-          const normalizedGit = normalizeGitConfig(input.item.git, input.item.cwd);
+        const trimmedCwd = rawItem.cwd.trim();
+        if (!path.isAbsolute(trimmedCwd)) throw new Error('INVALID_ITEM: field "item.cwd" must be an absolute project directory (Choose an absolute project directory)');
+        const cleanItem = { ...rawItem, cwd: trimmedCwd };
+        if (rawItem.git !== undefined) {
+          const normalizedGit = normalizeGitConfig(rawItem.git, trimmedCwd);
           if (normalizedGit) cleanItem.git = normalizedGit;
           else delete cleanItem.git;
         }
