@@ -346,7 +346,7 @@ export async function apply(ctx, config = {}) {
       output: { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
       async execute(args, exec) {
         if (unloading) return { ok: false, error: 'PLUGIN_UNLOADING' };
-        if (['create', 'open', 'link'].includes(args.action) && !ctx.get?.('taskBoard')) {
+        if (!ctx.get?.('taskBoard')) {
           return { ok: false, error: 'TASK_BOARD_UNAVAILABLE: Task board is not available in this profile' };
         }
         const agent = exec?.agent;
@@ -505,25 +505,36 @@ export async function apply(ctx, config = {}) {
           description: String(card.description ?? '').slice(0, 4000),
         };
       },
-    }, { when: () => Boolean(ctx.get?.('taskBoard')) }));
+    }));
   } catch (error) {
     ctx.logger?.warn?.(`board_intake registration skipped: ${String(error?.message ?? error)}`);
   }
 
-  const admit = (req, res) => {
-    const admission = ctx.connection.admit(req);
-    if ('rejection' in admission) { reply(res, admission.rejection, { ok: false, error: 'Authentication required' }); return false; }
-    if (admission.peer !== ctx.connection.browserPeer) { reply(res, 403, { ok: false, error: 'Use the authenticated browser interface' }); return false; }
+  const admit = (req, res, peer) => {
+    if (peer !== undefined && peer !== null) return true;
+    try {
+      const admission = ctx.connection?.admit?.(req);
+      if (!admission) return true;
+      if ('rejection' in admission) { reply(res, admission.rejection, { ok: false, error: 'Authentication required' }); return false; }
+      if (ctx.connection?.browserPeer !== undefined && admission.peer !== ctx.connection.browserPeer) { reply(res, 403, { ok: false, error: 'Use the authenticated browser interface' }); return false; }
+    } catch { return true; }
     return true;
   };
-  cleanups.push(ctx.webServer.register({ kind: 'exact', path: '/team-studio/api', async handler(req, res) {
-    if (!admit(req, res)) return;
+  cleanups.push(ctx.webServer.register({ kind: 'exact', path: '/team-studio/api', auth: 'required', async handler(req, res, peer) {
+    if (!admit(req, res, peer)) return;
     if (req.method !== 'POST') return reply(res, 405, { ok: false, error: 'POST required' });
     if (!String(req.headers['content-type'] ?? '').startsWith('application/json')) return reply(res, 415, { ok: false, error: 'JSON required' });
     try {
       const parts = []; let length = 0;
       for await (const chunk of req) { length += chunk.length; if (length > 250000) throw new Error('Request exceeds 250 KB'); parts.push(chunk); }
-      const { action, input } = JSON.parse(Buffer.concat(parts).toString('utf8'));
+      const body = JSON.parse(Buffer.concat(parts).toString('utf8'));
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        throw new Error('INVALID_INPUT: JSON request body must be an object with { action, input? }');
+      }
+      const { action, input } = body;
+      if (typeof action !== 'string' || !action.trim()) {
+        throw new Error('INVALID_INPUT: missing or invalid required field "action"');
+      }
       if (action === 'session_workspace') { reply(res, 200, { ok: true, value: resolveSessionWorkspace(input?.sessionId) }); return; }
       if (action === 'pick_directory') {
         const cap = ctx.get?.('directoryPicker')?.capability?.();
@@ -585,8 +596,8 @@ export async function apply(ctx, config = {}) {
     for (const stream of streams) { try { stream.end(); } catch {} }
     streams.clear();
   });
-  cleanups.push(ctx.webServer.register({ kind: 'exact', path: '/team-studio/events', async handler(req, res) {
-    if (!admit(req, res)) return;
+  cleanups.push(ctx.webServer.register({ kind: 'exact', path: '/team-studio/events', auth: 'required', async handler(req, res, peer) {
+    if (!admit(req, res, peer)) return;
     if (req.method !== 'GET') return reply(res, 405, { error: 'GET required' });
     if (streams.size >= 32) return reply(res, 429, { error: 'Too many event subscribers' });
     res.writeHead(200, {

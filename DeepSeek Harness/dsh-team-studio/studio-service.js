@@ -174,7 +174,8 @@ export class StudioService {
     this.testCheckRunner = checkRunner;
     // These seams are trusted constructor code, never model/browser inputs.
     this.nativeDriver = nativeDriver; this.nativeDriverInjected = Boolean(nativeDriver || nativeDriverFactory); this.nativeDriverFactory = nativeDriverFactory; this.nativeStateRoot = nativeStateRoot; this.onNativeActor = onNativeActor; this.legacyAnalysisForTests = legacyAnalysisForTests;
-    const host = ctx.root ?? ctx;
+    let host = ctx;
+    try { if (ctx?.root) host = ctx.root; } catch { host = ctx; }
     if (!nativeHosts.has(host)) nativeHosts.set(host, { scope: null });
     this.nativeHost = nativeHosts.get(host); this.nativeAvailability = nativeDriver ? 'available' : 'unverified'; this.nativeUnavailableReason = null;
     this.listeners = new Set(); this.waiters = new Map(); this.progress = new Map(); this.commands = new Map(); this.commandDecisions = new Map(); this.children = new Map(); this.extraEngines = new Set(); this._gitFinalizations = new Map(); this._memoryFinalizations = new Map(); this._testWaitingByItem = new Map(); this._activeCheckNodes = new Set(); this._drainTail = Promise.resolve(); this.closed = false;
@@ -2002,6 +2003,8 @@ export class StudioService {
   }
   async agentOperate(action, input = {}, caller) {
     if (!caller?.id || this.ctx.agents.get(caller.id) !== caller) throw new Error('A live initiating Agent is required');
+    if (input === null || input === undefined) input = {};
+    else if (typeof input !== 'object' || Array.isArray(input)) throw new Error('INVALID_INPUT: action input must be a plain object');
     if (this.storageEnvelope() && ['catalog', 'run_status'].includes(action)) return this.operate(action, input, 'agent');
     if (action === 'send_run_message') input = canonicalRunMessage(input);
     const ownItem = id => {
@@ -2139,7 +2142,7 @@ export class StudioService {
         const source = this.store.table('teamDrafts').get('builtin-self-test') ?? this.store.list('teamDrafts')[0];
         if (!source || !allowed.has(key(source.team.coordinator))) throw new Error('Assistant diagnostic coordinator route is not authorized; start the assistant explicitly from the UI');
       }
-      const cwd = input.cwd ?? await this.ctx.workingDirectory.ensure(caller); await checkProject(cwd);
+      const cwd = input.cwd ?? await this.ctx.workingDirectory.ensure(caller); await checkProject(cwd, 'cwd');
       return this.selfTest({ ...input, leadProvider: lead.provider, leadModel: lead.model, workerProvider: worker.provider, workerModel: worker.model, cwd }, caller.id, lead);
     }
     return this.operate(action, input, 'agent');
@@ -2152,6 +2155,8 @@ export class StudioService {
 
   async operate(action, input = {}, actor = 'agent') {
     if (this.closed) throw new Error('Team studio is unloading');
+    if (input === null || input === undefined) input = {};
+    else if (typeof input !== 'object' || Array.isArray(input)) throw new Error('INVALID_INPUT: action input must be a plain object');
     const userOnly = ['publish', 'publish_workflow', 'clone_team', 'delete_team', 'restore_team_revision', 'clone_workflow', 'delete_workflow', 'decide', 'approve_command', 'accept_item', 'rework_item', 'cancel_item', 'continue_item', 'export_openspec', 'assistant_apply', 'assistant_start', 'assistant_cancel', 'reconcile_run', 'triage_task', 'triage_create_draft', 'git_cleanup_worktree', 'save_board_layout', 'save_board_settings', 'archive_item', 'delete_item', 'restore_item', 'archive_done', 'archive_done_items', 'clear_archive', 'prune_history', 'export_history', 'storage_telemetry', 'archive_team_revision', 'archive_workflow_revision'];
     if (userOnly.includes(action) && actor !== 'user') throw new Error('USER_ONLY: use the authenticated Team studio interface');
     if (action === 'send_run_message') input = canonicalRunMessage(input);

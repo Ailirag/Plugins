@@ -210,3 +210,56 @@ test('save_item with minimal valid payload for published workflow creates item a
   const finished = await f.service.waitFor(started.id, AbortSignal.timeout(3000));
   assert.equal(finished.status, 'succeeded');
 });
+
+test('boundary-qa fuzz matrix: all agentOperate and operate actions never throw raw TypeError/ReferenceError on dirty inputs', async t => {
+  const f = await createFixture(t);
+  const toolActions = [
+    'catalog', 'save_draft', 'save_workflow', 'validate_workflow', 'save_item', 'move_item',
+    'start_item', 'run_status', 'pause_run', 'resume_run', 'stop_run', 'artifacts',
+    'artifact_get', 'send_run_message', 'assistant_status', 'legacy_status', 'self_test',
+  ];
+  const userActions = [
+    'catalog', 'save_draft', 'publish', 'clone_team', 'delete_team', 'save_workflow',
+    'publish_workflow', 'clone_workflow', 'delete_workflow', 'validate_workflow', 'save_item',
+    'move_item', 'archive_item', 'restore_item', 'delete_item', 'archive_done', 'clear_archive',
+    'start_item', 'cancel_item', 'accept_item', 'continue_item', 'run_status', 'pause_run',
+    'resume_run', 'stop_run', 'decide', 'reconcile', 'artifacts', 'artifact_get',
+    'send_run_message', 'assistant_start', 'assistant_status', 'assistant_apply', 'self_test',
+    'save_board_layout', 'export_history', 'prune_history',
+  ];
+  const dirtyInputs = [
+    ['undefined', undefined],
+    ['null', null],
+    ['empty', {}],
+    ['array', []],
+    ['string', 'not-an-object'],
+    ['badIdNum', { id: 123, runId: 123, expectedRevision: 0 }],
+    ['badNested', { expectedRevision: 0, team: 123, workflow: 123, item: 123, content: 123, cwd: 123 }],
+  ];
+  const rawCrashes = [];
+  const isRawCrash = err => (
+    err instanceof TypeError ||
+    err instanceof ReferenceError ||
+    /Cannot read properties|Cannot destructure|is not a function|ERR_INVALID_ARG_TYPE|Cannot convert undefined or null/i.test(String(err?.message ?? err))
+  );
+
+  for (const action of toolActions) {
+    for (const [label, inp] of dirtyInputs) {
+      try {
+        await f.service.agentOperate(action, inp, f.caller);
+      } catch (err) {
+        if (isRawCrash(err)) rawCrashes.push({ surface: 'agentOperate', action, label, error: `${err.name}: ${err.message}` });
+      }
+    }
+  }
+  for (const action of userActions) {
+    for (const [label, inp] of dirtyInputs) {
+      try {
+        await f.service.operate(action, inp, 'user');
+      } catch (err) {
+        if (isRawCrash(err)) rawCrashes.push({ surface: 'operate', action, label, error: `${err.name}: ${err.message}` });
+      }
+    }
+  }
+  assert.deepEqual(rawCrashes, []);
+});
