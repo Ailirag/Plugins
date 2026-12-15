@@ -482,9 +482,12 @@ export const lineageSchema = z.object({ parentRunId: idSchema, rootRunId: idSche
 export const budgetSchema = z.object({ modelSteps: z.number().int().min(0).max(1000000), messages: z.number().int().min(0).max(1000000), totalTokens: z.number().int().min(0).max(1000000000).optional() }).strict();
 // Append-only identity evidence, not a claim that a model ran or an effect succeeded.
 export const executionSessionSchema = z.object({
-  sessionId: idSchema, rootSessionId: idSchema, nodeId: idSchema, attemptId: idSchema, inputHash: hashSchema,
+  sessionId: idSchema, rootSessionId: idSchema, roleSessionId: idSchema.optional(), nodeId: idSchema, attemptId: idSchema, inputHash: hashSchema,
   member: idSchema, role: idSchema, provider: z.string().min(1).max(180), model: z.string().min(1).max(200),
-  reasoningEffort: z.string().min(1).max(40).optional(), boundAt: timestamp,
+  reasoningEffort: z.string().min(1).max(40).optional(),
+  promptLength: z.number().int().nonnegative().max(10_000_000).optional(),
+  promptSha256: hashSchema.optional(),
+  boundAt: timestamp,
 }).strict();
 export const deliveryReceiptSchema = z.object({
   id: idSchema, nodeId: idSchema, attemptId: idSchema, inputHash: hashSchema, senderSessionId: idSchema,

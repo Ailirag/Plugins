@@ -363,10 +363,13 @@ test('single-stage card creates real workspace standard session, keeps it openab
   assert.equal(artifacts.length, 1);
   assert.match(artifacts[0].content, /Проверили 42 метода/);
 
-  // Global tool scope only enables studio_* tools for card-* sessions
+  // Global tool scope only enables studio_* tools for card-* sessions (DSH 0.3.0+ runtime guard)
   const stageTool = f.registeredTools.get('studio_stage_result');
-  assert.equal(stageTool.opts.when({ agent: { session: { id: sid } } }), true);
-  assert.equal(stageTool.opts.when({ agent: { session: { id: 'regular-user-chat' } } }), false);
+  const cardRes = await stageTool.definition.execute({}, { agent: { session: { id: sid } } });
+  assert.equal(cardRes.ok, true);
+  const nonCardRes = await stageTool.definition.execute({}, { agent: { session: { id: 'regular-user-chat' } } });
+  assert.equal(nonCardRes.ok, false);
+  assert.match(nonCardRes.error, /NOT_CARD_SESSION/);
 
   // Simulate user continuing a manual dialog directly in that card session
   const agent = f.liveAgents.get(sid);

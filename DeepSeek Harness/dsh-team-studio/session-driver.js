@@ -10,8 +10,10 @@ import { resolveStageAgentPolicy, isReadOnlyBlockedMcpTool } from './policy-tool
 export const SESSION_FIRST_BACKEND = Object.freeze({ id: 'session-first-v1', version: 1 });
 
 const MAX_ARTIFACT_CONTENT_BYTES = 96 * 1024;
+const UPSTREAM_ARTIFACT_INLINE_CHARS = 16000;
+const UPSTREAM_TOTAL_MAX_CHARS = 40000;
 const ARTIFACT_TYPES = Object.freeze(['spec', 'design', 'tasks', 'report', 'result']);
-const NON_WRITE_TOOL_NAMES = new Set(['read', 'glob', 'grep', 'ask_user_question', 'studio_consult_teammate', 'studio_stage_result']);
+const NON_WRITE_TOOL_NAMES = new Set(['read', 'glob', 'grep', 'ask_user_question', 'studio_consult_teammate', 'studio_stage_result', 'studio_read_artifact']);
 
 export function spendOf(ctx, session) {
   try {
@@ -69,7 +71,7 @@ export function resolveCriteriaVisibility({ run, node, item, profile }) {
   return rawStageVis;
 }
 
-function applyAgentToolPolicy(agentCtx, policy, roleName) {
+function applyAgentToolPolicy(agentCtx, policy, roleName, { maxSteps = 0 } = {}) {
   if (!agentCtx?.tools || !policy) return;
   let restrictable = null;
   try {
@@ -77,6 +79,17 @@ function applyAgentToolPolicy(agentCtx, policy, roleName) {
   } catch {
     restrictable = null;
   }
+  const stepLimit = Number.isFinite(Number(maxSteps)) && Number(maxSteps) > 0 ? Math.trunc(Number(maxSteps)) : 0;
+  let observedSteps = 0;
+  const checkStepGuard = name => {
+    if (stepLimit <= 0) return undefined;
+    if (name === 'studio_stage_result' || name === 'ask_user_question') return undefined;
+    observedSteps += 1;
+    if (observedSteps > stepLimit) {
+      return `STEP_LIMIT_EXCEEDED: role "${roleName}" exceeded maxSteps (${stepLimit}); submit final result via studio_stage_result or finish your response`;
+    }
+    return undefined;
+  };
   if (policy.restrictMode === 'deny') {
     const denyList = [...(Array.isArray(policy.deny) ? policy.deny : [])];
     if (policy.isReadOnlyStage && restrictable && typeof restrictable[Symbol.iterator] === 'function') {
@@ -107,19 +120,24 @@ function applyAgentToolPolicy(agentCtx, policy, roleName) {
         if (denyGuardSet.has(name) || (policy.isReadOnlyStage && isReadOnlyBlockedMcpTool(name))) {
           return `Tool "${name}" is not permitted for role "${roleName}" in this stage policy`;
         }
-        return undefined;
+        return checkStepGuard(name);
       });
     }
-  } else if (typeof agentCtx.tools.restrict === 'function') {
-    let effectiveAllow = [...(policy.allow ?? [])];
-    if (restrictable instanceof Set) effectiveAllow = effectiveAllow.filter(name => restrictable.has(name));
-    try {
-      agentCtx.tools.restrict({ allow: effectiveAllow });
-    } catch (err) {
-      const msg = String(err?.message ?? '');
-      if (!msg.includes('unknown global tool')) throw err;
-      const badNames = new Set([...msg.matchAll(/"([^"]+)"/g)].map(m => m[1]));
-      agentCtx.tools.restrict({ allow: effectiveAllow.filter(name => !badNames.has(name)) });
+  } else {
+    if (typeof agentCtx.tools.restrict === 'function') {
+      let effectiveAllow = [...(policy.allow ?? [])];
+      if (restrictable instanceof Set) effectiveAllow = effectiveAllow.filter(name => restrictable.has(name));
+      try {
+        agentCtx.tools.restrict({ allow: effectiveAllow });
+      } catch (err) {
+        const msg = String(err?.message ?? '');
+        if (!msg.includes('unknown global tool')) throw err;
+        const badNames = new Set([...msg.matchAll(/"([^"]+)"/g)].map(m => m[1]));
+        agentCtx.tools.restrict({ allow: effectiveAllow.filter(name => !badNames.has(name)) });
+      }
+    }
+    if (stepLimit > 0 && typeof agentCtx.tools.guard === 'function') {
+      agentCtx.tools.guard(exec => checkStepGuard(String(exec?.name ?? '')));
     }
   }
 }
@@ -439,13 +457,20 @@ export function sanitizeInputsForPrompt(inputs, { hideCriteria = false } = {}) {
   return hideCriteria ? stripStartCriteriaDeep(raw, '', new WeakSet()) : raw;
 }
 
-function upstreamSummaryText(inputs, artifacts, { hideCriteria = false } = {}) {
+export function upstreamSummaryText(inputs, artifacts, { hideCriteria = false, inlineLimit = UPSTREAM_ARTIFACT_INLINE_CHARS, totalLimit = UPSTREAM_TOTAL_MAX_CHARS } = {}) {
   const sections = [];
   if (Array.isArray(artifacts) && artifacts.length > 0) {
-    sections.push('Артефакты предыдущих этапов:');
+    sections.push('Артефакты предыдущих этапов (для полного чтения длинных артефактов используй studio_read_artifact({ id, offset?, limit? })):');
     for (const art of artifacts.slice(0, 8)) {
-      const snippet = String(art.content ?? '').trim().slice(0, 6000);
-      sections.push(`### ${art.title || art.type} (${art.id})\n${snippet}`);
+      const fullText = String(art.content ?? '').trim();
+      if (fullText.length > inlineLimit) {
+        const snippet = fullText.slice(0, inlineLimit);
+        sections.push(
+          `### ${art.title || art.type} (${art.id}) [${fullText.length} chars]\n${snippet}\n\n[TRUNCATED: показаны первые ${inlineLimit} из ${fullText.length} символов. Вызови studio_read_artifact({ id: "${art.id}", offset: ${inlineLimit} }) для чтения продолжения.]`
+        );
+      } else {
+        sections.push(`### ${art.title || art.type} (${art.id})\n${fullText}`);
+      }
     }
   }
   const cleanInputs = sanitizeInputsForPrompt(inputs, { hideCriteria });
@@ -455,7 +480,12 @@ function upstreamSummaryText(inputs, artifacts, { hideCriteria = false } = {}) {
       sections.push(`Выходы предыдущих узлов:\n${encoded.slice(0, 16000)}`);
     }
   }
-  return sections.join('\n\n').slice(0, 24000);
+  const combined = sections.join('\n\n');
+  if (combined.length > totalLimit) {
+    const notice = `\n\n[TRUNCATED: общий блок контекста превысил ${totalLimit} символов (всего ${combined.length}). Для полного чтения артефактов используй studio_read_artifact({ id }).]`;
+    return combined.slice(0, Math.max(0, totalLimit - notice.length)) + notice;
+  }
+  return combined;
 }
 
 export function buildAdoptedStageArtifactsAndOutput({
@@ -739,6 +769,9 @@ export class SessionFirstDriver {
             render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
           },
           execute: async (args, exec) => {
+            if (!cardScope(exec)) {
+              return { ok: false, error: 'NOT_CARD_SESSION: studio_stage_result is only available inside a Team Studio card session.' };
+            }
             const sid = String(exec?.agent?.session?.id ?? exec?.agent?.id ?? '');
             const active = this.activeStagesBySession.get(sid);
             if (!active) {
@@ -753,8 +786,86 @@ export class SessionFirstDriver {
             };
             return { ok: true, accepted: true };
           },
-        }, { when: cardScope });
+        });
         if (typeof disposeStageResult === 'function') this.disposers.push(disposeStageResult);
+      } catch {
+        // Already registered in shared test registry.
+      }
+
+      try {
+        const disposeReadArtifact = this.ctx.tools.register({
+          name: 'studio_read_artifact',
+          description: 'Read full or paginated content of an artifact from the current Team Studio run by artifact id (read-only).',
+          parameters: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id'],
+            properties: {
+              id: { type: 'string', description: 'Artifact ID from the current run (as shown in upstream artifacts summary).' },
+              offset: { type: 'integer', minimum: 0, description: 'Character offset to start reading from (default 0).' },
+              limit: { type: 'integer', minimum: 256, maximum: 40000, description: 'Max characters to return (default 24000, max 40000).' },
+            },
+          },
+          output: {
+            schema: { type: 'object', additionalProperties: true },
+            render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
+          },
+          execute: async (args, exec) => {
+            if (!cardScope(exec)) {
+              return { ok: false, error: 'NOT_CARD_SESSION: studio_read_artifact is only available inside a Team Studio card session.' };
+            }
+            if (!args || typeof args !== 'object' || Array.isArray(args)) {
+              return { ok: false, error: 'INVALID_INPUT: studio_read_artifact requires an object { id, offset?, limit? }' };
+            }
+            const artifactId = typeof args.id === 'string' ? args.id.trim() : '';
+            if (!artifactId) {
+              return { ok: false, error: 'INVALID_INPUT: missing or invalid required field "id" (expected non-empty string)' };
+            }
+            const rawOffset = args.offset === undefined ? 0 : Number(args.offset);
+            if (!Number.isInteger(rawOffset) || rawOffset < 0) {
+              return { ok: false, error: 'INVALID_INPUT: field "offset" must be a non-negative integer' };
+            }
+            const rawLimit = args.limit === undefined ? 24000 : Number(args.limit);
+            if (!Number.isInteger(rawLimit) || rawLimit < 256 || rawLimit > 40000) {
+              return { ok: false, error: 'INVALID_INPUT: field "limit" must be an integer between 256 and 40000' };
+            }
+            const sid = String(exec?.agent?.session?.id ?? exec?.agent?.id ?? '');
+            const active = this.activeStagesBySession.get(sid);
+            if (!active) {
+              return { ok: false, error: 'NO_ACTIVE_STAGE: studio_read_artifact is only available during an active Team Studio stage' };
+            }
+            let rec = null;
+            try {
+              rec = this.artifactRead
+                ? await this.artifactRead({ id: artifactId, runId: active.runId, nodeId: active.nodeId, attemptId: active.attemptId })
+                : this.store?.getArtifact?.(artifactId);
+            } catch {
+              rec = null;
+            }
+            if (!rec || rec.runId !== active.runId) {
+              return { ok: false, error: `ARTIFACT_NOT_FOUND: artifact "${artifactId}" is not available in the current run` };
+            }
+            const full = String(rec.content ?? '');
+            const chunk = full.slice(rawOffset, rawOffset + rawLimit);
+            const nextOffset = rawOffset + chunk.length;
+            return {
+              ok: true,
+              value: {
+                id: rec.id,
+                type: rec.type,
+                title: rec.title,
+                totalChars: full.length,
+                offset: rawOffset,
+                returnedChars: chunk.length,
+                hasMore: nextOffset < full.length,
+                ...(nextOffset < full.length ? { nextOffset } : {}),
+                sha256: contentHash(full),
+                content: chunk,
+              },
+            };
+          },
+        });
+        if (typeof disposeReadArtifact === 'function') this.disposers.push(disposeReadArtifact);
       } catch {
         // Already registered in shared test registry.
       }
@@ -777,6 +888,9 @@ export class SessionFirstDriver {
             render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }],
           },
           execute: async (args, exec) => {
+            if (!cardScope(exec)) {
+              return { ok: false, error: 'NOT_CARD_SESSION: studio_consult_teammate is only available inside a Team Studio card session.' };
+            }
             const sid = String(exec?.agent?.session?.id ?? exec?.agent?.id ?? '');
             const active = this.activeStagesBySession.get(sid);
             if (!active || active.depth > 0) {
@@ -784,7 +898,7 @@ export class SessionFirstDriver {
             }
             return this.consultTeammate(active, args);
           },
-        }, { when: cardScope });
+        });
         if (typeof disposeConsult === 'function') this.disposers.push(disposeConsult);
       } catch {
         // Already registered in shared test registry.
@@ -1196,7 +1310,7 @@ export class SessionFirstDriver {
     return { sessionId, agent, reused: false, workspace, effectiveStagePolicy, fellBackToStandard };
   }
 
-  async configureSession({ agent, sessionId, routeConfig, permissionPreset, stagePolicy = null, roleName = '', signal }) {
+  async configureSession({ agent, sessionId, routeConfig, permissionPreset, stagePolicy = null, roleName = '', maxSteps = 0, signal }) {
     let modelSelected = false;
     let lastModelErr = null;
     // Prefer session-local agent.model.select so running a worker stage never
@@ -1266,7 +1380,7 @@ export class SessionFirstDriver {
       }
     }
     if (stagePolicy && agent?.ctx?.tools) {
-      applyAgentToolPolicy({ agent, tools: agent.ctx.tools }, stagePolicy, roleName);
+      applyAgentToolPolicy({ agent, tools: agent.ctx.tools }, stagePolicy, roleName, { maxSteps });
     }
     await this.ctx?.workingDirectory?.ensure?.(agent).catch?.(() => {});
   }
@@ -1307,6 +1421,9 @@ export class SessionFirstDriver {
         : reqArts.length > 0
           ? `Обязательно передай требуемые артефакты (${reqArts.join(', ')}) через studio_stage_result({ artifacts: [...] }).`
           : 'Оформи итоговый ответ прямо в этом диалоге (структурированный Markdown с конкретными путями/фактами). При желании можно дополнительно приложить артефакты через studio_stage_result.',
+      (needsVerdict || reqArts.length > 0)
+        ? 'Сначала зафиксируй итог/артефакты через studio_stage_result, а пояснения давай после.'
+        : '',
       hasConsultPeers
         ? `Доступные роли для консультации через studio_consult_teammate: ${[team.coordinator, ...team.roles].map(r => r.name).filter(n => n !== profile.name).join(', ')}.`
         : '',
@@ -1376,7 +1493,7 @@ export class SessionFirstDriver {
     });
   }
 
-  async waitForTurn({ entry, agent, baselineTurnSeq, baselineCompletedSeq, timeoutMs, isReadOnly, maxTotalTokens = 0, priorRunTokens = 0, baselineSessionTokens = 0 }) {
+  async waitForTurn({ entry, agent, baselineTurnSeq, baselineCompletedSeq, timeoutMs, isReadOnly, maxTotalTokens = 0, priorRunTokens = 0, baselineSessionTokens = 0, maxSteps = 0 }) {
     let sawRunning = false;
     let sawIdleAfterPrompt = false;
     let sawProjectionTurn = false;
@@ -1511,7 +1628,13 @@ export class SessionFirstDriver {
             }
           }
           if (finalTrace.error) {
-            const err = new Error(`${entry.role} (${entry.route.provider}/${entry.route.model}): ${formatRuntimeError(finalTrace.error)}`);
+            const rawErr = String(finalTrace.error ?? '').trim();
+            const isMaxTokens = rawErr === 'max-tokens' || /^"max-tokens"$/.test(rawErr);
+            const configuredMaxTokens = Number(entry.team?.limits?.maxTokens ?? 8192) || 8192;
+            const errMsg = isMaxTokens
+              ? `MAX_TOKENS_REACHED: ${entry.role} (${entry.route.provider}/${entry.route.model}): исчерпан лимит токенов ответа на один ход (maxTokens=${configuredMaxTokens}). Увеличьте limits.maxTokens команды или разбейте артефакт на части.`
+              : `${entry.role} (${entry.route.provider}/${entry.route.model}): ${formatRuntimeError(finalTrace.error)}`;
+            const err = new Error(errMsg);
             const noWriteEffects = isReadOnly || (finalTrace.writeToolCallCount ?? 0) === 0;
             if (noWriteEffects) err.retrySafe = true;
             throw err;
@@ -1522,6 +1645,15 @@ export class SessionFirstDriver {
             deltaTokens,
             usedTokens: projectedTotalTokens,
           };
+        }
+
+        const maxStepsLimit = Number(maxSteps ?? 0) || 0;
+        if (maxStepsLimit > 0 && (traceState.toolCallCount ?? 0) > maxStepsLimit) {
+          try { agent.cancel?.({ kind: 'user' }); } catch {}
+          const err = new Error(`STEP_LIMIT_EXCEEDED: ${entry.role}: превышен лимит шагов (${traceState.toolCallCount}/${maxStepsLimit})`);
+          const noEffectsAtAll = isReadOnly || (traceState.writeToolCallCount ?? 0) === 0;
+          if (noEffectsAtAll) err.retrySafe = true;
+          throw err;
         }
 
         if (idleElapsedMs >= timeoutMs || totalActiveMs >= maxWallMs) {
@@ -1568,7 +1700,7 @@ export class SessionFirstDriver {
     const teamRevisionId = liveItem.teamRevisionId ?? null;
     const stagePolicyConsult = resolveStageAgentPolicy(target, { readOnly: true }, 'analysis', {
       depth: 1,
-      extraTools: ['studio_stage_result'],
+      extraTools: ['studio_stage_result', 'studio_read_artifact'],
     });
     const computeConsultFingerprint = (presetId) => contentHash({
       teamRevisionId,
@@ -1756,6 +1888,7 @@ export class SessionFirstDriver {
       hasRoles: (team.roles?.length ?? 0) > 1,
       extraTools: [
         'studio_stage_result',
+      'studio_read_artifact',
         ...(!isSingleExec && (team.roles?.length ?? 0) > 1 ? ['studio_consult_teammate'] : []),
       ],
     });
@@ -1819,30 +1952,13 @@ export class SessionFirstDriver {
         }
         roleSwitchedInCardSession = !prevRole || prevRole !== profile.name;
       }
-      if (!(currentRun.executionSessions ?? []).some(s => s.sessionId === sessionId)) {
-        await this.onEvent({
-          runId: run.id,
-          type: 'driver_session',
-          detail: {
-            sessionId,
-            rootSessionId: sessionId,
-            nodeId: node.id,
-            attemptId,
-            inputHash,
-            member: memberName,
-            role: profile.name,
-            ...routeConfig,
-            boundAt: Date.now(),
-          },
-        });
-      }
-
       const permissionPreset = resolvePermissionPreset(this.ctx, {
         readOnly: isReadOnly,
         policyMode: team.policy?.mode,
         tools: profile.tools,
       });
-      await this.configureSession({ agent, sessionId, routeConfig, permissionPreset, stagePolicy: effectiveStagePolicy ?? stagePolicy, roleName: profile.name, signal });
+      const stageMaxSteps = Number(team?.limits?.maxSteps ?? 0) || 0;
+      await this.configureSession({ agent, sessionId, routeConfig, permissionPreset, stagePolicy: effectiveStagePolicy ?? stagePolicy, roleName: profile.name, maxSteps: stageMaxSteps, signal });
     } catch (err) {
       if (!signal?.aborted && err && typeof err === 'object' && !err.uncertain) {
         err.retrySafe = true;
@@ -1897,6 +2013,28 @@ export class SessionFirstDriver {
       gitInfo: worktreeInfo,
       roleSwitchedInCardSession,
     });
+
+    const latestRunForSession = this.store.get('runs', run.id);
+    if (!(latestRunForSession.executionSessions ?? []).some(s => s.sessionId === sessionId)) {
+      await this.onEvent({
+        runId: run.id,
+        type: 'driver_session',
+        detail: {
+          sessionId,
+          rootSessionId: sessionId,
+          roleSessionId: sessionId,
+          nodeId: node.id,
+          attemptId,
+          inputHash,
+          member: memberName,
+          role: profile.name,
+          ...routeConfig,
+          promptLength: prompt.length,
+          promptSha256: contentHash(prompt),
+          boundAt: Date.now(),
+        },
+      });
+    }
 
     const beforeTrace = this.readTraceState(agent.session);
     const baselineSessionTokens = reused ? spendOf(this.ctx, agent.session) : 0;
@@ -1955,6 +2093,7 @@ export class SessionFirstDriver {
         maxTotalTokens,
         priorRunTokens,
         baselineSessionTokens,
+        maxSteps: Number(team?.limits?.maxSteps ?? 0) || 0,
       });
 
       let postRunTokens = Number(settled.usedTokens ?? 0);
